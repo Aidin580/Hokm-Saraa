@@ -1,0 +1,413 @@
+/**
+ * Authoritative online match service.
+ * - All state lives in matches.state (jsonb) and is only mutated inside a row-locked transaction.
+ * - Time-driven transitions (bot moves, turn timeouts, trick collection) are evaluated lazily by `advance`,
+ *   triggered by player polls AND by the background sweeper, so matches progress even if every client is gone.
+ */
+import { db } from "@/db";
+import { gameEvents, matchPlayers, matches, users } from "@/db/schema";
+import { and, eq, lte, sql } from "drizzle-orm";
+import {
+  GameState, PlayerView, chooseTrump, nextHand, parseCard, playCard, resolveTrick, teamOf, viewFor, Suit, SUITS,
+} from "@/lib/hokm/engine";
+import { Level, aiPlay, aiTrump } from "@/lib/hokm/ai";
+import { QUICK_CHAT } from "@/lib/catalog";
+import { AppConfig, getConfig } from "./config";
+import { DbOrTx, Tx, adjustCoins, grantXp } from "./economy";
+import { notify } from "./notify";
+import { HttpError } from "./util";
+import type { User } from "./auth";
+
+// HOKM_TEST_SPEED only exists so automated tests can run whole matches quickly. Production = 1.
+const SPEED = Math.max(1, Number(process.env.HOKM_TEST_SPEED) || 1);
+const T = (ms: number) => Math.round(ms / SPEED);
+export const TURN_MS = T(15000);
+export const DISCONNECT_MS = T(10000);
+const STEP_MS = T(650);
+const TRICK_MS = T(1500);
+const HAND_MS = T(4500);
+const DEAL_MS = T(2600);
+const TRUMP_MS = T(1800);
+const STABLE_BEATS = 5;
+const BEAT_GAP_MS = T(4500);
+
+export type Beats = Record<string, { seen: number; beat: number; stable: number }>;
+export interface SeatMeta {
+  userId: number | null;
+  bot: boolean;
+  name: string;
+  avatar: string;
+  frame: string;
+  cardBack: string;
+  level: number;
+  publicId: number | null;
+  aiReason: "disconnect" | "afk" | "left" | null;
+  timeouts: number;
+}
+export interface MatchData {
+  game: GameState;
+  seats: SeatMeta[];
+  turnStart: number;
+  actAt: number;
+  chat: { id: number; seat: number; code: string }[];
+  chatSeq: number;
+  lastChat: number[];
+  done: string[]; // recent action ids per match (idempotency)
+}
+type Row = typeof matches.$inferSelect;
+interface Ev { seq: number; type: string; data: unknown }
+
+export function newMatchData(game: GameState, seats: SeatMeta[], now: number): MatchData {
+  const reveal = game.hakemReveal?.length ?? 0;
+  const actAt = now + T(reveal * 160 + 3200);
+  return { game, seats, turnStart: actAt, actAt, chat: [], chatSeq: 0, lastChat: [0, 0, 0, 0], done: [] };
+}
+
+function deadlineFor(m: MatchData, beats: Beats, seat: number, now: number): number {
+  const base = m.turnStart + TURN_MS;
+  const seen = beats[String(seat)]?.seen ?? 0;
+
+  // If the player was connected at turn start, keep the full deadline
+  // while their heartbeat is still fresh.
+  // If they disconnect during the turn, allow 10 seconds to reconnect.
+  if (seen >= m.turnStart && now - seen > DISCONNECT_MS) {
+    return Math.min(base, seen + DISCONNECT_MS);
+  }
+
+  return base;
+}
+const controlled = (s: SeatMeta) => s.bot || s.aiReason !== null;
+const actor = (g: GameState) => (g.phase === "trump" ? g.hakem : g.turn);
+
+export function computeWake(m: MatchData, beats: Beats): number {
+  const g = m.game;
+  if (g.phase === "matchDone") return 9e15;
+  if (g.phase === "trickDone" || g.phase === "handDone") return m.actAt;
+  const s = m.seats[actor(g)];
+  if (controlled(s)) return m.actAt;
+  const seen = Math.max(beats[String(actor(g))]?.seen ?? 0, m.turnStart);
+  return Math.max(m.actAt, Math.min(m.turnStart + TURN_MS, seen + DISCONNECT_MS + 50));
+}
+
+function aiMove(m: MatchData, seat: number, level: Level, ev: Ev[]) {
+  const g = m.game;
+  if (g.phase === "trump") {
+    const suit = aiTrump(g.hands[seat], level);
+    chooseTrump(g, seat, suit);
+    ev.push({ seq: g.seq, type: "trump", data: { seat, suit, ai: true } });
+  } else {
+    const card = aiPlay(viewFor(g, seat), level);
+    playCard(g, seat, card);
+    ev.push({ seq: g.seq, type: "play", data: { seat, card, ai: true } });
+  }
+}
+
+/** Process every time-driven transition that is due at `now`. */
+export function advance(m: MatchData, beats: Beats, now: number, level: Level, ev: Ev[]): boolean {
+  let changed = false;
+  for (let i = 0; i < 600; i++) {
+    const g = m.game;
+    if (g.phase === "matchDone") break;
+    if (g.phase === "trickDone") {
+      if (now < m.actAt) break;
+      resolveTrick(g);
+      ev.push({ seq: g.seq, type: "trick", data: { lastTrick: g.lastTrick } });
+      if ((g.phase as string) === "handDone") m.actAt += HAND_MS;
+      else if ((g.phase as string) === "matchDone") ev.push({ seq: g.seq, type: "match_done", data: { winner: g.winnerTeam } });
+      m.turnStart = m.actAt;
+      changed = true;
+      continue;
+    }
+    if (g.phase === "handDone") {
+      if (now < m.actAt) break;
+      ev.push({ seq: g.seq, type: "hand_done", data: g.handResult });
+      nextHand(g);
+      m.actAt += DEAL_MS;
+      m.turnStart = m.actAt;
+      changed = true;
+      continue;
+    }
+    const seat = actor(g);
+    const meta = m.seats[seat];
+    let when: number;
+    if (controlled(meta)) when = m.actAt;
+    else when = Math.max(m.actAt, deadlineFor(m, beats, seat, now));
+    if (now < when) break;
+    if (!controlled(meta)) {
+      const gone = now - (beats[String(seat)]?.seen ?? 0) > DISCONNECT_MS;
+      if (gone) {
+        meta.aiReason = "disconnect";
+        if (beats[String(seat)]) beats[String(seat)].stable = 0;
+      } else if (++meta.timeouts >= 2) meta.aiReason = "afk";
+    }
+    const wasTrump = g.phase === "trump";
+    aiMove(m, seat, (meta.bot ? level : "medium") as Level, ev);
+    m.actAt = when + ((g.phase as string) === "trickDone" ? TRICK_MS : wasTrump ? TRUMP_MS : STEP_MS);
+    m.turnStart = m.actAt;
+    changed = true;
+  }
+  return changed;
+}
+
+function restoreControl(m: MatchData, beats: Beats) {
+  m.seats.forEach((s, i) => {
+    if (s.aiReason === "disconnect" && (beats[String(i)]?.stable ?? 0) >= STABLE_BEATS) {
+      s.aiReason = null;
+      s.timeouts = 0;
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+async function mutate<T>(
+  matchId: number,
+  fn: (ctx: { m: MatchData; row: Row; beats: Beats; now: number; tx: Tx; cfg: AppConfig; ev: Ev[] }) => Promise<T> | T
+): Promise<T> {
+  const cfg = await getConfig();
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
+    if (!row) throw new HttpError(404, "no_match");
+    const m = row.state as unknown as MatchData;
+    const beats = row.beats as Beats;
+    const ev: Ev[] = [];
+    let out!: T;
+    if (row.status === "running") {
+      const now = Date.now();
+      const level = cfg.botLevel as Level;
+      advance(m, beats, now, level, ev);
+      restoreControl(m, beats);
+      out = await fn({ m, row, beats, now, tx, cfg, ev });
+      advance(m, beats, now, level, ev);
+      if (m.game.phase === "matchDone" && !row.settled) await settle(tx, row, m, cfg);
+      await tx
+        .update(matches)
+        .set({ state: m as never, nextWake: computeWake(m, beats) })
+        .where(eq(matches.id, matchId));
+      if (ev.length) await tx.insert(gameEvents).values(ev.map((e) => ({ matchId, seq: e.seq, type: e.type, data: e.data as never })));
+    } else {
+      out = await fn({ m, row, beats, now: Date.now(), tx, cfg, ev });
+    }
+    return out;
+  });
+}
+
+export const sweepMatch = (id: number) => mutate(id, () => null);
+
+export async function sweepDueMatches() {
+  const due = await db
+    .select({ id: matches.id })
+    .from(matches)
+    .where(and(eq(matches.status, "running"), lte(matches.nextWake, Date.now())))
+    .limit(50);
+  for (const d of due) {
+    try {
+      await sweepMatch(d.id);
+    } catch (e) {
+      console.error("sweep match failed", d.id, e);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+async function settle(tx: Tx, row: Row, m: MatchData, cfg: AppConfig) {
+  const g = m.game;
+  const win = g.winnerTeam!;
+  const prize = row.entryFee * 2; // pool (4 x fee) split equally between the two winners
+  const xpWin = cfg.xpWin[String(row.length)] ?? 50;
+  const players: Record<string, unknown>[] = [];
+  for (let seat = 0; seat < 4; seat++) {
+    const meta = m.seats[seat];
+    const teamWon = teamOf(seat) === win;
+    const left = meta.aiReason === "left";
+    const paid = teamWon && !left && !!meta.userId;
+    let coins = 0, xp = 0, levelBefore = meta.level, levelAfter = meta.level;
+    if (meta.userId) {
+      const uid = meta.userId;
+      if (paid) {
+        await adjustCoins(tx, uid, prize, "match_prize", `prize:${row.id}:${uid}`, `match:${row.id}`);
+        coins = prize;
+        const r = await grantXp(tx, uid, xpWin, "match_win", `xp:${row.id}:${uid}`);
+        xp = r.gained;
+        levelBefore = r.before;
+      }
+      const [u] = await tx
+        .update(users)
+        .set({ matches: sql`${users.matches} + 1`, wins: sql`${users.wins} + ${paid ? 1 : 0}`, activeMatchId: null })
+        .where(eq(users.id, uid))
+        .returning({ level: users.level });
+      if (!paid) levelBefore = u.level;
+      levelAfter = u.level;
+      await tx
+        .update(matchPlayers)
+        .set({ won: paid, coinsDelta: paid ? prize - row.entryFee : -row.entryFee, xpGained: xp, finishedAt: new Date() })
+        .where(and(eq(matchPlayers.matchId, row.id), eq(matchPlayers.seat, seat)));
+      await notify(tx, uid, "result", { matchId: row.id, won: paid, coins, xp });
+    }
+    players.push({
+      seat, name: meta.name, avatar: meta.avatar, frame: meta.frame, bot: meta.bot, publicId: meta.publicId,
+      team: teamOf(seat), won: teamWon, left, coins, xp, levelBefore, levelAfter,
+      entryFee: meta.userId ? row.entryFee : 0,
+    });
+  }
+  const result = { winnerTeam: win, handsWon: g.handsWon, length: row.length, players };
+  await tx.update(matches).set({ status: "finished", settled: true, result: result as never, finishedAt: new Date() }).where(eq(matches.id, row.id));
+  row.settled = true;
+}
+
+// ---------------------------------------------------------------------------
+export interface MatchViewOut {
+  id: number;
+  status: string;
+  length: number;
+  entryFee: number;
+  you: number;
+  serverNow: number;
+  turnStart: number;
+  actAt: number;
+  deadline: number | null;
+  game: Omit<PlayerView, "history">;
+  seats: { seat: number; name: string; avatar: string; frame: string; level: number; publicId: number | null; bot: boolean; ai: boolean; cardBack: string }[];
+  chat: { id: number; seat: number; code: string }[];
+  result: unknown;
+  canResume: boolean;
+}
+
+function buildView(row: Row, seat: number, now: number): MatchViewOut {
+  const m = row.state as unknown as MatchData;
+  const beats = row.beats as Beats;
+  const g = m.game;
+  const { history: _h, ...pv } = viewFor(g, seat);
+  void _h;
+  const a = actor(g);
+  const human = (g.phase === "play" || g.phase === "trump") && !controlled(m.seats[a]);
+  return {
+    id: row.id,
+    status: row.status,
+    length: row.length,
+    entryFee: row.entryFee,
+    you: seat,
+    serverNow: now,
+    turnStart: m.turnStart,
+    actAt: m.actAt,
+    deadline: human ? deadlineFor(m, beats, a, now) : null,
+    game: pv,
+    seats: m.seats.map((s, i) => ({
+      seat: i, name: s.name, avatar: s.avatar, frame: s.frame, level: s.level, publicId: s.publicId, bot: s.bot,
+      ai: controlled(s), cardBack: s.cardBack,
+    })),
+    chat: m.chat,
+    result: row.settled ? row.result : null,
+    canResume: m.seats[seat].aiReason === "afk" && (beats[String(seat)]?.stable ?? 0) >= 3,
+  };
+}
+
+function seatOf(row: Row, userId: number): number {
+  const m = row.state as unknown as MatchData;
+  const seat = m.seats.findIndex((s) => s.userId === userId);
+  if (seat < 0) throw new HttpError(403, "not_in_match");
+  return seat;
+}
+
+export async function getMatchView(matchId: number, user: User): Promise<MatchViewOut> {
+  const now = Date.now();
+  let [row] = await db.select().from(matches).where(eq(matches.id, matchId)).limit(1);
+  if (!row) throw new HttpError(404, "no_match");
+  const seat = seatOf(row, user.id);
+  if (row.status === "running") {
+    // heartbeat (small targeted write; no state lock)
+    const b = (row.beats as Beats)[String(seat)] ?? { seen: 0, beat: 0, stable: 0 };
+    const nb = { seen: now, beat: now, stable: now - b.beat <= BEAT_GAP_MS ? b.stable + 1 : 1 };
+    (row.beats as Beats)[String(seat)] = nb;
+    await db.execute(
+      sql`update matches set beats = jsonb_set(beats, ${`{${seat}}`}::text[], ${JSON.stringify(nb)}::jsonb, true) where id = ${matchId}`
+    );
+    const meta = (row.state as unknown as MatchData).seats[seat];
+    if (now >= row.nextWake || (meta.aiReason === "disconnect" && nb.stable >= STABLE_BEATS)) {
+      await sweepMatch(matchId);
+      [row] = await db.select().from(matches).where(eq(matches.id, matchId)).limit(1);
+    }
+  }
+  return buildView(row, seat, now);
+}
+
+export async function matchAction(matchId: number, user: User, body: Record<string, unknown>) {
+  const type = body.type;
+  const actionId = typeof body.actionId === "string" ? body.actionId.slice(0, 40) : null;
+  return mutate(matchId, async ({ m, row, beats, now, tx, cfg, ev }) => {
+    const seat = seatOf(row, user.id);
+    const meta = m.seats[seat];
+    const g = m.game;
+    if (row.status !== "running") return { ok: true, finished: true };
+    if (actionId) {
+      if (m.done.includes(`${seat}:${actionId}`)) return { ok: true, duplicate: true };
+      m.done.push(`${seat}:${actionId}`);
+      if (m.done.length > 40) m.done.shift();
+    }
+    switch (type) {
+      case "play":
+      case "trump": {
+        if (meta.aiReason) throw new HttpError(409, "ai_control");
+        if (actor(g) !== seat) throw new HttpError(409, "not_your_turn");
+        if (now < m.turnStart - 400) throw new HttpError(409, "too_early");
+        try {
+          if (type === "trump") {
+            const suit = body.suit as Suit;
+            if (!SUITS.includes(suit)) throw new HttpError(400, "bad_suit");
+            chooseTrump(g, seat, suit);
+            ev.push({ seq: g.seq, type: "trump", data: { seat, suit } });
+            m.actAt = now + TRUMP_MS;
+          } else {
+            const card = typeof body.card === "string" ? parseCard(body.card) : null;
+            if (!card) throw new HttpError(400, "bad_card");
+            playCard(g, seat, card);
+            ev.push({ seq: g.seq, type: "play", data: { seat, card } });
+            m.actAt = now + (g.phase === "trickDone" ? TRICK_MS : STEP_MS);
+          }
+        } catch (e) {
+          if (e instanceof HttpError) throw e;
+          throw new HttpError(409, (e as Error).message || "invalid_move");
+        }
+        meta.timeouts = 0;
+        m.turnStart = m.actAt;
+        return { ok: true };
+      }
+      case "resume": {
+        if (meta.aiReason !== "afk" && meta.aiReason !== "disconnect") throw new HttpError(409, "cannot_resume");
+        if ((beats[String(seat)]?.stable ?? 0) < 3) throw new HttpError(409, "unstable_connection");
+        meta.aiReason = null;
+        meta.timeouts = 0;
+        return { ok: true };
+      }
+      case "chat": {
+        const code = body.code;
+        if (!QUICK_CHAT.some((q) => q.id === code)) throw new HttpError(400, "bad_chat");
+        if (now - m.lastChat[seat] < 1500) throw new HttpError(429, "rate_limited");
+        m.lastChat[seat] = now;
+        m.chat.push({ id: ++m.chatSeq, seat, code: code as string });
+        if (m.chat.length > 8) m.chat.shift();
+        return { ok: true };
+      }
+      case "leave": {
+        if (meta.aiReason === "left") return { ok: true };
+        meta.aiReason = "left";
+        const [u] = await tx.select().from(users).where(eq(users.id, user.id)).for("update");
+        const v = u.leaveViolations + 1;
+        const mins = cfg.leavePenaltyMinutes[Math.min(v - 1, cfg.leavePenaltyMinutes.length - 1)];
+        await tx
+          .update(users)
+          .set({ leaveViolations: v, onlineBanUntil: new Date(now + mins * 60000), activeMatchId: null })
+          .where(eq(users.id, user.id));
+        await tx
+          .update(matchPlayers)
+          .set({ leftVoluntarily: true })
+          .where(and(eq(matchPlayers.matchId, row.id), eq(matchPlayers.seat, seat)));
+        ev.push({ seq: g.seq, type: "leave", data: { seat, violation: v, minutes: mins } });
+        return { ok: true, penaltyMinutes: mins };
+      }
+      default:
+        throw new HttpError(400, "bad_action");
+    }
+  });
+}
+
+export type { DbOrTx };

@@ -1,0 +1,165 @@
+"use client";
+import { CSSProperties, ReactNode, createContext, useContext, useEffect } from "react";
+import { Card, SUIT_SYMBOL } from "@/lib/hokm/engine";
+import { CatalogItem, ITEM_MAP } from "@/lib/catalog";
+import { useI18n } from "@/lib/i18n";
+import { sfx } from "@/lib/audio";
+
+export const ToastCtx = createContext<(msg: string, kind?: "ok" | "err" | "ad") => void>(() => {});
+export const useToast = () => useContext(ToastCtx);
+
+export function Avatar({ avatar, frame, size = 56, className = "", style }: { avatar: string; frame: string; size?: number; className?: string; style?: CSSProperties }) {
+  const a = ITEM_MAP[avatar] ?? ITEM_MAP.av_fox;
+  const f = ITEM_MAP[frame] ?? ITEM_MAP.fr_basic;
+  const g = (a.data.g as [string, string]) ?? ["#888", "#444"];
+  const fc = (f.data.c as [string, string]) ?? ["#ddd", "#999"];
+  const glow = (f.data.glow as string) ?? "transparent";
+  const ring = Math.max(3, Math.round(size / 14));
+  return (
+    <div
+      className={`relative shrink-0 rounded-full ${className}`}
+      style={{ width: size, height: size, padding: ring, background: `conic-gradient(from 210deg, ${fc[0]}, ${fc[1]}, ${fc[0]}, ${fc[1]}, ${fc[0]})`, boxShadow: `0 0 ${size / 4}px ${glow}66, 0 3px 8px rgba(0,0,0,.5)`, ...style }}
+    >
+      <div className="grid h-full w-full place-items-center rounded-full" style={{ background: `radial-gradient(circle at 30% 25%, ${g[0]}, ${g[1]})`, fontSize: size * 0.5, boxShadow: "inset 0 0 0 2px rgba(0,0,0,.35)" }}>
+        <span style={{ filter: "drop-shadow(0 2px 2px rgba(0,0,0,.4))" }}>{(a.data.emoji as string) ?? "?"}</span>
+      </div>
+    </div>
+  );
+}
+
+const RANK: Record<number, string> = { 11: "J", 12: "Q", 13: "K", 14: "A" };
+export const rankLabel = (r: number) => RANK[r] ?? String(r);
+const isRed = (s: string) => s === "H" || s === "D";
+
+export function PlayingCard({ card, w = 56, legal, dim, onClick, className = "", style }: { card: Card; w?: number; legal?: boolean; dim?: boolean; onClick?: () => void; className?: string; style?: CSSProperties }) {
+  const h = Math.round(w * 1.42);
+  const sym = SUIT_SYMBOL[card.s];
+  const r = rankLabel(card.r);
+  const face = card.r >= 11 && card.r <= 13;
+  return (
+    <div
+      onClick={onClick}
+      className={`pcard ${isRed(card.s) ? "red" : ""} ${legal ? "legalglow" : ""} ${className}`}
+      style={{ width: w, height: h, filter: dim ? "brightness(.62) saturate(.7)" : undefined, cursor: onClick ? "pointer" : undefined, ...style }}
+    >
+      <div style={{ position: "absolute", top: h * 0.04, left: w * 0.08, lineHeight: 1, textAlign: "center", fontWeight: 800, fontSize: w * 0.3, fontFamily: "Georgia, 'Times New Roman', serif" }}>
+        <div>{r}</div>
+        <div style={{ fontSize: w * 0.28, marginTop: -1 }}>{sym}</div>
+      </div>
+      <div style={{ position: "absolute", bottom: h * 0.04, right: w * 0.08, lineHeight: 1, textAlign: "center", fontWeight: 800, fontSize: w * 0.3, transform: "rotate(180deg)", fontFamily: "Georgia, serif" }}>
+        <div>{r}</div>
+        <div style={{ fontSize: w * 0.28, marginTop: -1 }}>{sym}</div>
+      </div>
+      <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: card.r === 14 ? w * 0.78 : face ? w * 0.34 : w * 0.5 }}>
+        {face ? (
+          <div style={{ width: w * 0.5, height: h * 0.5, border: `1.5px solid currentColor`, borderRadius: 5, display: "grid", placeItems: "center", background: "rgba(232,199,103,.18)", fontFamily: "Georgia, serif", fontWeight: 800, fontSize: w * 0.34, lineHeight: 1 }}>
+            <div>{r}<div style={{ fontSize: w * 0.3 }}>{sym}</div></div>
+          </div>
+        ) : (
+          sym
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function CardBack({ w = 40, back = "cb_classic", className = "", style }: { w?: number; back?: string; className?: string; style?: CSSProperties }) {
+  const it = ITEM_MAP[back] ?? ITEM_MAP.cb_classic;
+  const c = (it.data.c as [string, string]) ?? ["#0f4c3a", "#062a20"];
+  const acc = (it.data.accent as string) ?? "#e8c767";
+  return (
+    <div
+      className={`cardback ${className}`}
+      style={{ width: w, height: Math.round(w * 1.42), ["--cw" as string]: `${w}px`, ["--acc" as string]: acc, background: `repeating-linear-gradient(45deg, rgba(255,255,255,.06) 0 3px, transparent 3px 7px), linear-gradient(145deg, ${c[0]}, ${c[1]})`, ...style }}
+    />
+  );
+}
+
+export function Coin({ size = 16 }: { size?: number }) {
+  return (
+    <span className="inline-grid place-items-center rounded-full align-middle" style={{ width: size, height: size, background: "radial-gradient(circle at 30% 30%, #fff1a8, #e0a92c 60%, #9a6b12)", boxShadow: "inset 0 0 0 1.5px rgba(120,80,0,.6)", fontSize: size * 0.6, color: "#6b4600", fontWeight: 900 }}>
+      ♠
+    </span>
+  );
+}
+
+export function Modal({ children, onClose, title, wide }: { children: ReactNode; onClose?: () => void; title?: string; wide?: boolean }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose?.();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  return (
+    <div className="anim-fade fixed inset-0 z-50 grid place-items-center bg-black/65 p-4 backdrop-blur-sm" onClick={onClose}>
+      <div className={`panel anim-pop max-h-[88dvh] w-full overflow-y-auto p-5 ${wide ? "max-w-md" : "max-w-sm"}`} onClick={(e) => e.stopPropagation()}>
+        {title && <h2 className="mb-3 text-lg font-extrabold text-[var(--gold)]">{title}</h2>}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function Screen({ title, onBack, right, children }: { title: string; onBack?: () => void; right?: ReactNode; children: ReactNode }) {
+  const { t, rtl } = useI18n();
+  return (
+    <div className="anim-fade mx-auto flex h-dvh w-full max-w-lg flex-col">
+      <header className="flex items-center gap-3 px-4 pb-2 pt-4">
+        {onBack && (
+          <button onClick={() => { sfx.click(); onBack(); }} className="btn btn-ghost !px-3 !py-2" aria-label={t("back")}>
+            <span style={{ display: "inline-block", transform: rtl ? "scaleX(-1)" : undefined }}>←</span>
+          </button>
+        )}
+        <h1 className="flex-1 truncate text-xl font-extrabold">{title}</h1>
+        {right}
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">{children}</div>
+    </div>
+  );
+}
+
+export function ItemPreview({ item, size = 64 }: { item: CatalogItem; size?: number }) {
+  switch (item.type) {
+    case "avatar":
+      return <Avatar avatar={item.id} frame="fr_basic" size={size} />;
+    case "frame":
+      return <Avatar avatar="av_fox" frame={item.id} size={size} />;
+    case "cardback":
+      return <CardBack w={size * 0.7} back={item.id} />;
+    case "badge":
+      return <div className="grid place-items-center rounded-full bg-black/30" style={{ width: size, height: size, fontSize: size * 0.55, border: "2px solid var(--gold-2)" }}>{item.data.emoji as string}</div>;
+    case "table": {
+      const f = item.data.felt as [string, string];
+      return <div className="rounded-2xl" style={{ width: size * 1.4, height: size, background: `radial-gradient(ellipse at 50% 40%, ${f[0]}, ${f[1]})`, boxShadow: "inset 0 0 20px rgba(0,0,0,.6)" }} />;
+    }
+    default:
+      return <div className="grid place-items-center" style={{ width: size, height: size, fontSize: size * 0.6 }}>🎁</div>;
+  }
+}
+
+export function Segmented<T extends string | number>({ value, options, onChange }: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div className="flex gap-1 rounded-2xl bg-black/30 p-1">
+      {options.map((o) => (
+        <button key={String(o.v)} onClick={() => { sfx.click(); onChange(o.v); }} className={`flex-1 rounded-xl px-2 py-2 text-sm font-bold transition ${o.v === value ? "bg-[var(--gold)] text-[#2a1d00] shadow" : "text-white/80"}`}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export const Spinner = () => <div className="mx-auto my-6 h-8 w-8 animate-spin rounded-full border-4 border-white/20 border-t-[var(--gold)]" />;
+
+/** Small unobtrusive banner slot. No ad network SDK is integrated yet: when no ad can be shown, the required notice is displayed once as a top notification. */
+export function AdBanner({ placement }: { placement: string }) {
+  const toast = useToast();
+  const { t } = useI18n();
+  useEffect(() => {
+    const k = `hs_noad_${placement}`;
+    if (sessionStorage.getItem(k)) return;
+    sessionStorage.setItem(k, "1");
+    const id = setTimeout(() => toast(t("noAd"), "ad"), 1200);
+    return () => clearTimeout(id);
+  }, [placement, toast, t]);
+  return null;
+}
