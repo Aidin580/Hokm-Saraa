@@ -106,7 +106,6 @@ export function Store() {
   );
 }
 
-import { Avatar } from "../ui";
 function Avatar2({ id, frame, avatar }: { id: string; frame?: string; avatar?: string }) {
   return <Avatar avatar={avatar ?? id} frame={frame ?? id} size={110} />;
 }
