@@ -14,7 +14,7 @@ let want = false;
 let vol = 0.7;
 let nextT = 0;
 let phraseIdx = 0;
-const BEAT = 1.1; // ~55 bpm: slow and calm
+const BEAT = 1.16; // ~55 bpm: slow and calm
 // Shur-style phrases: [scale degree, beats]; they answer each other and fall back to the tonic.
 const PHRASES: [number, number][][] = [
   [[4, 1], [5, .5], [4, .5], [3, 1], [2, 1], [1, 1], [0, 3]],
@@ -22,7 +22,7 @@ const PHRASES: [number, number][][] = [
   [[4, 1.5], [6, .5], [5, 1], [4, 1], [3, 1.5], [2, .5], [1, 1], [0, 3.5]],
   [[0, 1], [1, 1], [2, 1], [3, 2], [2, 1], [1, 1], [0, 3]],
 ];
-const ORDER = [0, 1, 0, 3, 2, 1, 0, 2];
+const ORDER = [0, 1, 0, 3, 2, 1, 0, 2, 3, 1, 2, 0];
 const cache = new Map<number, AudioBuffer>();
 
 function impulse(c: AudioContext) {
@@ -77,7 +77,7 @@ function schedule() {
       t += beats * BEAT;
     }
     phraseIdx++;
-    nextT = t + BEAT * (2 + Math.random() * 2); // breathe between phrases
+    nextT = t + BEAT * (1.5 + Math.random() * 2.5); // varied breathing room
   }
 }
 

@@ -19,7 +19,7 @@ export function AvatarFrame({ frame, size = 56, className = "", style }: { frame
   const fc = (f.data.c as [string, string]) ?? ["#ddd", "#999"];
   const glow = (f.data.glow as string) ?? "transparent";
   const ring = Math.max(3, Math.round(size / 14));
-  return <div aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded-full ${className}`} style={{ padding: ring, border: `${ring}px solid transparent`, background: `linear-gradient(transparent, transparent) padding-box, conic-gradient(from 210deg, ${fc[0]}, ${fc[1]}, ${fc[0]}, ${fc[1]}, ${fc[0]}) border-box`, boxShadow: `0 0 ${size / 4}px ${glow}66, 0 3px 8px rgba(0,0,0,.5)`, ...style }} />;
+  return <div aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded-full ${frame === "fr_weekly" || frame === "fr_champion" ? "vision-frame" : ""} ${className}`} style={{ padding: ring, border: `${ring}px solid transparent`, background: `linear-gradient(transparent, transparent) padding-box, conic-gradient(from 210deg, ${fc[0]}, ${fc[1]}, ${fc[0]}, ${fc[1]}, ${fc[0]}) border-box`, boxShadow: `0 0 ${size / 4}px ${glow}66, 0 3px 8px rgba(0,0,0,.5)`, ...style }} />;
 }
 export function Avatar({ avatar, frame, size = 56, className = "", style }: { avatar: string; frame: string; size?: number; className?: string; style?: CSSProperties }) {
   return <div className={`relative inline-grid shrink-0 place-items-center rounded-full ${className}`} style={{ width: size, height: size, ...style }}><AvatarPortrait avatar={avatar} size={size} /><AvatarFrame frame={frame} size={size} /></div>;
@@ -66,8 +66,8 @@ export function CardBack({ w = 40, back = "cb_classic", className = "", style }:
   const acc = (it.data.accent as string) ?? "#e8c767";
   return (
     <div
-      className={`cardback ${className}`}
-      style={{ width: w, height: Math.round(w * 1.42), ["--cw" as string]: `${w}px`, ["--acc" as string]: acc, background: `repeating-linear-gradient(45deg, rgba(255,255,255,.06) 0 3px, transparent 3px 7px), linear-gradient(145deg, ${c[0]}, ${c[1]})`, ...style }}
+      className={`cardback ${back === "cb_shah" || back === "cb_pari" ? "cardback-royal" : ""} ${className}`}
+      style={{ width: w, height: Math.round(w * 1.42), ["--cw" as string]: `${w}px`, ["--acc" as string]: acc, background: `radial-gradient(ellipse at 50% 50%, ${acc}22 0 12%, transparent 13%), repeating-linear-gradient(45deg, rgba(255,255,255,.055) 0 2px, transparent 2px 7px), linear-gradient(145deg, ${c[0]}, ${c[1]})`, ...style }}
     />
   );
 }
@@ -140,7 +140,7 @@ export function ItemPreview({ item, size = 64 }: { item: CatalogItem; size?: num
       return <div className="grid place-items-center rounded-full bg-black/30" style={{ width: size, height: size, fontSize: size * 0.55, border: "2px solid var(--gold-2)" }}>{item.data.emoji as string}</div>;
     case "table": {
       const f = item.data.felt as [string, string];
-      return <div className="rounded-2xl" style={{ width: size * 1.4, height: size, background: `radial-gradient(ellipse at 50% 40%, ${f[0]}, ${f[1]})`, boxShadow: "inset 0 0 20px rgba(0,0,0,.6)" }} />;
+      return <div className="rounded-2xl" style={{ width: size * 1.4, height: size, background: `radial-gradient(ellipse at 50% 38%, ${f[0]}, ${f[1]}), repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 4px)`, border: "5px solid #6b4727", outline: "1px solid rgba(231,190,112,.35)", boxShadow: "inset 0 0 20px rgba(0,0,0,.6)" }} />;
     }
     default:
       return <div className="grid place-items-center" style={{ width: size, height: size, fontSize: size * 0.6 }}>🎁</div>;
