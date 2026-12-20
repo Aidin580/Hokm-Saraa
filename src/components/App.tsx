@@ -7,7 +7,7 @@ import { setMusic } from "@/lib/music";
 import { AppCtx, AppCtxT, Cfg, Me, Screen } from "./ctx";
 import { ToastCtx } from "./ui";
 import { SceneBg } from "./Scenes";
-import { NoInternet, Onboarding, Splash, UpdateRequired } from "./screens/Boot";
+import { NoInternet, Onboarding, SPLASH_MIN_MS, Splash, UpdateRequired } from "./screens/Boot";
 import { Home, OfflineSetup, OnlineSetup } from "./screens/Home";
 import { OfflineMatch, OnlineMatch, ResultScreen } from "./screens/Match";
 import { Lobby } from "./screens/Lobby";
@@ -25,7 +25,9 @@ const fromCache = (c: CachedMe): Me => ({
 
 export default function App() {
   const [lang, setLangState] = useState<Lang>("fa");
-  const [boot, setBoot] = useState<Boot>("splash");
+  const [boot, setBootRaw] = useState<Boot>("splash");
+  const t0 = useRef(typeof performance !== "undefined" ? performance.now() : 0);
+  const setBoot = useCallback((b: Boot) => { const left = SPLASH_MIN_MS - (performance.now() - t0.current); if (left > 0) setTimeout(() => setBootRaw(b), left); else setBootRaw(b); }, []);
   const [status, setStatus] = useState("");
   const [me, setMe] = useState<Me | null>(null);
   const [cfg, setCfg] = useState<Cfg | null>(null);

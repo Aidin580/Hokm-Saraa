@@ -106,7 +106,7 @@ export function ArtImage({ name = "bg-coffeehouse", lite = false, className = ""
   const [ok, setOk] = useState(true);
   const [vid, setVid] = useState(!lite);
   return (
-    <div className={`relative overflow-hidden ${className}`}>
+    <div className={`${className.includes("absolute") ? "" : "relative"} overflow-hidden ${className}`}>
       <CoffeehouseScene lite className="absolute inset-0 h-full w-full" />
       {ok && (
         // eslint-disable-next-line @next/next/no-img-element
@@ -124,7 +124,7 @@ export function SceneBg({ dim = 0.55 }: { dim?: number }) {
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
       <ArtImage lite className="h-full w-full" />
-      <div className="absolute inset-0" style={{ background: `linear-gradient(180deg, rgba(5,8,25,${dim - 0.15}) 0%, rgba(5,8,25,${dim}) 55%, rgba(5,8,25,${dim + 0.2}) 100%)` }} />
+      <div className="absolute inset-0" style={{ background: `linear-gradient(180deg, rgba(18,9,4,${dim - 0.2}) 0%, rgba(18,9,4,${dim - 0.05}) 55%, rgba(18,9,4,${dim + 0.2}) 100%)` }} />
     </div>
   );
 }

@@ -5,38 +5,63 @@ import { ApiError, api, cacheMe, setToken } from "@/lib/client";
 import { CATALOG, FREE_ITEMS } from "@/lib/catalog";
 import { sfx } from "@/lib/audio";
 import { Avatar, Spinner } from "../ui";
-import { SuitIcon } from "../SuitIcon";
+import { SUIT_PATH } from "../SuitIcon";
 import { ArtImage } from "../Scenes";
 import { useApp } from "../ctx";
 
 export function Logo({ size = 120 }: { size?: number }) {
+  const star = "M60 14 L69 40 L96 31 L80 54 L106 60 L80 66 L96 89 L69 80 L60 106 L51 80 L24 89 L40 66 L14 60 L40 54 L24 31 L51 40 Z";
   return (
-    <div className="relative grid place-items-center" style={{ width: size, height: size, animation: "logoIn .9s cubic-bezier(.2,.9,.3,1.1) both" }}>
-      <div className="absolute inset-0 rotate-6 rounded-[26%] bg-gradient-to-br from-[#2f9a68] to-[#0e422b] shadow-[0_12px_30px_rgba(0,0,0,.55)] ring-2 ring-[var(--gold)]/70" />
-      <div className="absolute inset-[7%] -rotate-3 rounded-[24%] bg-[#f6f0de] shadow-inner" />
-      <div className="relative text-center leading-none" style={{ color: "#0f4c3a", filter: "drop-shadow(0 2px 0 rgba(0,0,0,.15))" }}><SuitIcon suit="S" size={size * 0.52} style={{ margin: "0 auto" }} /></div>
-      <div className="absolute -top-[8%] start-[12%] rotate-[-14deg]" style={{ fontSize: size * 0.3, filter: "drop-shadow(0 3px 3px rgba(0,0,0,.5))" }}>👑</div>
-    </div>
+    <svg width={size} height={size} viewBox="0 0 120 120" style={{ animation: "logoIn .9s cubic-bezier(.2,.9,.3,1.1) both", filter: "drop-shadow(0 8px 16px rgba(0,0,0,.6))" }} aria-hidden="true">
+      <defs>
+        <linearGradient id="lgGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffe9a8" /><stop offset=".5" stopColor="#e2a93d" /><stop offset="1" stopColor="#8a5a14" /></linearGradient>
+        <radialGradient id="lgIn" cx=".5" cy=".4" r=".7"><stop offset="0" stopColor="#2b6f68" /><stop offset="1" stopColor="#0d2a2a" /></radialGradient>
+      </defs>
+      <circle cx="60" cy="60" r="58" fill="url(#lgGold)" />
+      <circle cx="60" cy="60" r="52" fill="none" stroke="#5a3a0c" strokeWidth="1.5" strokeDasharray="2 5" />
+      <circle cx="60" cy="60" r="47" fill="url(#lgIn)" stroke="#ffe9a8" strokeWidth="2" />
+      <path d={star} fill="none" stroke="#e8c767" strokeWidth="1.2" opacity=".55" />
+      <g transform="translate(36 38) scale(2)" fill="#fbf3dc"><path d={SUIT_PATH.S} /></g>
+      <path d="M38 33 L44 18 L52 28 L60 12 L68 28 L76 18 L82 33 Z" fill="url(#lgGold)" stroke="#5a3a0c" strokeWidth="1.2" strokeLinejoin="round" />
+      <circle cx="60" cy="12" r="2.6" fill="#d9534f" /><circle cx="44" cy="18" r="2" fill="#4fd1c5" /><circle cx="76" cy="18" r="2" fill="#4fd1c5" />
+    </svg>
   );
 }
 
+export const SPLASH_MIN_MS = 5000;
+
 export function Splash({ status }: { status: string }) {
   const { t } = useI18n();
+  const [pct, setPct] = useState(0);
+  const [tip, setTip] = useState(0);
+  useEffect(() => {
+    const t0 = performance.now();
+    const id = setInterval(() => {
+      const e = performance.now() - t0;
+      setPct(Math.min(100, (e / SPLASH_MIN_MS) * 100));
+      setTip(Math.min(2, Math.floor(e / (SPLASH_MIN_MS / 3))));
+    }, 80);
+    return () => clearInterval(id);
+  }, []);
+  const tips = [t("loadTip1"), t("loadTip2"), t("loadTip3")];
   return (
     <div className="relative h-dvh overflow-hidden">
       <ArtImage className="absolute inset-0 h-full w-full" />
-      <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-black/70" />
-      <div className="relative z-10 flex h-full flex-col items-center justify-between px-6 pb-10 pt-[9dvh] text-center">
-        <div className="flex flex-col items-center gap-3">
-          <Logo size={104} />
+      <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-black/75" />
+      <div className="relative z-10 flex h-full flex-col items-center justify-between px-6 pb-12 pt-[8dvh] text-center">
+        <div className="flex flex-col items-center gap-2">
+          <Logo size={112} />
           <div className="anim-up" style={{ animationDelay: ".3s" }}>
-            <div className="text-5xl font-black tracking-wide text-[var(--gold)]" style={{ textShadow: "0 3px 0 #6b4a10, 0 8px 24px rgba(0,0,0,.7)" }}>{t("appName")}</div>
+            <div className="text-5xl font-black tracking-wide text-[var(--gold)]" style={{ textShadow: "0 3px 0 #5a3508, 0 8px 24px rgba(0,0,0,.8)" }}>{t("appName")}</div>
             <div className="mt-1 text-sm text-white/85">{t("tagline")}</div>
           </div>
         </div>
         <div className="w-full max-w-xs">
-          <div className="h-3 w-full overflow-hidden rounded-full border border-[var(--gold)]/60 bg-black/50 p-[2px]"><div className="shine h-full w-full rounded-full" style={{ backgroundColor: "#c9a24a" }} /></div>
-          <div className="mt-2 text-xs text-white/80" aria-live="polite">{status}</div>
+          <div className="mb-2 text-sm font-bold text-[var(--gold)]" key={tip} style={{ animation: "fadeIn .5s both" }}>{status && pct >= 100 ? status : tips[tip]}</div>
+          <div className="h-3.5 w-full overflow-hidden rounded-full border border-[var(--gold)]/70 bg-black/55 p-[2px]">
+            <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "linear-gradient(90deg,#b9812a,#f7d27c)", transition: "width .1s linear", boxShadow: "0 0 10px rgba(247,210,124,.7)" }} />
+          </div>
+          <div className="mt-1.5 text-xs text-white/60">{Math.floor(pct)}%</div>
         </div>
       </div>
     </div>
