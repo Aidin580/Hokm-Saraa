@@ -37,7 +37,7 @@ const FRAME_HOLE: Record<string, number> = {
   "11_steel_knight.webp": 99, "12_blossom.webp": 97, "13_sword_banner.webp": 95, "14_mage_royal.webp": 101, "15_emerald.webp": 98,
 };
 /** The portrait fills the complete avatar circle; every frame is rendered around its outer edge. */
-const PORTRAIT_RATIO = 1;
+const PORTRAIT_RATIO = 1.06;
 export function AvatarFrame({ frame, size = 56, className = "", style }: { frame: string; size?: number; className?: string; style?: CSSProperties }) {
   if (frame === "fr_basic" || frame === "fr_silver" || frame === "fr_gold") {
     const metal = frame === "fr_basic" ? ["#f0c18a", "#a65f32", "#63351f"] : frame === "fr_silver" ? ["#ffffff", "#aeb8c2", "#65717c"] : ["#fff0a5", "#d5a12d", "#80520e"];
