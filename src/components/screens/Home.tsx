@@ -5,7 +5,7 @@ import { ApiError, api, newId, readPending, writePending } from "@/lib/client";
 import { sfx } from "@/lib/audio";
 import { Avatar, AdBanner, Coin, Modal, Screen, Segmented, useToast } from "../ui";
 import { useApp } from "../ctx";
-import { Logo } from "./Boot";
+import { GameLogo } from "./Boot";
 
 function RulesModal({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
@@ -240,13 +240,9 @@ export function Home() {
 
       <main className="flex flex-1 flex-col items-center justify-center gap-4">
         <div style={{ animation: "floaty 4s ease-in-out infinite" }}>
-          <Logo size={104} />
+          <GameLogo width={270} />
         </div>
-
-        <div className="text-center">
-          <div className="text-4xl font-black tracking-wide text-[var(--gold)]">{t("appName")}</div>
-          <div className="text-sm text-white/60">{t("tagline")}</div>
-        </div>
+        <div className="-mt-2 text-center text-sm text-white/70">{t("tagline")}</div>
 
         {me.activeMatchId && (
           <button onClick={() => go({ name: "match", id: me.activeMatchId! })} className="panel anim-pop flex w-full items-center justify-between gap-3 border-[var(--gold)] px-4 py-3 text-start turnring">

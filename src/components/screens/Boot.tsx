@@ -28,6 +28,11 @@ export function Logo({ size = 120 }: { size?: number }) {
   );
 }
 
+export function GameLogo({ width = 280, className = "" }: { width?: number; className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/art/logo.webp" alt="حکم سرا" width={width} height={Math.round(width * 0.674)} draggable={false} className={className} style={{ width, height: "auto", animation: "logoIn .9s cubic-bezier(.2,.9,.3,1.1) both", filter: "drop-shadow(0 8px 18px rgba(0,0,0,.65))" }} />;
+}
+
 export const SPLASH_MIN_MS = 5000;
 
 export function Splash({ status }: { status: string }) {
@@ -50,11 +55,8 @@ export function Splash({ status }: { status: string }) {
       <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-black/75" />
       <div className="relative z-10 flex h-full flex-col items-center justify-between px-6 pb-12 pt-[8dvh] text-center">
         <div className="flex flex-col items-center gap-2">
-          <Logo size={112} />
-          <div className="anim-up" style={{ animationDelay: ".3s" }}>
-            <div className="text-5xl font-black tracking-wide text-[var(--gold)]" style={{ textShadow: "0 3px 0 #5a3508, 0 8px 24px rgba(0,0,0,.8)" }}>{t("appName")}</div>
-            <div className="mt-1 text-sm text-white/85">{t("tagline")}</div>
-          </div>
+          <GameLogo width={300} />
+          <div className="anim-up text-sm text-white/85" style={{ animationDelay: ".3s" }}>{t("tagline")}</div>
         </div>
         <div className="w-full max-w-xs">
           <div className="mb-2 text-sm font-bold text-[var(--gold)]" key={tip} style={{ animation: "fadeIn .5s both" }}>{status && pct >= 100 ? status : tips[tip]}</div>
@@ -154,7 +156,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 p-5">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3"><Logo size={52} /><div className="text-2xl font-black text-[var(--gold)]">{t("appName")}</div></div>
+        <GameLogo width={120} />
         <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => setLang(lang === "fa" ? "en" : "fa")}>{lang === "fa" ? "English" : "پارسی"}</button>
       </div>
       {!login ? (
