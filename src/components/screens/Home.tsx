@@ -302,9 +302,9 @@ export function Home() {
 
       <nav className="grid grid-cols-3 gap-2 pb-1">
         {([["store", "🛍️", "store"], ["friends", "👥", "friends"], ["leaderboard", "🏆", "leaderboard"]] as const).map(([k, ic, l]) => (
-          <button key={k} className="btn btn-ghost flex flex-col items-center gap-0.5 !py-2.5 text-xs" disabled={!online} onClick={() => { sfx.click(); go({ name: k }); }}>
-            <span className="text-xl">{ic}</span>
-            {t(l)}
+          <button key={k} className="tab-btn" disabled={!online} onClick={() => { sfx.click(); go({ name: k }); }}>
+            <span className="tab-ico">{ic}</span>
+            <span className="tab-label">{t(l)}</span>
           </button>
         ))}
       </nav>

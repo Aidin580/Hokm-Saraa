@@ -149,3 +149,23 @@ input, textarea, select { font-family: inherit; user-select: text; }
   -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 2px 0 rgba(0,0,0,.6)) drop-shadow(0 0 8px rgba(247,210,124,.25));
 }
+
+/* Home bottom tabs: carved-wood plate with a gold medallion icon */
+.tab-btn {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 9px 6px 8px;
+  border-radius: 20px; border: 1px solid var(--line); color: #f6e7c1;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(236,191,98,.18), transparent 62%),
+    linear-gradient(180deg, rgba(74,43,24,.97), rgba(28,15,8,.98));
+  box-shadow: 0 4px 0 #170b04, 0 9px 16px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,214,140,.26), inset 0 0 0 3px rgba(0,0,0,.16);
+  transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
+}
+.tab-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #170b04, 0 4px 10px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,214,140,.2), inset 0 0 0 3px rgba(0,0,0,.16); }
+.tab-btn:disabled { opacity: .45; filter: grayscale(.4); cursor: not-allowed; }
+.tab-ico {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font-size: 20px; line-height: 1;
+  background: radial-gradient(circle at 50% 28%, rgba(247,210,124,.42), rgba(122,78,26,.28) 72%);
+  border: 1.5px solid rgba(236,191,98,.6);
+  box-shadow: inset 0 0 9px rgba(0,0,0,.45), 0 0 12px rgba(236,191,98,.14);
+}
+.tab-label { font-size: 12px; font-weight: 800; letter-spacing: .2px; color: #f9e6b4; text-shadow: 0 1px 0 rgba(0,0,0,.6); }
