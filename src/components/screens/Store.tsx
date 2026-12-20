@@ -35,20 +35,22 @@ export function Store() {
   const items = CATALOG.filter((i) => i.type === type);
   return (
     <Screen title={t("store")} onBack={() => go({ name: "home" })} right={<div className="chip flex items-center gap-1 font-bold text-[var(--gold)]"><Coin />{n(me.coins)}</div>}>
-      <Segmented value={tab} onChange={setTab} options={[{ v: "items", label: t("items") }, { v: "packs", label: t("coinPacks") }, { v: "bundles", label: t("bundles") }]} />
+      <div className="store-heading mb-3">
+        <div className="store-heading-copy"><span className="store-kicker">HOKM SARAA · BAZAAR</span><h2>{lang === "fa" ? "گنجینه‌ی حکم‌سرا" : "The Bazaar"}</h2><p>{lang === "fa" ? "ظاهر دلخواهت را برای دورهمی بعدی انتخاب کن." : "Make your next gathering your own."}</p></div>
+        <div className="store-balance"><Coin size={19}/><strong>{n(me.coins)}</strong><small>{lang === "fa" ? "سکه" : "COINS"}</small></div>
+      </div>
+      <div className="store-tabs"><Segmented value={tab} onChange={setTab} options={[{ v: "items", label: t("items") }, { v: "packs", label: t("coinPacks") }, { v: "bundles", label: t("bundles") }]} /></div>
       {tab === "items" && (
         <>
           <div className="no-scrollbar my-3 flex gap-2 overflow-x-auto pb-1">
             {TYPES.map((x) => <button key={x.v} onClick={() => { sfx.click(); setType(x.v); }} className={`chip shrink-0 !px-3 !py-1.5 text-sm font-bold ${type === x.v ? "!bg-[var(--gold)] !text-[#2a1d00]" : ""}`}>{t(x.l)}</button>)}
           </div>
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="store-section-label"><span>{lang === "fa" ? "مجموعه‌ی انتخاب‌شده" : "CURATED COLLECTION"}</span><i>{n(items.length)} {lang === "fa" ? "آیتم" : "ITEMS"}</i></div>
+          <div className="grid grid-cols-2 gap-3">
             {items.map((i) => (
-              <button key={i.id} onClick={() => { sfx.click(); setSel(i); }} className={`panel anim-pop flex flex-col items-center gap-2 !rounded-2xl p-3 ${equippedIds.has(i.id) ? "ring-2 ring-[var(--gold)]" : ""}`}>
-                <div className="grid h-[72px] place-items-center"><ItemPreview item={i} size={60} /></div>
-                <div className="w-full truncate text-center text-xs font-bold">{name(i)}</div>
-                <div className="text-[11px]">
-                  {owned.has(i.id) ? <span className="text-[#7be0a8]">{equippedIds.has(i.id) ? t("equipped") : t("owned")}</span> : i.bundleId ? <span className="text-[#c4b5fd]">{t("exclusive")}</span> : i.price === null ? <span className="text-white/50">{t("reward_only")}</span> : price(i.price)}
-                </div>
+              <button key={i.id} onClick={() => { sfx.click(); setSel(i); }} className={`store-item-card anim-pop ${equippedIds.has(i.id) ? "is-equipped" : ""}`}>
+                <div className="store-item-stage"><span className={`store-rarity rarity-${i.rarity}`}>{lang === "fa" ? ({common:"معمولی",rare:"کمیاب",epic:"حماسی",legendary:"افسانه‌ای"} as const)[i.rarity] : i.rarity}</span><div className="store-item-art"><ItemPreview item={i} size={76} /></div>{equippedIds.has(i.id) && <span className="store-equipped-mark">✓</span>}</div>
+                <div className="store-item-meta"><strong>{name(i)}</strong><div className="store-item-price">{owned.has(i.id) ? <span className="text-[#8ce0a7]">{equippedIds.has(i.id) ? t("equipped") : t("owned")}</span> : i.bundleId ? <span className="text-[#d7c0ff]">{t("exclusive")}</span> : i.price === null ? <span className="text-white/55">{t("reward_only")}</span> : price(i.price)}</div></div>
               </button>
             ))}
           </div>
