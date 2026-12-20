@@ -4,7 +4,7 @@ import { CATALOG, COIN_PACKS, CatalogItem, ITEM_MAP } from "@/lib/catalog";
 import { useI18n } from "@/lib/i18n";
 import { api } from "@/lib/client";
 import { sfx } from "@/lib/audio";
-import { AdBanner, Coin, ItemPreview, Modal, Screen, Segmented, useToast } from "../ui";
+import { AdBanner, Avatar, Coin, ItemPreview, Modal, Screen, Segmented, useToast } from "../ui";
 import { useApp } from "../ctx";
 
 type Tab = "items" | "packs" | "bundles";

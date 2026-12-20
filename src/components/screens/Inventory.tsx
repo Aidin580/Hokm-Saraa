@@ -17,7 +17,7 @@ const TABS: { id: InventoryTab; fa: string; en: string; icon: string }[] = [
 ];
 
 export function InventoryModal({ onClose }: { onClose: () => void }) {
-  const { t, lang } = useI18n();
+  const { lang } = useI18n();
   const { me, refresh, err } = useApp();
   const toast = useToast();
   const [tab, setTab] = useState<InventoryTab>("avatar");
