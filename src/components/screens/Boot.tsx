@@ -56,7 +56,6 @@ export function Splash({ status }: { status: string }) {
       <div className="relative z-10 flex h-full flex-col items-center justify-between px-6 pb-12 pt-[8dvh] text-center">
         <div className="flex flex-col items-center gap-2">
           <GameLogo width={300} />
-          <div className="anim-up text-sm text-white/85" style={{ animationDelay: ".3s" }}>{t("tagline")}</div>
         </div>
         <div className="w-full max-w-xs">
           <div className="mb-2 text-sm font-bold text-[var(--gold)]" key={tip} style={{ animation: "fadeIn .5s both" }}>{status && pct >= 100 ? status : tips[tip]}</div>

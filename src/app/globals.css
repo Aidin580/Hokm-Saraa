@@ -127,3 +127,25 @@ input, textarea, select { font-family: inherit; user-select: text; }
 .cardback-royal:after{width:55%;height:55%;filter:drop-shadow(0 0 5px var(--acc))}
 .felt{background-image:radial-gradient(ellipse at 50% 35%,rgba(255,255,255,.07),transparent 65%),repeating-linear-gradient(115deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px),radial-gradient(ellipse at 50% 40%,var(--f1,#1c7a52) 0%,var(--f2,#0d4a30) 85%)}
 @media(prefers-reduced-motion:reduce){.vision-frame,.vision-frame:after{animation:none}}
+
+/* Home play buttons: ornamental lattice + gold frame (themed to the coffee-house / velvet art) */
+.btn-play {
+  position: relative; display: grid; place-items: center; height: 84px; padding: 0 20px;
+  border-radius: 24px; border: 1.5px solid #e8c767; color: #fff3cf; overflow: hidden;
+  box-shadow: 0 5px 0 #2e1a07, 0 12px 24px rgba(0,0,0,.5), inset 0 0 0 4px rgba(0,0,0,.2), inset 0 0 0 5px rgba(236,191,98,.38), inset 0 2px 0 rgba(255,236,190,.45);
+}
+.btn-play:active { box-shadow: 0 1px 0 #2e1a07, 0 6px 14px rgba(0,0,0,.45), inset 0 0 0 4px rgba(0,0,0,.2), inset 0 0 0 5px rgba(236,191,98,.38); transform: translateY(4px) scale(.99); }
+.btn-play-online, .btn-play-offline {
+  background-image:
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2728%27%20height%3D%2728%27%20viewBox%3D%270%200%2028%2028%27%3E%3Cpath%20d%3D%27M14%202L26%2014L14%2026L2%2014Z%27%20fill%3D%27none%27%20stroke%3D%27%23ecbf62%27%20stroke-opacity%3D%27.17%27/%3E%3Ccircle%20cx%3D%2714%27%20cy%3D%2714%27%20r%3D%271.6%27%20fill%3D%27%23ecbf62%27%20fill-opacity%3D%27.22%27/%3E%3C/svg%3E"),
+    radial-gradient(120% 150% at 50% -10%, rgba(255,214,140,.30), transparent 58%),
+    linear-gradient(180deg, var(--pb1), var(--pb2));
+}
+.btn-play-online { --pb1: #a42a3d; --pb2: #4a0e1a; }   /* velvet crimson */
+.btn-play-offline { --pb1: #1b7a60; --pb2: #08352a; }  /* table-felt emerald */
+.play-title {
+  font-size: 1.7rem; font-weight: 900; line-height: 1.25;
+  background: linear-gradient(180deg, #fff6d6 8%, #f7d27c 52%, #d39a38 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(0,0,0,.6)) drop-shadow(0 0 8px rgba(247,210,124,.25));
+}

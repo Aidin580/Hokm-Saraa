@@ -137,6 +137,21 @@ export function DailyModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+function PlayLabel({ title, sub }: { title: string; sub: string }) {
+  return (
+    <span className="relative flex flex-col items-center gap-1.5">
+      <span className="flex items-center gap-2.5">
+        <i className="h-px w-4 bg-[var(--gold)]/60" />
+        <i className="h-1.5 w-1.5 rotate-45 bg-[var(--gold)]" />
+        <span className="play-title">{title}</span>
+        <i className="h-1.5 w-1.5 rotate-45 bg-[var(--gold)]" />
+        <i className="h-px w-4 bg-[var(--gold)]/60" />
+      </span>
+      <span className="text-[11px] font-medium tracking-wide text-[#ffe9b8]/75">{sub}</span>
+    </span>
+  );
+}
+
 export function Home() {
   const { t, n, lang } = useI18n();
   const { me, cfg, go, unread, online, profile } = useApp();
@@ -258,7 +273,6 @@ export function Home() {
         <div style={{ animation: "floaty 4s ease-in-out infinite" }}>
           <GameLogo width={270} />
         </div>
-        <div className="-mt-2 text-center text-sm text-white/70">{t("tagline")}</div>
 
         {me.activeMatchId && (
           <button onClick={() => go({ name: "match", id: me.activeMatchId! })} className="panel anim-pop flex w-full items-center justify-between gap-3 border-[var(--gold)] px-4 py-3 text-start turnring">
@@ -270,12 +284,12 @@ export function Home() {
           </button>
         )}
 
-        <div className="grid w-full gap-3">
-          <button className="btn btn-gold py-4 text-xl" disabled={!online} onClick={() => { sfx.click(); go({ name: "online" }); }}>
-            🌐 {t("online")}
+        <div className="grid w-[258px] max-w-full gap-3.5">
+          <button className="btn btn-play btn-play-online" disabled={!online} onClick={() => { sfx.click(); go({ name: "online" }); }}>
+            <PlayLabel title={t("playOnline")} sub={t("playOnlineSub")} />
           </button>
-          <button className="btn btn-green py-4 text-xl" onClick={() => { sfx.click(); go({ name: "offlineSetup" }); }}>
-            🤖 {t("offline")}
+          <button className="btn btn-play btn-play-offline" onClick={() => { sfx.click(); go({ name: "offlineSetup" }); }}>
+            <PlayLabel title={t("playOffline")} sub={t("playOfflineSub")} />
           </button>
         </div>
 

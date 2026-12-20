@@ -5,7 +5,7 @@ export type Lang = "fa" | "en";
 type Dict = Record<string, string>;
 
 const en: Dict = {
-  appName: "Hokm Sara", loadTip1: "Brewing the tea…", loadTip2: "Shuffling the cards…", loadTip3: "Setting up the table…", tagline: "The Iranian card classic",
+  appName: "Hokm Sara", loadTip1: "Brewing the tea…", loadTip2: "Shuffling the cards…", loadTip3: "Setting up the table…", playOnline: "Online Game", playOnlineSub: "Play against real players", playOffline: "Offline Game", playOfflineSub: "Play against the computer",
   connecting: "Connecting to server…", checkingVersion: "Checking version…", readyMsg: "Ready",
   noInternetTitle: "No internet connection", noInternetBody: "You can still enjoy Offline Mode against the AI.",
   exitGame: "Exit Game", enterOffline: "Enter Offline Mode", exitHint: "You can close the app from your device.",
@@ -69,7 +69,7 @@ const en: Dict = {
 };
 
 const fa: Dict = {
-  appName: "حکم سرا", loadTip1: "چای داره دم می‌کشه…", loadTip2: "ورق‌ها دارن پخش می‌شن…", loadTip3: "میز داره آماده می‌شه…", tagline: "کلاسیک ایرانی ورق‌بازی",
+  appName: "حکم سرا", loadTip1: "چای داره دم می‌کشه…", loadTip2: "ورق‌ها دارن پخش می‌شن…", loadTip3: "میز داره آماده می‌شه…", playOnline: "بازی آنلاین", playOnlineSub: "با بازیکنان واقعی", playOffline: "بازی آفلاین", playOfflineSub: "مقابل هوش مصنوعی",
   connecting: "در حال اتصال به سرور…", checkingVersion: "بررسی نسخه…", readyMsg: "آماده",
   noInternetTitle: "اتصال اینترنت برقرار نیست", noInternetBody: "می‌توانید در حالت آفلاین با هوش مصنوعی بازی کنید.",
   exitGame: "خروج از بازی", enterOffline: "ورود به حالت آفلاین", exitHint: "برنامه را از دستگاه خود ببندید.",
