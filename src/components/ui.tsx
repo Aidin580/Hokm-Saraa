@@ -9,23 +9,20 @@ import { sfx } from "@/lib/audio";
 export const ToastCtx = createContext<(msg: string, kind?: "ok" | "err" | "ad") => void>(() => {});
 export const useToast = () => useContext(ToastCtx);
 
-export function Avatar({ avatar, frame, size = 56, className = "", style }: { avatar: string; frame: string; size?: number; className?: string; style?: CSSProperties }) {
+export function AvatarPortrait({ avatar, size = 56, className = "", style }: { avatar: string; size?: number; className?: string; style?: CSSProperties }) {
   const a = ITEM_MAP[avatar] ?? ITEM_MAP.av_fox;
-  const f = ITEM_MAP[frame] ?? ITEM_MAP.fr_basic;
   const g = (a.data.g as [string, string]) ?? ["#888", "#444"];
+  return <div className={`grid shrink-0 place-items-center overflow-hidden rounded-full ${className}`} style={{ width: size, height: size, background: `radial-gradient(circle at 30% 25%, ${g[0]}, ${g[1]})`, fontSize: size * 0.5, boxShadow: "inset 0 0 0 2px rgba(0,0,0,.35)", ...style }}><span style={{ filter: "drop-shadow(0 2px 2px rgba(0,0,0,.4))" }}>{(a.data.emoji as string) ?? "?"}</span></div>;
+}
+export function AvatarFrame({ frame, size = 56, className = "", style }: { frame: string; size?: number; className?: string; style?: CSSProperties }) {
+  const f = ITEM_MAP[frame] ?? ITEM_MAP.fr_basic;
   const fc = (f.data.c as [string, string]) ?? ["#ddd", "#999"];
   const glow = (f.data.glow as string) ?? "transparent";
   const ring = Math.max(3, Math.round(size / 14));
-  return (
-    <div
-      className={`relative shrink-0 rounded-full ${className}`}
-      style={{ width: size, height: size, padding: ring, background: `conic-gradient(from 210deg, ${fc[0]}, ${fc[1]}, ${fc[0]}, ${fc[1]}, ${fc[0]})`, boxShadow: `0 0 ${size / 4}px ${glow}66, 0 3px 8px rgba(0,0,0,.5)`, ...style }}
-    >
-      <div className="grid h-full w-full place-items-center rounded-full" style={{ background: `radial-gradient(circle at 30% 25%, ${g[0]}, ${g[1]})`, fontSize: size * 0.5, boxShadow: "inset 0 0 0 2px rgba(0,0,0,.35)" }}>
-        <span style={{ filter: "drop-shadow(0 2px 2px rgba(0,0,0,.4))" }}>{(a.data.emoji as string) ?? "?"}</span>
-      </div>
-    </div>
-  );
+  return <div aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded-full ${className}`} style={{ padding: ring, border: `${ring}px solid transparent`, background: `linear-gradient(transparent, transparent) padding-box, conic-gradient(from 210deg, ${fc[0]}, ${fc[1]}, ${fc[0]}, ${fc[1]}, ${fc[0]}) border-box`, boxShadow: `0 0 ${size / 4}px ${glow}66, 0 3px 8px rgba(0,0,0,.5)`, ...style }} />;
+}
+export function Avatar({ avatar, frame, size = 56, className = "", style }: { avatar: string; frame: string; size?: number; className?: string; style?: CSSProperties }) {
+  return <div className={`relative inline-grid shrink-0 place-items-center rounded-full ${className}`} style={{ width: size, height: size, ...style }}><AvatarPortrait avatar={avatar} size={size} /><AvatarFrame frame={frame} size={size} /></div>;
 }
 
 const RANK: Record<number, string> = { 11: "J", 12: "Q", 13: "K", 14: "A" };
@@ -134,7 +131,7 @@ export function Screen({ title, onBack, right, children }: { title: string; onBa
 export function ItemPreview({ item, size = 64 }: { item: CatalogItem; size?: number }) {
   switch (item.type) {
     case "avatar":
-      return <Avatar avatar={item.id} frame="fr_basic" size={size} />;
+      return <AvatarPortrait avatar={item.id} size={size} />;
     case "frame":
       return <Avatar avatar="av_fox" frame={item.id} size={size} />;
     case "cardback":
