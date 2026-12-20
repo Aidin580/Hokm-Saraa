@@ -18,7 +18,7 @@ function RulesModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function RewardedAd({ placement, className = "" }: { placement: "home" | "result" | "lowcoins"; className?: string }) {
+export function RewardedAd({ placement, className = "", compact = false }: { placement: "home" | "result" | "lowcoins"; className?: string; compact?: boolean }) {
   const { t } = useI18n();
   const { cfg, refresh, err, online } = useApp();
   const toast = useToast();
@@ -60,9 +60,15 @@ export function RewardedAd({ placement, className = "" }: { placement: "home" | 
 
   return (
     <>
-      <button onClick={start} disabled={phase !== "idle"} className={`btn ${className.includes("btn-gold") ? "" : "btn-ghost"} flex items-center justify-center gap-2 ${className}`}>
-        <span>🎬</span> {t("watchAd", { n: reward })} <Coin size={16} />
-      </button>
+      {compact ? (
+        <button onClick={start} disabled={phase !== "idle"} aria-label={t("watchAd", { n: reward })} title={t("watchAd", { n: reward })} className={`btn btn-ghost grid h-11 w-11 place-items-center !min-h-0 !rounded-full !p-0 text-xl ${className}`}>
+          🎬
+        </button>
+      ) : (
+        <button onClick={start} disabled={phase !== "idle"} className={`btn ${className.includes("btn-gold") ? "" : "btn-ghost"} flex items-center justify-center gap-2 ${className}`}>
+          <span>🎬</span> {t("watchAd", { n: reward })} <Coin size={16} />
+        </button>
+      )}
       {phase === "playing" && (
         <div className="fixed inset-0 z-[60] grid place-items-center bg-black/90 anim-fade">
           <div className="text-center">
@@ -190,11 +196,44 @@ export function Home() {
 
   return (
     <div className="anim-fade mx-auto flex h-dvh w-full max-w-lg flex-col p-4">
-      <header className="flex items-center gap-3">
-        <button onClick={() => profile(me.publicId)} className="flex min-w-0 flex-1 items-center gap-3 text-start">
-          <Avatar avatar={me.avatar} frame={me.frame} size={48} />
+      <header className="flex items-start gap-3">
+        <div className="flex w-24 shrink-0 flex-col items-center">
+          <button onClick={() => profile(me.publicId)} aria-label={me.username} className="mt-2 block rounded-full">
+            <Avatar avatar={me.avatar} frame={me.frame} size={76} />
+          </button>
 
-          <div className="min-w-0 flex-1">
+          <div className="mt-3 flex items-center gap-2">
+            <RewardedAd placement="home" compact />
+            <button className="btn btn-ghost relative grid h-11 w-11 place-items-center !min-h-0 !rounded-full !p-0 text-xl" disabled={!online} onClick={() => setDaily(true)} aria-label={t("dailyTitle")} title={t("dailyTitle")}>
+              🎁
+              {dailyAvail && <span className="absolute -end-0.5 -top-0.5 h-3 w-3 animate-ping rounded-full bg-[#e5484d]" />}
+            </button>
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-3 self-stretch">
+          <div className="flex items-center gap-2">
+            <div className="chip flex items-center gap-1.5 !py-1.5 text-sm font-black text-[var(--gold)]">
+              <Coin size={18} />{n(me.coins)}
+            </div>
+
+            <div className="ms-auto flex items-center gap-2">
+              <button className="btn btn-ghost relative !px-3 !py-2" onClick={() => go({ name: "notifications" })} aria-label={t("notifications")}>
+                🔔
+                {unread > 0 && (
+                  <span className="absolute -end-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[#e5484d] px-1 text-[10px] font-black">
+                    {n(unread)}
+                  </span>
+                )}
+              </button>
+
+              <button className="btn btn-ghost !px-3 !py-2" onClick={() => go({ name: "settings" })} aria-label={t("settings")}>
+                ⚙️
+              </button>
+            </div>
+          </div>
+
+          <button onClick={() => profile(me.publicId)} className="min-w-0 text-start">
             <div className="truncate text-sm font-extrabold">{me.username}</div>
 
             {online && onlineCount !== null && (
@@ -217,25 +256,8 @@ export function Home() {
                 />
               </div>
             </div>
-          </div>
-        </button>
-
-        <div className="chip flex items-center gap-1.5 !py-1.5 text-sm font-black text-[var(--gold)]">
-          <Coin size={18} />{n(me.coins)}
+          </button>
         </div>
-
-        <button className="btn btn-ghost relative !px-3 !py-2" onClick={() => go({ name: "notifications" })} aria-label={t("notifications")}>
-          🔔
-          {unread > 0 && (
-            <span className="absolute -end-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[#e5484d] px-1 text-[10px] font-black">
-              {n(unread)}
-            </span>
-          )}
-        </button>
-
-        <button className="btn btn-ghost !px-3 !py-2" onClick={() => go({ name: "settings" })} aria-label={t("settings")}>
-          ⚙️
-        </button>
       </header>
 
       <main className="flex flex-1 flex-col items-center justify-center gap-4">
@@ -260,14 +282,6 @@ export function Home() {
           </button>
           <button className="btn btn-green py-4 text-xl" onClick={() => { sfx.click(); go({ name: "offlineSetup" }); }}>
             🤖 {t("offline")}
-          </button>
-        </div>
-
-        <div className="grid w-full grid-cols-2 gap-3">
-          <RewardedAd placement="home" className="w-full !text-sm" />
-          <button className="btn btn-ghost relative text-sm" disabled={!online} onClick={() => setDaily(true)}>
-            🎁 {t("dailyTitle")}
-            {dailyAvail && <span className="absolute -end-1 -top-1 h-3 w-3 animate-ping rounded-full bg-[#e5484d]" />}
           </button>
         </div>
 

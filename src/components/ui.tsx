@@ -10,18 +10,18 @@ export const ToastCtx = createContext<(msg: string, kind?: "ok" | "err" | "ad") 
 export const useToast = () => useContext(ToastCtx);
 
 const AVATAR_IMAGES: Record<string, string> = {
-  av_fox: "01.png", av_cat: "02.png", av_owl: "03.png", av_bear: "04.png",
-  av_wolf: "05.png", av_lion: "06.png", av_eagle: "07.png", av_tiger: "08.png",
-  av_ninja: "09.png", av_dragon: "10.png", av_shah: "11.png", av_pari: "12.png",
-  av_cyrus: "13.png", av_nader: "14.png", av_luti: "15.png",
+  av_fox: "01.webp", av_cat: "02.webp", av_owl: "03.webp", av_bear: "04.webp",
+  av_wolf: "05.webp", av_lion: "06.webp", av_eagle: "07.webp", av_tiger: "08.webp",
+  av_ninja: "09.webp", av_dragon: "10.webp", av_shah: "11.webp", av_pari: "12.webp",
+  av_cyrus: "13.webp", av_nader: "14.webp", av_luti: "15.webp",
 };
 const FRAME_IMAGES: Record<string, string> = {
-  fr_basic: "01_royal_gold.png", fr_silver: "11_steel_knight.png", fr_gold: "01_royal_gold.png",
-  fr_emerald: "15_emerald.png", fr_ruby: "06_infernal.png", fr_weekly: "09_arcane_energy.png",
-  fr_champion: "03_celestial.png", fr_shah: "13_sword_banner.png", fr_pari: "12_blossom.png",
-  fr_arcane: "02_arcane_purple.png", fr_woodland: "04_woodland.png", fr_celestial: "03_celestial.png",
-  fr_royal_blue: "05_royal_blue.png", fr_laurel: "07_laurel.png", fr_ice: "08_ice_crystal.png",
-  fr_dragon: "10_dragon.png", fr_mage: "14_mage_royal.png",
+  fr_basic: "01_royal_gold.webp", fr_silver: "11_steel_knight.webp", fr_gold: "01_royal_gold.webp",
+  fr_emerald: "15_emerald.webp", fr_ruby: "06_infernal.webp", fr_weekly: "09_arcane_energy.webp",
+  fr_champion: "03_celestial.webp", fr_shah: "13_sword_banner.webp", fr_pari: "12_blossom.webp",
+  fr_arcane: "02_arcane_purple.webp", fr_woodland: "04_woodland.webp", fr_celestial: "03_celestial.webp",
+  fr_royal_blue: "05_royal_blue.webp", fr_laurel: "07_laurel.webp", fr_ice: "08_ice_crystal.webp",
+  fr_dragon: "10_dragon.webp", fr_mage: "14_mage_royal.webp",
 };
 
 export function AvatarPortrait({ avatar, size = 56, className = "", style }: { avatar: string; size?: number; className?: string; style?: CSSProperties }) {
@@ -32,9 +32,9 @@ export function AvatarPortrait({ avatar, size = 56, className = "", style }: { a
 }
 // Inner (transparent) hole radius of each 512px frame artwork, measured from its alpha channel.
 const FRAME_HOLE: Record<string, number> = {
-  "01_royal_gold.png": 95, "02_arcane_purple.png": 98, "03_celestial.png": 96, "04_woodland.png": 99, "05_royal_blue.png": 99,
-  "06_infernal.png": 105, "07_laurel.png": 104, "08_ice_crystal.png": 97, "09_arcane_energy.png": 101, "10_dragon.png": 97,
-  "11_steel_knight.png": 99, "12_blossom.png": 97, "13_sword_banner.png": 95, "14_mage_royal.png": 101, "15_emerald.png": 98,
+  "01_royal_gold.webp": 95, "02_arcane_purple.webp": 98, "03_celestial.webp": 96, "04_woodland.webp": 99, "05_royal_blue.webp": 99,
+  "06_infernal.webp": 105, "07_laurel.webp": 104, "08_ice_crystal.webp": 97, "09_arcane_energy.webp": 101, "10_dragon.webp": 97,
+  "11_steel_knight.webp": 99, "12_blossom.webp": 97, "13_sword_banner.webp": 95, "14_mage_royal.webp": 101, "15_emerald.webp": 98,
 };
 /** Portrait fills the whole inner circle (slightly tucked under the frame); the frame artwork wraps around it and may overflow the box. */
 const PORTRAIT_RATIO = 0.7;
