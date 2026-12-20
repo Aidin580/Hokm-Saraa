@@ -196,66 +196,60 @@ export function Home() {
 
   return (
     <div className="anim-fade mx-auto flex h-dvh w-full max-w-lg flex-col p-4">
-      <header className="flex items-start gap-3">
-        <div className="flex w-24 shrink-0 flex-col items-center">
-          <button onClick={() => profile(me.publicId)} aria-label={me.username} className="mt-2 block rounded-full">
-            <Avatar avatar={me.avatar} frame={me.frame} size={76} />
-          </button>
+      <header className="grid grid-cols-[88px_1fr] items-start gap-x-3 gap-y-3">
+        <button onClick={() => profile(me.publicId)} aria-label={me.username} className="mt-2 block justify-self-center rounded-full">
+          <Avatar avatar={me.avatar} frame={me.frame} size={76} />
+        </button>
 
-          <div className="mt-3 flex items-center gap-2">
-            <RewardedAd placement="home" compact />
-            <button className="btn btn-ghost relative grid h-11 w-11 place-items-center !min-h-0 !rounded-full !p-0 text-xl" disabled={!online} onClick={() => setDaily(true)} aria-label={t("dailyTitle")} title={t("dailyTitle")}>
-              🎁
-              {dailyAvail && <span className="absolute -end-0.5 -top-0.5 h-3 w-3 animate-ping rounded-full bg-[#e5484d]" />}
-            </button>
+        <div className="min-w-0 space-y-1.5 self-center">
+          <div className="flex items-center gap-2">
+            <button onClick={() => profile(me.publicId)} className="min-w-0 flex-1 truncate text-start text-sm font-extrabold">{me.username}</button>
+            <div className="chip flex shrink-0 items-center gap-1.5 !py-1 text-sm font-black text-[var(--gold)]">
+              <Coin size={18} />{n(me.coins)}
+            </div>
+          </div>
+
+          {online && onlineCount !== null && (
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-white/55">
+              <span className="h-1.5 w-1.5 rounded-full bg-green-400 shadow-[0_0_6px_#4ade80]" />
+              {lang === "fa"
+                ? `${n(onlineCount)} بازیکن آنلاین`
+                : `${onlineCount.toLocaleString("en-US")} players online`}
+            </div>
+          )}
+
+          <div className="flex items-center gap-2">
+            <span className="chip !py-0 font-bold text-[var(--gold)]">
+              {t("level")} {n(me.level)}
+            </span>
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/40">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#e8c767] to-[#f3d77c]"
+                style={{ width: `${pct}%`, transition: "width .6s" }}
+              />
+            </div>
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col justify-center gap-3 self-stretch">
-          <div className="flex items-center gap-2">
-            <div className="chip flex items-center gap-1.5 !py-1.5 text-sm font-black text-[var(--gold)]">
-              <Coin size={18} />{n(me.coins)}
-            </div>
+        <div className="flex flex-col items-center gap-2 justify-self-center">
+          <button className="btn btn-ghost relative grid h-11 w-11 place-items-center !min-h-0 !rounded-full !p-0 text-xl" disabled={!online} onClick={() => setDaily(true)} aria-label={t("dailyTitle")} title={t("dailyTitle")}>
+            🎁
+            {dailyAvail && <span className="absolute -end-0.5 -top-0.5 h-3 w-3 animate-ping rounded-full bg-[#e5484d]" />}
+          </button>
+          <RewardedAd placement="home" compact />
+        </div>
 
-            <div className="ms-auto flex items-center gap-2">
-              <button className="btn btn-ghost relative !px-3 !py-2" onClick={() => go({ name: "notifications" })} aria-label={t("notifications")}>
-                🔔
-                {unread > 0 && (
-                  <span className="absolute -end-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[#e5484d] px-1 text-[10px] font-black">
-                    {n(unread)}
-                  </span>
-                )}
-              </button>
-
-              <button className="btn btn-ghost !px-3 !py-2" onClick={() => go({ name: "settings" })} aria-label={t("settings")}>
-                ⚙️
-              </button>
-            </div>
-          </div>
-
-          <button onClick={() => profile(me.publicId)} className="min-w-0 text-start">
-            <div className="truncate text-sm font-extrabold">{me.username}</div>
-
-            {online && onlineCount !== null && (
-              <div className="mt-1 flex items-center gap-1.5 text-[11px] font-medium text-white/55">
-                <span className="h-1.5 w-1.5 rounded-full bg-green-400 shadow-[0_0_6px_#4ade80]" />
-                {lang === "fa"
-                  ? `${n(onlineCount)} بازیکن آنلاین`
-                  : `${onlineCount.toLocaleString("en-US")} players online`}
-              </div>
-            )}
-
-            <div className="mt-1 flex items-center gap-2">
-              <span className="chip !py-0 font-bold text-[var(--gold)]">
-                {t("level")} {n(me.level)}
+        <div className="flex flex-col items-center gap-2 justify-self-end">
+          <button className="btn btn-ghost relative grid h-11 w-11 place-items-center !min-h-0 !rounded-full !p-0 text-xl" onClick={() => go({ name: "notifications" })} aria-label={t("notifications")} title={t("notifications")}>
+            🔔
+            {unread > 0 && (
+              <span className="absolute -end-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[#e5484d] px-1 text-[10px] font-black">
+                {n(unread)}
               </span>
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/40">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#e8c767] to-[#f3d77c]"
-                  style={{ width: `${pct}%`, transition: "width .6s" }}
-                />
-              </div>
-            </div>
+            )}
+          </button>
+          <button className="btn btn-ghost grid h-11 w-11 place-items-center !min-h-0 !rounded-full !p-0 text-xl" onClick={() => go({ name: "settings" })} aria-label={t("settings")} title={t("settings")}>
+            ⚙️
           </button>
         </div>
       </header>
