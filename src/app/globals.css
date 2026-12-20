@@ -59,6 +59,10 @@ input, textarea, select { font-family: inherit; user-select: text; }
 @keyframes bubble { 0% { transform: scale(.6); opacity: 0; } 15% { transform: scale(1); opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
 .anim-pop { animation: popIn .28s cubic-bezier(.2,.9,.3,1.2) both; }
 .anim-up { animation: slideUp .32s ease both; }
+.modal-out { animation: fadeOut .16s ease both; pointer-events: none; }
+.modal-out-panel { animation: popOut .16s ease both; }
+@keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes popOut { from { transform: none; opacity: 1; } to { transform: scale(.94) translateY(6px); opacity: 0; } }
 .anim-fade { animation: fadeIn .25s ease both; }
 .turnring { animation: pulseRing 1.4s infinite; }
 .shine { background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.35) 50%, transparent 70%); background-size: 200% 100%; animation: shimmer 2.4s infinite; }

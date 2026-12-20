@@ -30,7 +30,7 @@ export function Settings() {
       <div className="space-y-4">
         <section className="panel space-y-3 p-4">
           <div className="text-sm font-bold text-[var(--gold)]">{t("language")}</div>
-          <Segmented value={lang} onChange={(l) => { setLang(l); if (online) api("/api/me", { lang: l }, "PATCH").catch(() => {}); }} options={[{ v: "fa", label: "فارسی" }, { v: "en", label: "English" }]} />
+          <Segmented value={lang} onChange={(l) => { setLang(l); if (online) api("/api/me", { lang: l }, "PATCH").catch(() => {}); }} options={[{ v: "fa", label: "پارسی" }, { v: "en", label: "English" }]} />
         </section>
         <section className="panel space-y-3 p-4">
           <div className="flex items-center justify-between"><span className="text-sm font-bold">{t("sound")}</span><Toggle on={s.sfx} onChange={(v) => upd({ sfx: v })} /></div>

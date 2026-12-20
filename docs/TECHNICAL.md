@@ -82,3 +82,9 @@ Known gaps: token in `localStorage` (XSS risk; use Android Keystore/EncryptedSha
 
 ## 10. Known limitations
 Matches with empty seats are filled by AI after the matchmaking wait (default 20 s) rather than only by queued humans; matchmaking waits only inside lobbies of the same length. No match history / rematch (per brief). Offline quick chat absent. Rank movement only for daily/weekly wins and win-rate. Friend "online" is derived from `/api/me` heartbeat (≤45 s). Frame `fr_weekly` (day 7) repeats give coins only when already owned. Hard AI is only slightly stronger than medium. Admin bootstrap is via SQL.
+
+## 11. Product decisions (2026-12-20)
+- A hand ends as soon as one team reaches 7 tricks (engine behaviour; supersedes §3's "always 13 tricks").
+- Offline fee: 75 coins (`app_config.offlineFee`).
+- Daily reward and rewarded ads are kept.
+- No quick chat in offline mode.

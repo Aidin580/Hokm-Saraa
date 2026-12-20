@@ -109,7 +109,8 @@ test("full AI matches complete correctly for all lengths/levels", () => {
         assert.equal(st.handsWon[w], st.target);
         assert.ok(st.handsWon[1 - w] < st.target);
         assert.ok(st.handResult!.tricks[st.handResult!.winnerTeam] >= 7);
-        assert.equal(st.handResult!.tricks[0] + st.handResult!.tricks[1], 13);
+        // a hand ends as soon as one team reaches 7 tricks (engine behaviour), so at most 13 tricks were played
+        assert.ok(st.handResult!.tricks[0] + st.handResult!.tricks[1] <= 13);
       }
     }
 });

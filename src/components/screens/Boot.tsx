@@ -122,7 +122,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 p-5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3"><Logo size={52} /><div className="text-2xl font-black text-[var(--gold)]">{t("appName")}</div></div>
-        <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => setLang(lang === "fa" ? "en" : "fa")}>{lang === "fa" ? "English" : "فارسی"}</button>
+        <button className="btn btn-ghost !py-1.5 text-sm" onClick={() => setLang(lang === "fa" ? "en" : "fa")}>{lang === "fa" ? "English" : "پارسی"}</button>
       </div>
       {!login ? (
         <div className="panel anim-up space-y-5 p-5">

@@ -32,7 +32,7 @@ const en: Dict = {
   aiControl: "AI is playing for you", takeBack: "Take back control", quickChat: "Quick chat",
   victory: "Victory!", defeat: "Defeat", finalScore: "Final score", reward: "Reward", practiceNote: "Practice match — no coins or XP awarded.",
   levelUp: "Level up!", finalizing: "Confirming result with server…", backHome: "Back to home", watchAd: "Watch ad: +{n} coins",
-  adLoading: "Ad playing… {s}s", adDone: "+{n} coins!", adUnavailable: "No ad is available right now", noAd: "در حال حاضر تبلیغی برای نمایش وجود ندارد",
+  adLoading: "Ad playing… {s}s", adDone: "+{n} coins!", adUnavailable: "No ad is available right now", noAd: "No ad is available right now",
   adNeedsServer: "Reward will be credited after server verification",
   coinPacks: "Coin packs", items: "Items", bundles: "Premium bundles", avatars: "Avatars", frames: "Frames", cardBacks: "Card backs", badges: "Badges", tables: "Tables",
   buy: "Buy", owned: "Owned", equip: "Equip", unequip: "Unequip", equipped: "Equipped", preview: "Preview", exclusive: "Exclusive to bundle", reward_only: "Reward item",
@@ -62,6 +62,8 @@ const en: Dict = {
   appVersion: "Version", version: "Version", exitConfirm: "Close the app using your device's back/home button.", tapToPlay: "Tap a highlighted card",
   announce: "Announcements", offlineNoAccount: "Offline mode needs a one-time online start to create your account.",
   logout: "Log out", dismiss: "Dismiss", wait: "Please wait…", pendingSync: "Offline fees will sync when you're online",
+  rules: "Rules", rulesTitle: "How to play Hokm",
+  rulesBody: "Four players sit in two teams: you and the player opposite you against the other two.\nThe Hakem is the first player to receive an Ace while cards are dealt one by one. The Hakem gets 5 cards and chooses the trump suit (Hokm); then everyone gets the rest, 13 cards each.\nThe Hakem leads the first trick. You must follow the suit that was led if you can. If you have none, you may play any card, including a trump.\nA trick is won by the highest trump, or the highest card of the led suit if no trump was played. The winner leads next.\nThe first team to win 7 tricks wins the hand. If the Hakem's team wins, the Hakem stays; otherwise the role passes to the player on the Hakem's right.\nA match is a set number of hands (3, 5 or 7): the team that wins the majority of them wins the match.",
 };
 
 const fa: Dict = {
@@ -122,6 +124,8 @@ const fa: Dict = {
   appVersion: "نسخه", version: "نسخه", exitConfirm: "برنامه را با دکمه بازگشت/خانه دستگاه ببندید.", tapToPlay: "روی یک کارت روشن بزنید",
   announce: "اطلاعیه‌ها", offlineNoAccount: "حالت آفلاین به یک‌بار ورود آنلاین برای ساخت حساب نیاز دارد.",
   logout: "خروج از حساب", dismiss: "بستن", wait: "کمی صبر کنید…", pendingSync: "هزینه‌های آفلاین پس از اتصال همگام می‌شود",
+  rules: "قوانین", rulesTitle: "آموزش بازی حکم",
+  rulesBody: "چهار بازیکن در دو تیم بازی می‌کنند: شما و بازیکن روبه‌رویتان در برابر دو بازیکن دیگر.\nحاکم اولین کسی است که هنگام پخش تک‌به‌تک کارت‌ها آس می‌گیرد. حاکم ۵ کارت می‌گیرد و خال حکم را انتخاب می‌کند؛ سپس بقیه کارت‌ها پخش می‌شود و هر نفر ۱۳ کارت دارد.\nحاکم دست اول را شروع می‌کند. اگر خال بازی‌شده را دارید، باید همان خال را بازی کنید. اگر ندارید، می‌توانید هر کارتی از جمله حکم بزنید.\nبرنده‌ی هر دست، بالاترین حکم است؛ اگر حکمی بازی نشده باشد، بالاترین کارتِ همان خالِ شروع. برنده دست بعد را شروع می‌کند.\nتیمی که اول به ۷ دست برسد، آن دور را می‌برد. اگر تیم حاکم ببرد، حاکم همان می‌ماند؛ در غیر این صورت حاکمیت به بازیکن سمت راست حاکم می‌رسد.\nیک بازی چند دور دارد (۳، ۵ یا ۷ دور) و تیمی که اکثریت دورها را ببرد، برنده‌ی بازی است.",
 };
 
 export const DICTS: Record<Lang, Dict> = { en, fa };

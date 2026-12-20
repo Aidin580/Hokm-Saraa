@@ -101,11 +101,15 @@ test("store: buy once, no double spend, equip requires ownership, bundles/paymen
   assert.equal((await api(a, "/api/store", { action: "purchase", productId: "pack_1" })).status, 403);
 });
 
-test("offline fee: 50 coins, idempotent per id, never grants rewards", async () => {
+test("offline fee: configured amount, idempotent per id, never grants rewards", async () => {
   const a = await guest(`Off_${run}`);
   const id = `off-${run}-abcdefgh`;
-  assert.equal((await api(a, "/api/offline", { id })).body.balance, 950);
-  assert.equal((await api(a, "/api/offline", { id })).body.balance, 950);
+  const cfg = (await (await fetch(BASE + "/api/config")).json()) as { offlineFee: number };
+  const start = (await me(a)).coins as number;
+  const after = start - cfg.offlineFee;
+  assert.ok(cfg.offlineFee > 0);
+  assert.equal((await api(a, "/api/offline", { id })).body.balance, after);
+  assert.equal((await api(a, "/api/offline", { id })).body.balance, after);
   const m = await me(a);
   assert.equal(m.xp, 0);
 });

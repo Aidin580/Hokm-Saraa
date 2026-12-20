@@ -1,11 +1,22 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { ApiError, api, newId, readPending, writePending } from "@/lib/client";
 import { sfx } from "@/lib/audio";
 import { Avatar, AdBanner, Coin, Modal, Screen, Segmented, useToast } from "../ui";
 import { useApp } from "../ctx";
 import { Logo } from "./Boot";
+
+function RulesModal({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n();
+  return (
+    <Modal onClose={onClose} title={t("rulesTitle")} wide>
+      <div className="space-y-2.5 text-sm leading-7 text-white/85">
+        {t("rulesBody").split("\n").map((l, i) => <p key={i}>{l}</p>)}
+      </div>
+    </Modal>
+  );
+}
 
 export function RewardedAd({ placement, className = "" }: { placement: "home" | "result"; className?: string }) {
   const { t } = useI18n();
@@ -72,9 +83,11 @@ export function DailyModal({ onClose }: { onClose: () => void }) {
   const [st, setSt] = useState<{ stage: number; available: boolean; rewards: { coins: number; item?: string }[] } | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; });
   useEffect(() => {
-    api("/api/daily").then(setSt).catch(() => onClose());
-  }, [onClose]);
+    api("/api/daily").then(setSt).catch(() => closeRef.current());
+  }, []);
 
   async function claim() {
     setBusy(true);
@@ -84,6 +97,7 @@ export function DailyModal({ onClose }: { onClose: () => void }) {
       toast(t("claimed"), "ok");
       await refresh();
       setSt(await api("/api/daily"));
+      setTimeout(() => closeRef.current(), 900); // reward claimed: remove the modal completely
     } catch (e) {
       toast(err(e), "err");
     }
@@ -122,6 +136,7 @@ export function Home() {
   const { me, cfg, go, unread, online, profile } = useApp();
 
   const [daily, setDaily] = useState(false);
+  const [rules, setRules] = useState(false);
   const [dailyAvail, setDailyAvail] = useState(false);
   const [onlineCount, setOnlineCount] = useState<number | null>(null);
 
@@ -277,6 +292,17 @@ export function Home() {
       </nav>
 
       <AdBanner placement="home" />
+
+      <button
+        type="button"
+        onClick={() => { sfx.click(); setRules(true); }}
+        aria-label={t("rules")}
+        title={t("rules")}
+        className="fixed bottom-24 end-4 z-10 grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-black/40 text-sm font-black text-white/70 backdrop-blur hover:text-white"
+      >
+        ?
+      </button>
+      {rules && <RulesModal onClose={() => setRules(false)} />}
 
       {daily && (
         <DailyModal onClose={() => {

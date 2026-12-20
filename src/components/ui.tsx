@@ -1,5 +1,5 @@
 "use client";
-import { CSSProperties, ReactNode, createContext, useContext, useEffect } from "react";
+import { CSSProperties, ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Card, SUIT_SYMBOL } from "@/lib/hokm/engine";
 import { CatalogItem, ITEM_MAP } from "@/lib/catalog";
 import { useI18n } from "@/lib/i18n";
@@ -84,15 +84,29 @@ export function Coin({ size = 16 }: { size?: number }) {
 }
 
 export function Modal({ children, onClose, title, wide }: { children: ReactNode; onClose?: () => void; title?: string; wide?: boolean }) {
+  // Closing plays a short fade, then the parent unmounts the modal completely (no hidden layer is left behind).
+  const [closing, setClosing] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const close = useCallback(() => {
+    if (!onClose || timer.current) return;
+    setClosing(true);
+    timer.current = setTimeout(onClose, 160);
+  }, [onClose]);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose?.();
+    const k = (e: KeyboardEvent) => e.key === "Escape" && close();
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+  }, [close]);
   return (
-    <div className="anim-fade fixed inset-0 z-50 grid place-items-center bg-black/65 p-4 backdrop-blur-sm" onClick={onClose}>
-      <div className={`panel anim-pop max-h-[88dvh] w-full overflow-y-auto p-5 ${wide ? "max-w-md" : "max-w-sm"}`} onClick={(e) => e.stopPropagation()}>
-        {title && <h2 className="mb-3 text-lg font-extrabold text-[var(--gold)]">{title}</h2>}
+    <div className={`${closing ? "modal-out" : "anim-fade"} fixed inset-0 z-50 grid place-items-center bg-black/70 p-4`} onClick={close}>
+      <div className={`panel ${closing ? "modal-out-panel" : "anim-pop"} max-h-[88dvh] w-full overflow-y-auto p-5 ${wide ? "max-w-md" : "max-w-sm"}`} onClick={(e) => e.stopPropagation()}>
+        <div className="mb-3 flex items-start justify-between gap-3">
+          {title ? <h2 className="text-lg font-extrabold text-[var(--gold)]">{title}</h2> : <span />}
+          {onClose && (
+            <button type="button" onClick={close} aria-label="×" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-base leading-none hover:bg-white/20">✕</button>
+          )}
+        </div>
         {children}
       </div>
     </div>
