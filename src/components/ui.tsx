@@ -9,17 +9,31 @@ import { sfx } from "@/lib/audio";
 export const ToastCtx = createContext<(msg: string, kind?: "ok" | "err" | "ad") => void>(() => {});
 export const useToast = () => useContext(ToastCtx);
 
+const AVATAR_IMAGES: Record<string, string> = {
+  av_fox: "01.png", av_cat: "02.png", av_owl: "03.png", av_bear: "04.png",
+  av_wolf: "05.png", av_lion: "06.png", av_eagle: "07.png", av_tiger: "08.png",
+  av_ninja: "12.png", av_dragon: "14.png", av_shah: "04.png", av_pari: "11.png",
+  av_cyrus: "04.png", av_nader: "05.png", av_luti: "07.png",
+};
+const FRAME_IMAGES: Record<string, string> = {
+  fr_basic: "01_royal_gold.png", fr_silver: "11_steel_knight.png", fr_gold: "01_royal_gold.png",
+  fr_emerald: "15_emerald.png", fr_ruby: "06_infernal.png", fr_weekly: "09_arcane_energy.png",
+  fr_champion: "03_celestial.png", fr_shah: "13_sword_banner.png", fr_pari: "12_blossom.png",
+  fr_arcane: "02_arcane_purple.png", fr_woodland: "04_woodland.png", fr_celestial: "03_celestial.png",
+  fr_royal_blue: "05_royal_blue.png", fr_laurel: "07_laurel.png", fr_ice: "08_ice_crystal.png",
+  fr_dragon: "10_dragon.png", fr_mage: "14_mage_royal.png",
+};
+
 export function AvatarPortrait({ avatar, size = 56, className = "", style }: { avatar: string; size?: number; className?: string; style?: CSSProperties }) {
-  const a = ITEM_MAP[avatar] ?? ITEM_MAP.av_fox;
-  const g = (a.data.g as [string, string]) ?? ["#888", "#444"];
-  return <div className={`grid shrink-0 place-items-center overflow-hidden rounded-full ${className}`} style={{ width: size, height: size, background: `radial-gradient(circle at 30% 25%, ${g[0]}, ${g[1]})`, fontSize: size * 0.5, boxShadow: "inset 0 0 0 2px rgba(0,0,0,.35)", ...style }}><span style={{ filter: "drop-shadow(0 2px 2px rgba(0,0,0,.4))" }}>{(a.data.emoji as string) ?? "?"}</span></div>;
+  const src = AVATAR_IMAGES[avatar] ?? AVATAR_IMAGES.av_fox;
+  return <div className={`grid shrink-0 place-items-center overflow-hidden rounded-full ${className}`} style={{ width: size, height: size, background: "#21170f", boxShadow: "inset 0 0 0 1px rgba(255,230,190,.18)", ...style }}>
+    <img src={`/avatars/${src}`} alt="" draggable={false} className="h-full w-full rounded-full object-cover" />
+  </div>;
 }
 export function AvatarFrame({ frame, size = 56, className = "", style }: { frame: string; size?: number; className?: string; style?: CSSProperties }) {
-  const f = ITEM_MAP[frame] ?? ITEM_MAP.fr_basic;
-  const fc = (f.data.c as [string, string]) ?? ["#ddd", "#999"];
-  const glow = (f.data.glow as string) ?? "transparent";
-  const ring = Math.max(3, Math.round(size / 14));
-  return <div aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded-full ${frame === "fr_weekly" || frame === "fr_champion" ? "vision-frame" : ""} ${className}`} style={{ padding: ring, border: `${ring}px solid transparent`, background: `linear-gradient(transparent, transparent) padding-box, conic-gradient(from 210deg, ${fc[0]}, ${fc[1]}, ${fc[0]}, ${fc[1]}, ${fc[0]}) border-box`, boxShadow: `0 0 ${size / 4}px ${glow}66, 0 3px 8px rgba(0,0,0,.5)`, ...style }} />;
+  const src = FRAME_IMAGES[frame];
+  if (!src) return <div aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded-full border-[3px] border-[#d6b66e] ${className}`} style={style} />;
+  return <img aria-hidden="true" src={`/frames/${src}`} alt="" draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full object-contain ${frame === "fr_weekly" || frame === "fr_champion" ? "vision-frame" : ""} ${className}`} style={{ filter: "drop-shadow(0 2px 5px #000b)", ...style }} />;
 }
 export function Avatar({ avatar, frame, size = 56, className = "", style }: { avatar: string; frame: string; size?: number; className?: string; style?: CSSProperties }) {
   return <div className={`relative inline-grid shrink-0 place-items-center rounded-full ${className}`} style={{ width: size, height: size, ...style }}><AvatarPortrait avatar={avatar} size={size} /><AvatarFrame frame={frame} size={size} /></div>;
