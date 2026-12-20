@@ -36,20 +36,20 @@ const FRAME_HOLE: Record<string, number> = {
   "06_infernal.webp": 105, "07_laurel.webp": 104, "08_ice_crystal.webp": 97, "09_arcane_energy.webp": 101, "10_dragon.webp": 97,
   "11_steel_knight.webp": 99, "12_blossom.webp": 97, "13_sword_banner.webp": 95, "14_mage_royal.webp": 101, "15_emerald.webp": 98,
 };
-/** Portrait fills the whole inner circle (slightly tucked under the frame); the frame artwork wraps around it and may overflow the box. */
-const PORTRAIT_RATIO = 0.7;
+/** The portrait fills the complete avatar circle; every frame is rendered around its outer edge. */
+const PORTRAIT_RATIO = 1;
 export function AvatarFrame({ frame, size = 56, className = "", style }: { frame: string; size?: number; className?: string; style?: CSSProperties }) {
   if (frame === "fr_basic" || frame === "fr_silver" || frame === "fr_gold") {
     const metal = frame === "fr_basic" ? ["#f0c18a", "#a65f32", "#63351f"] : frame === "fr_silver" ? ["#ffffff", "#aeb8c2", "#65717c"] : ["#fff0a5", "#d5a12d", "#80520e"];
     const thickness = Math.max(3, size * 0.105);
-    return <div aria-hidden="true" className={`pointer-events-none absolute rounded-full ${className}`} style={{ width: size * PORTRAIT_RATIO, height: size * PORTRAIT_RATIO, left: "50%", top: "50%", transform: "translate(-50%,-50%)", border: `${thickness}px solid ${metal[1]}`, background: "transparent", boxShadow: `0 1px 3px #000b, inset 0 1px 2px ${metal[0]}88, 0 0 0 1px ${metal[2]}88`, ...style }}>
+    return <div aria-hidden="true" className={`pointer-events-none absolute rounded-full ${className}`} style={{ width: size * 1.08, height: size * 1.08, left: "50%", top: "50%", transform: "translate(-50%,-50%)", border: `${thickness}px solid ${metal[1]}`, background: "transparent", boxShadow: `0 1px 3px #000b, inset 0 1px 2px ${metal[0]}88, 0 0 0 1px ${metal[2]}88`, ...style }}>
       <span className="absolute inset-[-2px] rounded-full" style={{ background: `conic-gradient(from 220deg, transparent 0deg, ${metal[0]}cc 24deg, transparent 52deg, transparent 180deg, ${metal[2]}66 230deg, transparent 270deg)`, mask: "radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px))", opacity: .8 }} />
     </div>;
   }
   const src = FRAME_IMAGES[frame];
-  if (!src) return <div aria-hidden="true" className={`pointer-events-none absolute rounded-full border-[3px] border-[#d6b66e] ${className}`} style={{ width: size * PORTRAIT_RATIO, height: size * PORTRAIT_RATIO, left: "50%", top: "50%", transform: "translate(-50%,-50%)", ...style }} />;
+  if (!src) return <div aria-hidden="true" className={`pointer-events-none absolute rounded-full border-[3px] border-[#d6b66e] ${className}`} style={{ width: size * 1.08, height: size * 1.08, left: "50%", top: "50%", transform: "translate(-50%,-50%)", ...style }} />;
   const hole = (FRAME_HOLE[src] ?? 98) * 0.95; // slight overlap so no gap shows between portrait and frame
-  const w = (size * PORTRAIT_RATIO * 512) / (2 * hole);
+  const w = (size * 512) / (2 * hole);
   return <img aria-hidden="true" src={`/frames/${src}`} alt="" draggable={false} className={`pointer-events-none absolute max-w-none ${frame === "fr_weekly" || frame === "fr_champion" ? "vision-frame" : ""} ${className}`} style={{ width: w, height: w, left: "50%", top: "50%", transform: "translate(-50%,-50%)", filter: "drop-shadow(0 2px 5px #000b)", ...style }} />;
 }
 export function Avatar({ avatar, frame, size = 56, className = "", style }: { avatar: string; frame: string; size?: number; className?: string; style?: CSSProperties }) {
