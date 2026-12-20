@@ -12,8 +12,8 @@ export const useToast = () => useContext(ToastCtx);
 const AVATAR_IMAGES: Record<string, string> = {
   av_fox: "01.png", av_cat: "02.png", av_owl: "03.png", av_bear: "04.png",
   av_wolf: "05.png", av_lion: "06.png", av_eagle: "07.png", av_tiger: "08.png",
-  av_ninja: "12.png", av_dragon: "14.png", av_shah: "04.png", av_pari: "11.png",
-  av_cyrus: "04.png", av_nader: "05.png", av_luti: "07.png",
+  av_ninja: "09.png", av_dragon: "10.png", av_shah: "11.png", av_pari: "12.png",
+  av_cyrus: "13.png", av_nader: "14.png", av_luti: "15.png",
 };
 const FRAME_IMAGES: Record<string, string> = {
   fr_basic: "01_royal_gold.png", fr_silver: "11_steel_knight.png", fr_gold: "01_royal_gold.png",
