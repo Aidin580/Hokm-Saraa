@@ -1,6 +1,7 @@
 "use client";
 import { CSSProperties, ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Card, SUIT_SYMBOL } from "@/lib/hokm/engine";
+import { Card } from "@/lib/hokm/engine";
+import { SuitIcon } from "./SuitIcon";
 import { CatalogItem, ITEM_MAP } from "@/lib/catalog";
 import { useI18n } from "@/lib/i18n";
 import { sfx } from "@/lib/audio";
@@ -33,7 +34,6 @@ const isRed = (s: string) => s === "H" || s === "D";
 
 export function PlayingCard({ card, w = 56, legal, dim, onClick, className = "", style }: { card: Card; w?: number; legal?: boolean; dim?: boolean; onClick?: () => void; className?: string; style?: CSSProperties }) {
   const h = Math.round(w * 1.42);
-  const sym = SUIT_SYMBOL[card.s];
   const r = rankLabel(card.r);
   const face = card.r >= 11 && card.r <= 13;
   return (
@@ -44,19 +44,19 @@ export function PlayingCard({ card, w = 56, legal, dim, onClick, className = "",
     >
       <div style={{ position: "absolute", top: h * 0.04, left: w * 0.08, lineHeight: 1, textAlign: "center", fontWeight: 800, fontSize: w * 0.3, fontFamily: "Georgia, 'Times New Roman', serif" }}>
         <div>{r}</div>
-        <div style={{ fontSize: w * 0.28, marginTop: -1 }}>{sym}</div>
+        <SuitIcon suit={card.s} size={w * 0.26} style={{ margin: "1px auto 0" }} />
       </div>
       <div style={{ position: "absolute", bottom: h * 0.04, right: w * 0.08, lineHeight: 1, textAlign: "center", fontWeight: 800, fontSize: w * 0.3, transform: "rotate(180deg)", fontFamily: "Georgia, serif" }}>
         <div>{r}</div>
-        <div style={{ fontSize: w * 0.28, marginTop: -1 }}>{sym}</div>
+        <SuitIcon suit={card.s} size={w * 0.26} style={{ margin: "1px auto 0" }} />
       </div>
       <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: card.r === 14 ? w * 0.78 : face ? w * 0.34 : w * 0.5 }}>
         {face ? (
           <div style={{ width: w * 0.5, height: h * 0.5, border: `1.5px solid currentColor`, borderRadius: 5, display: "grid", placeItems: "center", background: "rgba(232,199,103,.18)", fontFamily: "Georgia, serif", fontWeight: 800, fontSize: w * 0.34, lineHeight: 1 }}>
-            <div>{r}<div style={{ fontSize: w * 0.3 }}>{sym}</div></div>
+            <div>{r}<SuitIcon suit={card.s} size={w * 0.26} style={{ margin: "1px auto 0" }} /></div>
           </div>
         ) : (
-          sym
+          <SuitIcon suit={card.s} size={card.r === 14 ? w * 0.62 : w * 0.42} />
         )}
       </div>
     </div>
@@ -77,8 +77,8 @@ export function CardBack({ w = 40, back = "cb_classic", className = "", style }:
 
 export function Coin({ size = 16 }: { size?: number }) {
   return (
-    <span className="inline-grid place-items-center rounded-full align-middle" style={{ width: size, height: size, background: "radial-gradient(circle at 30% 30%, #fff1a8, #e0a92c 60%, #9a6b12)", boxShadow: "inset 0 0 0 1.5px rgba(120,80,0,.6)", fontSize: size * 0.6, color: "#6b4600", fontWeight: 900 }}>
-      ♠
+    <span className="inline-grid place-items-center rounded-full align-middle" style={{ width: size, height: size, background: "radial-gradient(circle at 30% 30%, #fff1a8, #e0a92c 60%, #9a6b12)", boxShadow: "inset 0 0 0 1.5px rgba(120,80,0,.6)", color: "#6b4600" }}>
+      <SuitIcon suit="S" size={size * 0.62} />
     </span>
   );
 }

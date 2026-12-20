@@ -155,7 +155,7 @@ export default function App() {
           <div dir={i18n.rtl ? "rtl" : "ltr"}>
             {body}
             {profPid !== null && boot === "ready" && online && <ProfileModal pid={profPid} onClose={() => setProfPid(null)} />}
-            <div className="pointer-events-none fixed inset-x-0 top-2 z-[100] flex flex-col items-center gap-2 px-3" aria-live="polite">
+            <div className="pointer-events-none fixed inset-x-0 top-[92px] z-[100] flex flex-col items-center gap-2 px-3" aria-live="polite">
               {toasts.map((x) => (
                 <div key={x.id} className={`anim-pop rounded-2xl px-4 py-2 text-sm font-bold shadow-xl ${x.kind === "err" ? "bg-[#7a1f1f] text-white" : x.kind === "ad" ? "bg-black/70 text-xs font-medium text-white/85 ring-1 ring-white/15" : "bg-[#1b5e3f] text-white ring-1 ring-[#5fe39b]/40"}`}>{x.msg}</div>
               ))}

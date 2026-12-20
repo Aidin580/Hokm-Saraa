@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { inventory, users } from "@/db/schema";
-import { COIN_PACKS, ITEM_MAP } from "@/lib/catalog";
+import { COIN_PACKS, FREE_ITEMS, ITEM_MAP } from "@/lib/catalog";
 import { grantItem, requireUser } from "@/server/auth";
 import { getConfig } from "@/server/config";
 import { adjustCoins } from "@/server/economy";
@@ -12,6 +12,8 @@ export const dynamic = "force-dynamic";
 export const GET = handler(async (req) => {
   const u = await requireUser(req);
   const cfg = await getConfig();
+  // free items added to the catalog after the account was created are granted here (idempotent)
+  await db.insert(inventory).values(FREE_ITEMS.map((itemId) => ({ userId: u.id, itemId, source: "free" }))).onConflictDoNothing();
   const owned = await db.select({ id: inventory.itemId }).from(inventory).where(eq(inventory.userId, u.id));
   return { owned: owned.map((o) => o.id), packs: COIN_PACKS, paymentsEnabled: cfg.paymentsEnabled, coins: u.coins };
 });

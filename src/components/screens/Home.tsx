@@ -18,7 +18,7 @@ function RulesModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function RewardedAd({ placement, className = "" }: { placement: "home" | "result"; className?: string }) {
+export function RewardedAd({ placement, className = "" }: { placement: "home" | "result" | "lowcoins"; className?: string }) {
   const { t } = useI18n();
   const { cfg, refresh, err, online } = useApp();
   const toast = useToast();
@@ -60,7 +60,7 @@ export function RewardedAd({ placement, className = "" }: { placement: "home" | 
 
   return (
     <>
-      <button onClick={start} disabled={phase !== "idle"} className={`btn btn-ghost flex items-center justify-center gap-2 ${className}`}>
+      <button onClick={start} disabled={phase !== "idle"} className={`btn ${className.includes("btn-gold") ? "" : "btn-ghost"} flex items-center justify-center gap-2 ${className}`}>
         <span>🎬</span> {t("watchAd", { n: reward })} <Coin size={16} />
       </button>
       {phase === "playing" && (
@@ -298,7 +298,7 @@ export function Home() {
         onClick={() => { sfx.click(); setRules(true); }}
         aria-label={t("rules")}
         title={t("rules")}
-        className="fixed bottom-24 end-4 z-10 grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-black/40 text-sm font-black text-white/70 backdrop-blur hover:text-white"
+        className="fixed bottom-28 end-4 z-20 grid h-10 w-10 place-items-center rounded-full border-2 border-[var(--gold)] bg-black/60 text-base font-black text-[var(--gold)]"
       >
         ?
       </button>
@@ -377,6 +377,13 @@ export function OnlineSetup() {
         })}
       </div>
 
+      {me.coins < Math.min(...Object.values(cfg.entryFee)) && (
+        <div className="anim-pop mt-4 space-y-2 rounded-2xl border border-[var(--gold)]/40 bg-black/25 p-3 text-center">
+          <p className="text-xs text-white/75">{t("lowCoinsHint", { n: cfg.adReward })}</p>
+          <RewardedAd placement="lowcoins" className="w-full !text-sm btn-gold" />
+        </div>
+      )}
+
       <p className="mt-4 text-center text-xs text-white/50">{t("fillAI")}</p>
     </Screen>
   );
@@ -445,6 +452,13 @@ export function OfflineSetup() {
         <button className="btn btn-green w-full py-4 text-lg" disabled={busy || balance < fee} onClick={start}>
           {balance < fee ? t("insufficient") : t("startOffline", { fee })}
         </button>
+
+        {balance < fee && (
+          <div className="anim-pop space-y-2 rounded-2xl border border-[var(--gold)]/40 bg-black/25 p-3 text-center">
+            <p className="text-xs text-white/75">{t("lowCoinsHint", { n: cfg?.adReward ?? 150 })}</p>
+            <RewardedAd placement="lowcoins" className="w-full !text-sm btn-gold" />
+          </div>
+        )}
       </div>
     </Screen>
   );

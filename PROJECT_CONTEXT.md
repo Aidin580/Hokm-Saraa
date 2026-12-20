@@ -76,3 +76,12 @@ npm run build && npm run start -- -p 3100
 npx tsx --test tests/engine.test.ts
 npx tsx --test tests/api.integration.test.ts   # needs the server on :3100 and the DB URL above
 ```
+
+## Stage 2 (v0.1.0 candidate) changes
+- Rewarded ad is offered when coins are below the entry fee (offline & online setup); placement `lowcoins` accepted by `/api/ads`.
+- Toast container moved below the header (`top-[92px]`).
+- Suit icons are now inline SVG (Material Design Icons, Apache-2.0; see THIRD_PARTY_LICENSES.md).
+- `GET /api/history` + match history in own profile (real stored online matches only; offline matches are not recorded).
+- New table themes: free tb_blue/tb_slate/tb_wine; paid tb_emerald 1200, tb_sand 1800, tb_night 2500. Store GET backfills free items for existing accounts.
+- Performance measurement and hosting comparison: docs/HOSTING.md.
+- Tests: API integration 13/13, typecheck clean.

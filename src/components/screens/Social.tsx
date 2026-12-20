@@ -20,6 +20,39 @@ export function CopyId({ id }: { id: number }) {
   );
 }
 
+interface HistItem { matchId: number; at: string; length: number; fee: number; won: boolean; left: boolean; coins: number; xp: number; mine: number | null; theirs: number | null }
+function MatchHistory() {
+  const { t, n, date } = useI18n();
+  const [h, setH] = useState<{ items: HistItem[]; bestStreak: number; netCoins: number; counted: number } | null | "err">(null);
+  useEffect(() => { api<{ items: HistItem[]; bestStreak: number; netCoins: number; counted: number }>("/api/history").then(setH).catch(() => setH("err")); }, []);
+  if (h === null) return <Spinner />;
+  if (h === "err") return <div className="text-xs text-white/50">{t("errors")}</div>;
+  return (
+    <div className="w-full text-start">
+      <div className="mb-2 text-sm font-extrabold text-[var(--gold)]">{t("history")}</div>
+      {h.items.length === 0 ? (
+        <div className="rounded-xl bg-black/25 p-3 text-center text-xs text-white/55">{t("historyEmpty")}</div>
+      ) : (
+        <>
+          <div className="mb-2 grid grid-cols-2 gap-2 text-center">
+            <div className="rounded-xl bg-black/30 p-2"><div className="text-[10px] text-white/55">{t("bestStreak")}</div><div className="text-sm font-black text-[var(--gold)]">{n(h.bestStreak)}</div></div>
+            <div className="rounded-xl bg-black/30 p-2"><div className="text-[10px] text-white/55">{t("netCoins")}</div><div className="text-sm font-black text-[var(--gold)]" dir="ltr">{h.netCoins > 0 ? "+" : ""}{n(h.netCoins)}</div></div>
+          </div>
+          <ul className="max-h-56 space-y-1.5 overflow-y-auto pe-1">
+            {h.items.map((it) => (
+              <li key={it.matchId} className="flex items-center justify-between gap-2 rounded-xl bg-black/25 px-3 py-2 text-xs">
+                <span className={`grid h-6 min-w-6 place-items-center rounded-full px-2 font-black ${it.won ? "bg-[#1b5e3f] text-[#7be0a8]" : "bg-[#5b1d1d] text-[#ff9c9c]"}`}>{it.won ? t("won") : t("lost")}</span>
+                <span className="flex-1 text-white/80">{t("hands", { n: it.length })}{it.mine !== null && it.theirs !== null ? ` · ${n(it.mine)}–${n(it.theirs)}` : ""}{it.left ? ` · ${t("leftMatch")}` : ""}</span>
+                <span className="text-white/45">{date(String(it.at))}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function ProfileModal({ pid, onClose }: { pid: number; onClose: () => void }) {
   const { t, n } = useI18n();
   const { err } = useApp();
@@ -43,6 +76,7 @@ export function ProfileModal({ pid, onClose }: { pid: number; onClose: () => voi
               <div key={l} className="rounded-xl bg-black/30 p-2"><div className="text-[10px] text-white/55">{l}</div><div className="text-sm font-black text-[var(--gold)]">{v}</div></div>
             ))}
           </div>
+          {d.relation === "self" && <MatchHistory />}
           {d.relation !== "self" && (
             <div className="grid w-full grid-cols-2 gap-2">
               {d.relation === "none" && <button className="btn btn-gold text-sm" onClick={() => api("/api/friends", { action: "request", publicId: pid }).then(() => { toast(t("friendSent"), "ok"); load(); }).catch((e) => toast(err(e), "err"))}>{t("addFriend")}</button>}

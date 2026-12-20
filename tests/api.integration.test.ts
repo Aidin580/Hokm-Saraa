@@ -101,6 +101,15 @@ test("store: buy once, no double spend, equip requires ownership, bundles/paymen
   assert.equal((await api(a, "/api/store", { action: "purchase", productId: "pack_1" })).status, 403);
 });
 
+test("store: free table themes are granted to everyone and can be equipped", async () => {
+  const a = await guest(`Tb_${run}`);
+  const st = (await api(a, "/api/store")).body;
+  for (const id of ["tb_classic", "tb_blue", "tb_slate", "tb_wine"]) assert.ok(st.owned.includes(id), id);
+  assert.equal((await api(a, "/api/store", { action: "equip", itemId: "tb_blue" })).status, 200);
+  assert.equal((await me(a)).tableSkin, "tb_blue");
+  assert.equal((await api(a, "/api/store", { action: "equip", itemId: "tb_night" })).status, 403);
+});
+
 test("offline fee: configured amount, idempotent per id, never grants rewards", async () => {
   const a = await guest(`Off_${run}`);
   const id = `off-${run}-abcdefgh`;
@@ -218,6 +227,22 @@ test("online 4-human match: fees, server authority, no hidden-card leak, payout 
   await sleep(1200);
   const ledger = await pool.query(`select count(*)::int n from coin_transactions where reason='match_prize' and ref=$1`, [`match:${matchId}`]);
   assert.equal(ledger.rows[0].n, 2);
+  // history: exactly this match, consistent with stored result, never leaks other users' rows
+  for (const c of cs) {
+    const i = first.seats.findIndex((s: any) => s.publicId === c.pid);
+    const won = (i % 2) === r.winnerTeam;
+    const h = (await api(c, "/api/history")).body;
+    assert.equal(h.items.length, 1);
+    assert.equal(h.items[0].matchId, matchId);
+    assert.equal(h.items[0].won, won);
+    assert.equal(h.items[0].coins, won ? 200 - 100 : -100);
+    assert.equal(h.items[0].mine, r.handsWon[i % 2]);
+    assert.equal(h.items[0].theirs, r.handsWon[1 - (i % 2)]);
+    assert.equal(h.bestStreak, won ? 1 : 0);
+    assert.equal(h.netCoins, won ? 100 : -100);
+  }
+  const none = (await api(await guest(`Hist_${run}`), "/api/history")).body;
+  assert.deepEqual(none.items, []);
 });
 
 test("matchmaking fills with AI, AI takes over absent player, match settles with nobody connected", async () => {

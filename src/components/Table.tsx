@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Card, PlayerView, SUITS, SUIT_SYMBOL, Suit, cid, teamOf } from "@/lib/hokm/engine";
+import { Card, PlayerView, SUITS, Suit, cid, teamOf } from "@/lib/hokm/engine";
+import { SuitIcon } from "./SuitIcon";
 import { ITEM_MAP, QUICK_CHAT } from "@/lib/catalog";
 import { useI18n } from "@/lib/i18n";
 import { sfx } from "@/lib/audio";
@@ -232,7 +233,7 @@ export default function Table({ model, onPlay, onTrump, onProfile, onMenu, onCha
           </div>
         </div>
         <div className="grid h-11 w-11 place-items-center rounded-2xl bg-white text-2xl font-black shadow" style={{ color: g.trump === "H" || g.trump === "D" ? "#c3202b" : "#111" }} title={t("trump")}>
-          {g.trump ? SUIT_SYMBOL[g.trump] : "?"}
+          {g.trump ? <SuitIcon suit={g.trump} size={26} /> : "?"}
         </div>
       </div>
 
@@ -337,8 +338,8 @@ export default function Table({ model, onPlay, onTrump, onProfile, onMenu, onCha
             <div className="mb-3 text-base font-extrabold text-[var(--gold)]">{t("chooseTrump")}</div>
             <div className="grid grid-cols-4 gap-2">
               {SUITS.map((s) => (
-                <button key={s} onClick={() => onTrump(s)} className="btn btn-ghost grid place-items-center !py-3 text-4xl hover:!bg-white/15" style={{ color: s === "H" || s === "D" ? "#ff6a6a" : "#fff" }}>
-                  {SUIT_SYMBOL[s]}
+                <button key={s} onClick={() => onTrump(s)} className="btn btn-ghost grid place-items-center !py-3 hover:!bg-white/15" aria-label={s} style={{ color: s === "H" || s === "D" ? "#ff6a6a" : "#fff" }}>
+                  <SuitIcon suit={s} size={36} />
                 </button>
               ))}
             </div>

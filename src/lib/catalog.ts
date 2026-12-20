@@ -23,6 +23,9 @@ const fr = (id: string, fa: string, en: string, c: [string, string], glow: strin
 const cb = (id: string, fa: string, en: string, c: [string, string], accent: string, price: number | null, extra: Partial<CatalogItem> = {}): CatalogItem => ({
   id, type: "cardback", fa, en, price, rarity: price === 0 ? "common" : "rare", data: { c, accent }, ...extra,
 });
+const tb = (id: string, fa: string, en: string, felt: [string, string], price: number | null, extra: Partial<CatalogItem> = {}): CatalogItem => ({
+  id, type: "table", fa, en, price, rarity: price === 0 ? "common" : "rare", data: { felt }, ...extra,
+});
 const bd = (id: string, emoji: string, fa: string, en: string, price: number | null, extra: Partial<CatalogItem> = {}): CatalogItem => ({
   id, type: "badge", fa, en, price, rarity: price === 0 ? "common" : "rare", data: { emoji }, ...extra,
 });
@@ -68,6 +71,12 @@ export const CATALOG: CatalogItem[] = [
   bd("bd_pari", "🦋", "پری", "Pari", null, { bundleId: "bundle_pari", rarity: "legendary" }),
 
   { id: "tb_classic", type: "table", fa: "نمد سبز کلاسیک", en: "Classic Green Felt", price: 0, rarity: "common", free: true, data: { felt: ["#1c7a52", "#0d4a30"] } },
+  tb("tb_blue", "نمد آبی", "Blue Felt", ["#1f5f9c", "#0c2f55"], 0, { free: true }),
+  tb("tb_slate", "نمد خاکستری", "Slate Felt", ["#4b5563", "#1f2937"], 0, { free: true }),
+  tb("tb_wine", "نمد زرشکی", "Wine Felt", ["#8c2f46", "#3d0f1c"], 0, { free: true }),
+  tb("tb_emerald", "نمد زمردی", "Emerald Felt", ["#0f9d73", "#055040"], 1200),
+  tb("tb_sand", "نمد ماسه‌ای", "Desert Felt", ["#b8893f", "#5e3d12"], 1800),
+  tb("tb_night", "نمد شب", "Midnight Felt", ["#27306b", "#0a0f2e"], 2500),
   { id: "tb_shah", type: "table", fa: "نمد شاهی", en: "Royal Felt", price: null, bundleId: "bundle_shah", rarity: "legendary", data: { felt: ["#6d1a2a", "#2d0710"] } },
   { id: "tb_pari", type: "table", fa: "نمد شبانه", en: "Twilight Felt", price: null, bundleId: "bundle_pari", rarity: "legendary", data: { felt: ["#3b1a63", "#150629"] } },
 

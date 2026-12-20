@@ -5,6 +5,7 @@ import { ApiError, api, cacheMe, setToken } from "@/lib/client";
 import { CATALOG, FREE_ITEMS } from "@/lib/catalog";
 import { sfx } from "@/lib/audio";
 import { Avatar, Spinner } from "../ui";
+import { SuitIcon } from "../SuitIcon";
 import { useApp } from "../ctx";
 
 export function Logo({ size = 120 }: { size?: number }) {
@@ -12,7 +13,7 @@ export function Logo({ size = 120 }: { size?: number }) {
     <div className="relative grid place-items-center" style={{ width: size, height: size, animation: "logoIn .9s cubic-bezier(.2,.9,.3,1.1) both" }}>
       <div className="absolute inset-0 rotate-6 rounded-[26%] bg-gradient-to-br from-[#2f9a68] to-[#0e422b] shadow-[0_12px_30px_rgba(0,0,0,.55)] ring-2 ring-[var(--gold)]/70" />
       <div className="absolute inset-[7%] -rotate-3 rounded-[24%] bg-[#f6f0de] shadow-inner" />
-      <div className="relative text-center leading-none" style={{ fontSize: size * 0.5, color: "#0f4c3a", textShadow: "0 2px 0 rgba(0,0,0,.15)" }}>♠</div>
+      <div className="relative text-center leading-none" style={{ color: "#0f4c3a", filter: "drop-shadow(0 2px 0 rgba(0,0,0,.15))" }}><SuitIcon suit="S" size={size * 0.52} style={{ margin: "0 auto" }} /></div>
       <div className="absolute -top-[8%] start-[12%] rotate-[-14deg]" style={{ fontSize: size * 0.3, filter: "drop-shadow(0 3px 3px rgba(0,0,0,.5))" }}>👑</div>
     </div>
   );

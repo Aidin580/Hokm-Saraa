@@ -21,7 +21,7 @@ export const POST = handler(async (req) => {
   const cfg = await getConfig();
   if (b.action === "start") {
     rateLimit(`adstart:${user.id}`, 12, 60000);
-    const placement = b.placement === "result" ? "result" : "home";
+    const placement = ["result", "lowcoins"].includes(String(b.placement)) ? String(b.placement) : "home";
     const nonce = randomUUID();
     await db.insert(adSessions).values({ nonce, userId: user.id, placement });
     return { nonce, mode: cfg.adMode, minSeconds: cfg.adMinSeconds, reward: cfg.adReward };

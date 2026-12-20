@@ -64,6 +64,8 @@ const en: Dict = {
   logout: "Log out", dismiss: "Dismiss", wait: "Please wait…", pendingSync: "Offline fees will sync when you're online",
   rules: "Rules", rulesTitle: "How to play Hokm",
   rulesBody: "Four players sit in two teams: you and the player opposite you against the other two.\nThe Hakem is the first player to receive an Ace while cards are dealt one by one. The Hakem gets 5 cards and chooses the trump suit (Hokm); then everyone gets the rest, 13 cards each.\nThe Hakem leads the first trick. You must follow the suit that was led if you can. If you have none, you may play any card, including a trump.\nA trick is won by the highest trump, or the highest card of the led suit if no trump was played. The winner leads next.\nThe first team to win 7 tricks wins the hand. If the Hakem's team wins, the Hakem stays; otherwise the role passes to the player on the Hakem's right.\nA match is a set number of hands (3, 5 or 7): the team that wins the majority of them wins the match.",
+  lowCoinsHint: "Not enough coins to play. Watch a short ad to get {n} coins.",
+  history: "Match history", historyEmpty: "No finished online matches yet.", bestStreak: "Best win streak", netCoins: "Net coins (online)", leftMatch: "left early",
 };
 
 const fa: Dict = {
@@ -126,6 +128,8 @@ const fa: Dict = {
   logout: "خروج از حساب", dismiss: "بستن", wait: "کمی صبر کنید…", pendingSync: "هزینه‌های آفلاین پس از اتصال همگام می‌شود",
   rules: "قوانین", rulesTitle: "آموزش بازی حکم",
   rulesBody: "چهار بازیکن در دو تیم بازی می‌کنند: شما و بازیکن روبه‌رویتان در برابر دو بازیکن دیگر.\nحاکم اولین کسی است که هنگام پخش تک‌به‌تک کارت‌ها آس می‌گیرد. حاکم ۵ کارت می‌گیرد و خال حکم را انتخاب می‌کند؛ سپس بقیه کارت‌ها پخش می‌شود و هر نفر ۱۳ کارت دارد.\nحاکم دست اول را شروع می‌کند. اگر خال بازی‌شده را دارید، باید همان خال را بازی کنید. اگر ندارید، می‌توانید هر کارتی از جمله حکم بزنید.\nبرنده‌ی هر دست، بالاترین حکم است؛ اگر حکمی بازی نشده باشد، بالاترین کارتِ همان خالِ شروع. برنده دست بعد را شروع می‌کند.\nتیمی که اول به ۷ دست برسد، آن دور را می‌برد. اگر تیم حاکم ببرد، حاکم همان می‌ماند؛ در غیر این صورت حاکمیت به بازیکن سمت راست حاکم می‌رسد.\nیک بازی چند دور دارد (۳، ۵ یا ۷ دور) و تیمی که اکثریت دورها را ببرد، برنده‌ی بازی است.",
+  lowCoinsHint: "سکه‌ی کافی برای بازی نداری. با دیدن یک تبلیغ کوتاه {n} سکه بگیر.",
+  history: "تاریخچه‌ی بازی‌ها", historyEmpty: "هنوز بازی آنلاینی تمام نشده است.", bestStreak: "بیشترین برد پیاپی", netCoins: "سود و زیان سکه (آنلاین)", leftMatch: "ترک زودهنگام",
 };
 
 export const DICTS: Record<Lang, Dict> = { en, fa };
