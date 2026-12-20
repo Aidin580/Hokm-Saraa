@@ -269,7 +269,7 @@ export function Home() {
         </div>
       </header>
 
-      <main className="flex flex-1 flex-col items-center justify-start gap-4 pt-3">
+      <main className="flex flex-1 flex-col items-center justify-start gap-4 -mt-3">
         <div style={{ animation: "floaty 4s ease-in-out infinite" }}>
           <GameLogo width={270} />
         </div>
