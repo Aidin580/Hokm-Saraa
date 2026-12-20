@@ -222,7 +222,7 @@ export function Home() {
             <span className="chip !py-0 font-bold text-[var(--gold)]">
               {t("level")} {n(me.level)}
             </span>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/40">
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/20 ring-1 ring-inset ring-white/25">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-[#e8c767] to-[#f3d77c]"
                 style={{ width: `${pct}%`, transition: "width .6s" }}
