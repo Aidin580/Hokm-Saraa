@@ -30,13 +30,23 @@ export function AvatarPortrait({ avatar, size = 56, className = "", style }: { a
     <img src={`/avatars/${src}`} alt="" draggable={false} className="h-full w-full rounded-full object-cover" />
   </div>;
 }
+// Inner (transparent) hole radius of each 512px frame artwork, measured from its alpha channel.
+const FRAME_HOLE: Record<string, number> = {
+  "01_royal_gold.png": 95, "02_arcane_purple.png": 98, "03_celestial.png": 96, "04_woodland.png": 99, "05_royal_blue.png": 99,
+  "06_infernal.png": 105, "07_laurel.png": 104, "08_ice_crystal.png": 97, "09_arcane_energy.png": 101, "10_dragon.png": 97,
+  "11_steel_knight.png": 99, "12_blossom.png": 97, "13_sword_banner.png": 95, "14_mage_royal.png": 101, "15_emerald.png": 98,
+};
+/** Portrait fills the whole inner circle (slightly tucked under the frame); the frame artwork wraps around it and may overflow the box. */
+const PORTRAIT_RATIO = 0.7;
 export function AvatarFrame({ frame, size = 56, className = "", style }: { frame: string; size?: number; className?: string; style?: CSSProperties }) {
   const src = FRAME_IMAGES[frame];
-  if (!src) return <div aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded-full border-[3px] border-[#d6b66e] ${className}`} style={style} />;
-  return <img aria-hidden="true" src={`/frames/${src}`} alt="" draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full object-contain ${frame === "fr_weekly" || frame === "fr_champion" ? "vision-frame" : ""} ${className}`} style={{ filter: "drop-shadow(0 2px 5px #000b)", ...style }} />;
+  if (!src) return <div aria-hidden="true" className={`pointer-events-none absolute rounded-full border-[3px] border-[#d6b66e] ${className}`} style={{ width: size * PORTRAIT_RATIO, height: size * PORTRAIT_RATIO, left: "50%", top: "50%", transform: "translate(-50%,-50%)", ...style }} />;
+  const hole = (FRAME_HOLE[src] ?? 98) * 0.95; // slight overlap so no gap shows between portrait and frame
+  const w = (size * PORTRAIT_RATIO * 512) / (2 * hole);
+  return <img aria-hidden="true" src={`/frames/${src}`} alt="" draggable={false} className={`pointer-events-none absolute max-w-none ${frame === "fr_weekly" || frame === "fr_champion" ? "vision-frame" : ""} ${className}`} style={{ width: w, height: w, left: "50%", top: "50%", transform: "translate(-50%,-50%)", filter: "drop-shadow(0 2px 5px #000b)", ...style }} />;
 }
 export function Avatar({ avatar, frame, size = 56, className = "", style }: { avatar: string; frame: string; size?: number; className?: string; style?: CSSProperties }) {
-  return <div className={`relative inline-grid shrink-0 place-items-center rounded-full ${className}`} style={{ width: size, height: size, ...style }}><AvatarPortrait avatar={avatar} size={size} /><AvatarFrame frame={frame} size={size} /></div>;
+  return <div className={`relative inline-grid shrink-0 place-items-center rounded-full ${className}`} style={{ width: size, height: size, ...style }}><AvatarPortrait avatar={avatar} size={size * PORTRAIT_RATIO} /><AvatarFrame frame={frame} size={size} /></div>;
 }
 
 const RANK: Record<number, string> = { 11: "J", 12: "Q", 13: "K", 14: "A" };
