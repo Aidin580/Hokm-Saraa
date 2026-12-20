@@ -29,11 +29,11 @@ export const DEFAULT_CONFIG = {
   daily: [
     { coins: 100 },
     { coins: 150 },
-    { coins: 200 },
+    { coins: 200, item: "fr_silver" },
     { coins: 250 },
     { coins: 300 },
     { coins: 400 },
-    { coins: 600, item: "fr_weekly" },
+    { coins: 600, item: "fr_gold" },
   ] as { coins: number; item?: string }[],
   leaderboardRewards: {
     daily: [300, 200, 100],

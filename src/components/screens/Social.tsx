@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ITEM_MAP } from "@/lib/catalog";
+import { InventoryModal } from "./Inventory";
 import { useI18n } from "@/lib/i18n";
 import { api } from "@/lib/client";
 import { sfx } from "@/lib/audio";
@@ -59,6 +60,7 @@ export function ProfileModal({ pid, onClose }: { pid: number; onClose: () => voi
   const toast = useToast();
   const [d, setD] = useState<{ profile: Prof; relation: string } | null>(null);
   const [rep, setRep] = useState(false);
+  const [inventoryOpen, setInventoryOpen] = useState(false);
   const [cat, setCat] = useState("cheating");
   const [note, setNote] = useState("");
   const load = useCallback(() => api<{ profile: Prof; relation: string }>(`/api/profile/${pid}`).then(setD).catch((e) => { toast(err(e), "err"); onClose(); }), [pid, toast, err, onClose]);
@@ -67,7 +69,8 @@ export function ProfileModal({ pid, onClose }: { pid: number; onClose: () => voi
     <Modal onClose={onClose}>
       {!d ? <Spinner /> : (
         <div className="flex flex-col items-center gap-3 text-center">
-          <Avatar avatar={d.profile.avatar} frame={d.profile.frame} size={96} />
+          <button type="button" onClick={() => d.relation === "self" && setInventoryOpen(true)} disabled={d.relation !== "self"} aria-label={t("items")} className={d.relation === "self" ? "rounded-full transition hover:scale-105" : "cursor-default"}><Avatar avatar={d.profile.avatar} frame={d.profile.frame} size={96} /></button>
+          {d.relation === "self" && <button className="btn btn-ghost !py-1.5 text-xs" onClick={() => setInventoryOpen(true)}>✦ {t("items")}</button>}
           <div className="text-xl font-black">{d.profile.username}</div>
           <CopyId id={d.profile.publicId} />
           <div className="flex gap-1.5">{d.profile.badges.map((b) => <span key={b} className="grid h-9 w-9 place-items-center rounded-full bg-black/35 text-lg ring-1 ring-[var(--gold-2)]">{ITEM_MAP[b]?.data.emoji as string}</span>)}</div>
@@ -87,6 +90,7 @@ export function ProfileModal({ pid, onClose }: { pid: number; onClose: () => voi
           )}
         </div>
       )}
+      {inventoryOpen && <InventoryModal onClose={() => setInventoryOpen(false)} />}
       {rep && (
         <Modal title={t("reportTitle")} onClose={() => setRep(false)}>
           <div className="space-y-1.5">

@@ -47,9 +47,9 @@ export const CATALOG: CatalogItem[] = [
   av("av_nader", "⚔️", "نادرشاه", "Nader Shah", ["#9c7652", "#34251c"], 3500),
   av("av_luti", "🎩", "داش‌مشتی", "Luti", ["#8a5c3d", "#2d1c15"], 2500),
 
-  fr("fr_basic", "ساده", "Basic", ["#e5e7eb", "#9ca3af"], "transparent", 0, { free: true }),
-  fr("fr_silver", "نقره‌ای", "Silver", ["#f8fafc", "#94a3b8"], "#cbd5e1", 500),
-  fr("fr_gold", "طلایی", "Gold", ["#fde68a", "#d97706"], "#fbbf24", 1500),
+  fr("fr_basic", "برنزی", "Bronze", ["#b87942", "#63351f"], "transparent", 0, { free: true }),
+  fr("fr_silver", "نقره‌ای", "Silver", ["#f8fafc", "#65717c"], "#cbd5e1", null, { source: "daily3" }),
+  fr("fr_gold", "طلایی", "Gold", ["#fff0a5", "#80520e"], "#fbbf24", null, { source: "daily7" }),
   fr("fr_emerald", "زمردی", "Emerald", ["#6ee7b7", "#047857"], "#34d399", 2500),
   fr("fr_ruby", "یاقوتی", "Ruby", ["#fda4af", "#be123c"], "#fb7185", 4000),
   fr("fr_weekly", "ستاره هفتگی", "Weekly Star", ["#67e8f9", "#7c3aed"], "#a78bfa", null, { source: "daily7", rarity: "epic" }),

@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
+import { ITEM_MAP } from "@/lib/catalog";
 import { ApiError, api, newId, readPending, writePending } from "@/lib/client";
 import { sfx } from "@/lib/audio";
-import { Avatar, AdBanner, Coin, Modal, Screen, Segmented, useToast } from "../ui";
+import { Avatar, AdBanner, Coin, ItemPreview, Modal, Screen, Segmented, useToast } from "../ui";
 import { useApp } from "../ctx";
 import { GameLogo } from "./Boot";
 
@@ -121,7 +122,7 @@ export function DailyModal({ onClose }: { onClose: () => void }) {
           return (
             <div key={i} className={`relative rounded-2xl p-2 text-center ${i === 6 ? "col-span-2" : ""} ${cur ? "bg-[var(--gold)]/25 ring-2 ring-[var(--gold)] turnring" : "bg-black/30"} ${done ? "opacity-55" : ""}`}>
               <div className="text-[11px] text-white/70">{t("dailyDay", { n: i + 1 })}</div>
-              <div className="my-1 text-2xl">{r.item ? "🎁" : "🪙"}</div>
+              <div className="my-1 grid h-9 place-items-center">{r.item ? <ItemPreview item={ITEM_MAP[r.item]} size={34} /> : <span className="text-2xl">🪙</span>}</div>
               <div className="text-sm font-black text-[var(--gold)]">{n(r.coins)}</div>
               {r.item && <div className="text-[10px] text-[#c4b5fd]">{t("dayItem")}</div>}
               {done && <div className="absolute end-1 top-1 text-[#7be0a8]">✓</div>}
