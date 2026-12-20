@@ -5,7 +5,7 @@ let enabled = true;
 let volume = 0.7;
 export const setAudio = (on: boolean, vol: number) => { enabled = on; volume = vol; };
 
-function ac() {
+export function ac() {
   if (typeof window === "undefined") return null;
   if (!ctx) {
     const C = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;

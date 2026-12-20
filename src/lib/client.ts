@@ -60,6 +60,6 @@ export async function syncPending(): Promise<number | null> {
 }
 
 export const loadSettings = () => {
-  try { return { sfx: true, volume: 0.7, ...JSON.parse(localStorage.getItem("hs_settings") || "{}") }; } catch { return { sfx: true, volume: 0.7 }; }
+  try { return { sfx: true, music: true, volume: 0.7, ...JSON.parse(localStorage.getItem("hs_settings") || "{}") }; } catch { return { sfx: true, music: true, volume: 0.7 }; }
 };
-export const saveSettings = (s: { sfx: boolean; volume: number }) => localStorage.setItem("hs_settings", JSON.stringify(s));
+export const saveSettings = (s: { sfx: boolean; music: boolean; volume: number }) => localStorage.setItem("hs_settings", JSON.stringify(s));

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { APP_VERSION, api, loadSettings, saveSettings, setToken } from "@/lib/client";
 import { setAudio, sfx } from "@/lib/audio";
+import { setMusic } from "@/lib/music";
 import { Screen, Segmented, useToast } from "../ui";
 import { useApp } from "../ctx";
 import { CopyId } from "./Social";
@@ -18,7 +19,7 @@ export function Settings() {
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   if (!me) return null;
-  const upd = (p: Partial<typeof s>) => { const x = { ...s, ...p }; setS(x); saveSettings(x); setAudio(x.sfx, x.volume); };
+  const upd = (p: Partial<typeof s>) => { const x = { ...s, ...p }; setS(x); saveSettings(x); setAudio(x.sfx, x.volume); setMusic(x.music, x.volume); };
   const Toggle = ({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) => (
     <button role="switch" aria-checked={on} onClick={() => { sfx.click(); onChange(!on); }} className={`relative h-7 w-12 rounded-full transition ${on ? "bg-[#2f9a68]" : "bg-white/20"}`}>
       <span className="absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all" style={{ insetInlineStart: on ? 22 : 2 }} />
@@ -34,7 +35,8 @@ export function Settings() {
         </section>
         <section className="panel space-y-3 p-4">
           <div className="flex items-center justify-between"><span className="text-sm font-bold">{t("sound")}</span><Toggle on={s.sfx} onChange={(v) => upd({ sfx: v })} /></div>
-          <div><div className="mb-1 text-xs text-white/60">{t("music")}</div><input type="range" min={0} max={1} step={0.05} value={s.volume} onChange={(e) => upd({ volume: Number(e.target.value) })} onPointerUp={() => sfx.play()} className="w-full accent-[#e8c767]" /></div>
+          <div className="flex items-center justify-between"><span className="text-sm font-bold">{t("music")}</span><Toggle on={s.music} onChange={(v) => upd({ music: v })} /></div>
+          <div><div className="mb-1 text-xs text-white/60">{t("volume")}</div><input type="range" min={0} max={1} step={0.05} value={s.volume} onChange={(e) => upd({ volume: Number(e.target.value) })} onPointerUp={() => sfx.play()} className="w-full accent-[#e8c767]" /></div>
         </section>
         {online && (
           <>

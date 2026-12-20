@@ -3,8 +3,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, APP_VERSION, CachedMe, api, cacheMe, getToken, loadSettings, readCachedMe, readPending, syncPending } from "@/lib/client";
 import { I18nCtx, Lang, makeI18n } from "@/lib/i18n";
 import { setAudio } from "@/lib/audio";
+import { setMusic } from "@/lib/music";
 import { AppCtx, AppCtxT, Cfg, Me, Screen } from "./ctx";
 import { ToastCtx } from "./ui";
+import { SceneBg } from "./Scenes";
 import { NoInternet, Onboarding, Splash, UpdateRequired } from "./screens/Boot";
 import { Home, OfflineSetup, OnlineSetup } from "./screens/Home";
 import { OfflineMatch, OnlineMatch, ResultScreen } from "./screens/Match";
@@ -43,7 +45,7 @@ export default function App() {
     const l = localStorage.getItem("hs_lang");
     if (l === "fa" || l === "en") setLangState(l);
     const s = loadSettings();
-    setAudio(s.sfx, s.volume);
+    setAudio(s.sfx, s.volume); setMusic(s.music, s.volume);
   }, []);
 
   const toast = useCallback((msg: string, kind: "ok" | "err" | "ad" = "ok") => {
@@ -153,7 +155,8 @@ export default function App() {
       <ToastCtx.Provider value={toast}>
         <AppCtx.Provider value={ctx}>
           <div dir={i18n.rtl ? "rtl" : "ltr"}>
-            {body}
+            {boot !== "splash" && !(boot === "ready" && ["match", "offlineMatch"].includes(screen.name)) && <SceneBg />}
+            <div className="relative z-[1]">{body}</div>
             {profPid !== null && boot === "ready" && online && <ProfileModal pid={profPid} onClose={() => setProfPid(null)} />}
             <div className="pointer-events-none fixed inset-x-0 top-[92px] z-[100] flex flex-col items-center gap-2 px-3" aria-live="polite">
               {toasts.map((x) => (

@@ -6,6 +6,7 @@ import { CATALOG, FREE_ITEMS } from "@/lib/catalog";
 import { sfx } from "@/lib/audio";
 import { Avatar, Spinner } from "../ui";
 import { SuitIcon } from "../SuitIcon";
+import { ArtImage } from "../Scenes";
 import { useApp } from "../ctx";
 
 export function Logo({ size = 120 }: { size?: number }) {
@@ -22,15 +23,21 @@ export function Logo({ size = 120 }: { size?: number }) {
 export function Splash({ status }: { status: string }) {
   const { t } = useI18n();
   return (
-    <div className="grid h-dvh place-items-center">
-      <div className="flex flex-col items-center gap-5 px-6 text-center">
-        <Logo size={132} />
-        <div className="anim-up" style={{ animationDelay: ".3s" }}>
-          <div className="text-4xl font-black tracking-wide text-[var(--gold)]">{t("appName")}</div>
-          <div className="mt-1 text-sm text-white/70">{t("tagline")}</div>
+    <div className="relative h-dvh overflow-hidden">
+      <ArtImage className="absolute inset-0 h-full w-full" />
+      <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-black/70" />
+      <div className="relative z-10 flex h-full flex-col items-center justify-between px-6 pb-10 pt-[9dvh] text-center">
+        <div className="flex flex-col items-center gap-3">
+          <Logo size={104} />
+          <div className="anim-up" style={{ animationDelay: ".3s" }}>
+            <div className="text-5xl font-black tracking-wide text-[var(--gold)]" style={{ textShadow: "0 3px 0 #6b4a10, 0 8px 24px rgba(0,0,0,.7)" }}>{t("appName")}</div>
+            <div className="mt-1 text-sm text-white/85">{t("tagline")}</div>
+          </div>
         </div>
-        <div className="mt-6 h-1 w-44 overflow-hidden rounded-full bg-white/10"><div className="shine h-full w-full" /></div>
-        <div className="text-xs text-white/60" aria-live="polite">{status}</div>
+        <div className="w-full max-w-xs">
+          <div className="h-3 w-full overflow-hidden rounded-full border border-[var(--gold)]/60 bg-black/50 p-[2px]"><div className="shine h-full w-full rounded-full" style={{ backgroundColor: "#c9a24a" }} /></div>
+          <div className="mt-2 text-xs text-white/80" aria-live="polite">{status}</div>
+        </div>
       </div>
     </div>
   );
