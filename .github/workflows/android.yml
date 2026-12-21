@@ -240,3 +240,22 @@ jobs:
           path: |
             native/build/app/outputs/flutter-apk/app-release.apk
             native/build/app/outputs/bundle/release/app-release.aab
+
+      # Launch the just-built APK on an emulator and dump the log —
+      # if the app dies on startup, the exact stack trace lands in the run log.
+      - name: Smoke-test launch on emulator (crash log capture)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            adb install -r native/build/app/outputs/flutter-apk/app-release.apk || true
+            adb shell am start -W -n ir.hokmsara.game/.MainActivity || true
+            sleep 20
+            echo "--- process check ---"
+            adb shell pidof ir.hokmsara.game && echo "APP RUNNING" || echo "APP EXITED"
+            echo "--- crash log ---"
+            adb logcat -d AndroidRuntime:E flutter:V System.err:V *:S | tail -n 250
+            exit 0
