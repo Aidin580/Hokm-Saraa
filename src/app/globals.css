@@ -194,3 +194,8 @@ input, textarea, select { font-family: inherit; user-select: text; }
 .coll-tile[data-state="active"] .coll-status { color: #8ce0a7; }
 .coll-busy { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 1rem; background: rgba(0,0,0,.65); font-size: .75rem; }
 .coll-note { margin-top: .75rem; text-align: center; font-size: 10px; line-height: 1.6; color: rgba(255,255,255,.4); }
+
+/* teahouse back button: walnut disc with a brass rim */
+.btn-back { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 14px; color: #f2d48a; border: 2px solid #b8893f; background: linear-gradient(180deg, #5a341d, #2a170c); box-shadow: inset 0 1px 0 rgba(255,230,180,.28), inset 0 0 0 3px #22130a, 0 4px 0 #160b05; }
+.btn-back:active { transform: translateY(3px); box-shadow: inset 0 0 0 3px #22130a, 0 1px 0 #160b05; }
+.btn-back:focus-visible { outline: 2px solid #ffe3a1; outline-offset: 2px; }

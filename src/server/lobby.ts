@@ -75,7 +75,7 @@ async function startLobby(tx: Tx, lobbyId: number, cfg: AppConfig) {
       while (usedNames.has(name)) name = SERVER_BOT_NAMES[secureInt(SERVER_BOT_NAMES.length)];
       usedNames.add(name);
       seats.push({
-        userId: null, bot: true, name, avatar: FREE_ITEMS.filter((i) => ITEM_MAP[i].type === "avatar")[secureInt(4)],
+        userId: null, bot: true, name, avatar: FREE_ITEMS.filter((i) => ITEM_MAP[i].type === "avatar")[secureInt(FREE_ITEMS.filter((i) => ITEM_MAP[i].type === "avatar").length)],
         frame: "fr_basic", cardBack: "cb_classic", level: 1, publicId: null, aiReason: null, timeouts: 0,
       });
     }

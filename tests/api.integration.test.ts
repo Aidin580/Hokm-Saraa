@@ -21,7 +21,7 @@ async function api(c: Client | null, path: string, body?: unknown, method?: stri
   return { status: res.status, body: (await res.json().catch(() => ({}))) as Record<string, any> };
 }
 async function guest(name: string): Promise<Client> {
-  const r = await api(null, "/api/auth/guest", { username: name, avatar: "av_fox" });
+  const r = await api(null, "/api/auth/guest", { username: name, avatar: "av_cyrus" });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   return { token: r.body.token, name, pid: r.body.me.publicId };
 }
@@ -39,9 +39,9 @@ test.after(() => pool.end());
 test("guest accounts: unique case-insensitive usernames, filter, immutable numeric id", async () => {
   const a = await guest(`Ali_${run}`);
   assert.ok(Number.isInteger(a.pid));
-  const dup = await api(null, "/api/auth/guest", { username: `ALI_${run}`, avatar: "av_fox" });
+  const dup = await api(null, "/api/auth/guest", { username: `ALI_${run}`, avatar: "av_cyrus" });
   assert.equal(dup.status, 409);
-  const bad = await api(null, "/api/auth/guest", { username: "f_u_c_k", avatar: "av_fox" });
+  const bad = await api(null, "/api/auth/guest", { username: "f_u_c_k", avatar: "av_cyrus" });
   assert.equal(bad.status, 400);
   const paid = await api(null, "/api/auth/guest", { username: `Pro_${run}`, avatar: "av_dragon" });
   assert.equal(paid.status, 400); // cannot pick a non-free avatar

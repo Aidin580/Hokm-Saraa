@@ -5,7 +5,7 @@ import { InventoryModal } from "./Inventory";
 import { useI18n } from "@/lib/i18n";
 import { api } from "@/lib/client";
 import { sfx } from "@/lib/audio";
-import { Avatar, Coin, Modal, Screen, Segmented, Spinner, useToast } from "../ui";
+import { Avatar, Coin, Modal, Screen, Segmented, Spinner, useToast, BackButton } from "../ui";
 import { useApp } from "../ctx";
 
 interface Prof { publicId: number; username: string; avatar: string; frame: string; level: number; wins: number; matches: number; winPct: number; badges: string[] }
@@ -210,7 +210,7 @@ export function Leaderboard() {
   const val = (r: BoardRow) => (cat === "winpct" ? `${n(r.score)}%` : n(r.score));
   return (
     <div className="mx-auto flex h-dvh w-full max-w-lg flex-col">
-      <div className="px-4 pt-4"><div className="mb-3 flex items-center gap-3"><button className="btn btn-ghost !px-3 !py-2" onClick={() => go({ name: "home" })}>←</button><h1 className="text-xl font-extrabold">{t("leaderboard")}</h1></div>
+      <div className="px-4 pt-4"><div className="mb-3 flex items-center gap-3"><BackButton onClick={() => go({ name: "home" })} /><h1 className="text-xl font-extrabold">{t("leaderboard")}</h1></div>
         <Segmented value={cat} onChange={setCat} options={[{ v: "wins", label: t("mostWins") }, { v: "winpct", label: t("winRate") }, { v: "wealth", label: t("wealth") }]} />
         <div className="mt-2"><Segmented value={kind} onChange={setKind} options={[{ v: "daily", label: t("daily") }, { v: "weekly", label: t("weekly") }, { v: "lifetime", label: t("lifetime") }]} /></div>
         <p className="mt-2 text-center text-[11px] text-white/50">{cat === "winpct" ? t("minMatches", { n: 10 }) : t("rewardsInfo")}</p>

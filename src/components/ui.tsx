@@ -10,24 +10,24 @@ export const ToastCtx = createContext<(msg: string, kind?: "ok" | "err" | "ad") 
 export const useToast = () => useContext(ToastCtx);
 
 /** Bump when an avatar/frame image is replaced under the same file name, so browsers drop their cached copy. */
-const ASSET_VERSION = 2;
+const ASSET_VERSION = 3;
 const AVATAR_IMAGES: Record<string, string> = {
   av_fox: "01.webp", av_cat: "02.webp", av_owl: "03.webp", av_bear: "04.webp",
   av_wolf: "05.webp", av_lion: "06.webp", av_eagle: "07.webp", av_tiger: "08.webp",
   av_ninja: "09.webp", av_dragon: "10.webp", av_shah: "04.webp", av_pari: "11.webp",
-  av_cyrus: "13.webp", av_nader: "14.webp", av_luti: "15.webp",
+  av_cyrus: "13.webp", av_nader: "14.webp", av_ayyar: "15.webp", av_khanom2: "16.webp", av_artemis: "17.webp",
 };
 const FRAME_IMAGES: Record<string, string> = {
   fr_basic: "ring_bronze.webp", fr_silver: "ring_silver.webp", fr_gold: "ring_gold.webp",
   fr_emerald: "15_emerald.webp", fr_ruby: "06_infernal.webp", fr_weekly: "09_arcane_energy.webp",
-  fr_champion: "03_celestial.webp", fr_shah: "13_sword_banner.webp", fr_pari: "12_blossom.webp",
+  fr_champion: "16_champion.webp", fr_shah: "13_sword_banner.webp", fr_pari: "12_blossom.webp",
   fr_arcane: "02_arcane_purple.webp", fr_woodland: "04_woodland.webp", fr_celestial: "03_celestial.webp",
   fr_royal_blue: "05_royal_blue.webp", fr_laurel: "07_laurel.webp", fr_ice: "08_ice_crystal.webp",
   fr_dragon: "10_dragon.webp", fr_mage: "14_mage_royal.webp",
 };
 
 export function AvatarPortrait({ avatar, size = 56, className = "", style }: { avatar: string; size?: number; className?: string; style?: CSSProperties }) {
-  const src = AVATAR_IMAGES[avatar] ?? AVATAR_IMAGES.av_fox;
+  const src = AVATAR_IMAGES[avatar] ?? AVATAR_IMAGES.av_cyrus;
   return <div className={`grid shrink-0 place-items-center overflow-hidden rounded-full ${className}`} style={{ width: size, height: size, background: "#21170f", boxShadow: "inset 0 0 0 1px rgba(255,230,190,.18)", ...style }}>
     {/* eslint-disable-next-line @next/next/no-img-element -- small static WebP assets with cache-busting query and custom sizing */}
     <img src={`/avatars/${src}?v=${ASSET_VERSION}`} alt="" draggable={false} className="h-full w-full rounded-full object-cover" />
@@ -37,7 +37,7 @@ export function AvatarPortrait({ avatar, size = 56, className = "", style }: { a
 const FRAME_HOLE: Record<string, number> = {
   "02_arcane_purple.webp": 98, "03_celestial.webp": 96, "04_woodland.webp": 99, "05_royal_blue.webp": 99,
   "06_infernal.webp": 105, "07_laurel.webp": 104, "08_ice_crystal.webp": 97, "09_arcane_energy.webp": 101, "10_dragon.webp": 97,
-  "12_blossom.webp": 97, "13_sword_banner.webp": 95, "14_mage_royal.webp": 101, "15_emerald.webp": 98,
+  "12_blossom.webp": 97, "13_sword_banner.webp": 95, "14_mage_royal.webp": 101, "15_emerald.webp": 98, "16_champion.webp": 96,
   // Plain metal rings (inner edge r=170 on the 512 canvas). 182 = 170 / 0.95 / 0.985: the ring starts ~1.5% under the portrait edge, never over its face.
   "ring_bronze.webp": 182, "ring_silver.webp": 182, "ring_gold.webp": 182,
 };
@@ -140,15 +140,24 @@ export function Modal({ children, onClose, title, wide }: { children: ReactNode;
   );
 }
 
+export function BackButton({ onClick }: { onClick: () => void }) {
+  const { t, rtl } = useI18n();
+  return (
+    <button onClick={() => { sfx.click(); onClick(); }} className="btn-back" aria-label={t("back")}>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style={{ transform: rtl ? "scaleX(-1)" : undefined }}>
+        <path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+  );
+}
+
 export function Screen({ title, onBack, right, children }: { title: string; onBack?: () => void; right?: ReactNode; children: ReactNode }) {
   const { t, rtl } = useI18n();
   return (
     <div className="anim-fade mx-auto flex h-dvh w-full max-w-lg flex-col">
       <header className="flex items-center gap-3 px-4 pb-2 pt-4">
         {onBack && (
-          <button onClick={() => { sfx.click(); onBack(); }} className="btn btn-ghost !px-3 !py-2" aria-label={t("back")}>
-            <span style={{ display: "inline-block", transform: rtl ? "scaleX(-1)" : undefined }}>←</span>
-          </button>
+          <BackButton onClick={onBack} />
         )}
         <h1 className="flex-1 truncate text-xl font-extrabold">{title}</h1>
         {right}

@@ -22,7 +22,7 @@ export const users = pgTable(
     publicId: integer("public_id").generatedAlwaysAsIdentity({ startWith: 1000001 }).notNull(),
     username: text("username").notNull(),
     usernameLower: text("username_lower").notNull(),
-    avatar: text("avatar").notNull().default("av_fox"),
+    avatar: text("avatar").notNull().default("av_cyrus"),
     frame: text("frame").notNull().default("fr_basic"),
     cardBack: text("card_back").notNull().default("cb_classic"),
     tableSkin: text("table_skin").notNull().default("tb_classic"),

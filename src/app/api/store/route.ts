@@ -19,7 +19,7 @@ export const GET = handler(async (req) => {
 });
 
 const FIELD = { avatar: "avatar", frame: "frame", cardback: "cardBack", table: "tableSkin" } as const;
-const DEFAULTS = { avatar: "av_fox", frame: "fr_basic", cardback: "cb_classic", table: "tb_classic" } as const;
+const DEFAULTS = { avatar: "av_cyrus", frame: "fr_basic", cardback: "cb_classic", table: "tb_classic" } as const;
 
 export const POST = handler(async (req) => {
   const user = await requireUser(req);
