@@ -207,15 +207,19 @@ jobs:
           t = m.read_text()
           t = re.sub(r'android:label="[^"]*"', 'android:label="حکم‌سرا"', t, count=1)
           m.write_text(t)
+          # Deterministic MainActivity: remove every generated copy and
+          # write the one correct file for ir.hokmsara.game.
           kotlin_root = pathlib.Path("native/android/app/src/main/kotlin")
-          for act in kotlin_root.rglob("MainActivity.kt"):
-              txt = act.read_text()
-              txt = re.sub(r'^package\s+[\w.]+', 'package ir.hokmsara.game', txt, count=1, flags=re.M)
-              dest = kotlin_root / "ir/hokmsara/game/MainActivity.kt"
-              dest.parent.mkdir(parents=True, exist_ok=True)
-              dest.write_text(txt)
-              if act != dest:
-                  act.unlink()
+          for act in list(kotlin_root.rglob("MainActivity.kt")):
+              print("removing", act)
+              act.unlink()
+          dest = kotlin_root / "ir/hokmsara/game/MainActivity.kt"
+          dest.parent.mkdir(parents=True, exist_ok=True)
+          dest.write_text("package ir.hokmsara.game\n\n"
+                          "import io.flutter.embedding.android.FlutterActivity\n\n"
+                          "class MainActivity : FlutterActivity()\n")
+          print("MainActivity.kt written:", dest)
+          print("namespace check:", [l.strip() for l in s.splitlines() if "namespace" in l])
           print("native android scaffold patched")
           PY
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
