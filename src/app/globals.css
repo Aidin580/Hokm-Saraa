@@ -180,8 +180,8 @@ input, textarea, select { font-family: inherit; user-select: text; }
 .coll-slots button { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: .2rem; padding: .4rem .1rem; border-radius: .75rem .75rem 0 0; color: rgba(255,255,255,.65); background: rgba(0,0,0,.22); }
 .coll-slots button[data-on="true"] { color: #2a1d00; background: linear-gradient(180deg, #f6dc96, var(--gold)); }
 .coll-slots button:focus-visible, .coll-tile:focus-visible { outline: 2px solid #ffe3a1; outline-offset: -2px; }
-.coll-worn { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; overflow: hidden; border-radius: .6rem; background: rgba(20,11,6,.75); color: #f2d48a; }
-.coll-worn > span { display: grid; place-items: center; transform: scale(.55); }
+.coll-worn { position: relative; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; overflow: hidden; border-radius: .6rem; background: rgba(20,11,6,.75); color: #f2d48a; }
+.coll-worn > span { position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: max-content; transform: translate(-50%, -50%) scale(.55); }
 .coll-slot-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 800; }
 .coll-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: .75rem; }
 .coll-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr)); gap: .5rem; }

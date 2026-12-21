@@ -1,5 +1,6 @@
 "use client";
 import { CSSProperties, ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Card } from "@/lib/hokm/engine";
 import { SuitIcon } from "./SuitIcon";
 import { CatalogItem, ITEM_MAP } from "@/lib/catalog";
@@ -125,7 +126,8 @@ export function Modal({ children, onClose, title, wide, sheet }: { children: Rea
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [close]);
-  return (
+  // Portal to <body>: a modal opened from inside another modal must not be trapped in its scrolling panel.
+  const node = (
     <div className={`${closing ? "modal-out" : "anim-fade"} fixed inset-0 z-50 grid place-items-center bg-black/70 p-4`} onClick={close}>
       <div className={`panel ${closing ? "modal-out-panel" : "anim-pop"} w-full ${sheet ? "modal-sheet" : "max-h-[88dvh] overflow-y-auto p-5"} ${wide ? "max-w-md" : "max-w-sm"}`} onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex shrink-0 items-start justify-between gap-3">
@@ -138,6 +140,7 @@ export function Modal({ children, onClose, title, wide, sheet }: { children: Rea
       </div>
     </div>
   );
+  return typeof document === "undefined" ? node : createPortal(node, document.body);
 }
 
 export function BackButton({ onClick }: { onClick: () => void }) {
