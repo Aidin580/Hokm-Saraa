@@ -9,6 +9,8 @@ import { sfx } from "@/lib/audio";
 export const ToastCtx = createContext<(msg: string, kind?: "ok" | "err" | "ad") => void>(() => {});
 export const useToast = () => useContext(ToastCtx);
 
+/** Bump when an avatar/frame image is replaced under the same file name, so browsers drop their cached copy. */
+const ASSET_VERSION = 2;
 const AVATAR_IMAGES: Record<string, string> = {
   av_fox: "01.webp", av_cat: "02.webp", av_owl: "03.webp", av_bear: "04.webp",
   av_wolf: "05.webp", av_lion: "06.webp", av_eagle: "07.webp", av_tiger: "08.webp",
@@ -27,7 +29,7 @@ const FRAME_IMAGES: Record<string, string> = {
 export function AvatarPortrait({ avatar, size = 56, className = "", style }: { avatar: string; size?: number; className?: string; style?: CSSProperties }) {
   const src = AVATAR_IMAGES[avatar] ?? AVATAR_IMAGES.av_fox;
   return <div className={`grid shrink-0 place-items-center overflow-hidden rounded-full ${className}`} style={{ width: size, height: size, background: "#21170f", boxShadow: "inset 0 0 0 1px rgba(255,230,190,.18)", ...style }}>
-    <img src={`/avatars/${src}`} alt="" draggable={false} className="h-full w-full rounded-full object-cover" />
+    <img src={`/avatars/${src}?v=${ASSET_VERSION}`} alt="" draggable={false} className="h-full w-full rounded-full object-cover" />
   </div>;
 }
 // Inner (transparent) hole radius of each 512px frame artwork, measured from its alpha channel.
@@ -45,7 +47,7 @@ export function AvatarFrame({ frame, size = 56, className = "", style }: { frame
   if (!src) return <div aria-hidden="true" className={`pointer-events-none absolute rounded-full border-[3px] border-[#d6b66e] ${className}`} style={{ width: size * 1.08, height: size * 1.08, left: "50%", top: "50%", transform: "translate(-50%,-50%)", ...style }} />;
   const hole = (FRAME_HOLE[src] ?? 98) * 0.95; // slight overlap so no gap shows between portrait and frame
   const w = (size * 512) / (2 * hole);
-  return <img aria-hidden="true" src={`/frames/${src}`} alt="" draggable={false} className={`pointer-events-none absolute max-w-none ${frame === "fr_weekly" || frame === "fr_champion" ? "vision-frame" : ""} ${className}`} style={{ width: w, height: w, left: "50%", top: "50%", transform: "translate(-50%,-50%)", filter: "drop-shadow(0 2px 5px #000b)", ...style }} />;
+  return <img aria-hidden="true" src={`/frames/${src}?v=${ASSET_VERSION}`} alt="" draggable={false} className={`pointer-events-none absolute max-w-none ${frame === "fr_weekly" || frame === "fr_champion" ? "vision-frame" : ""} ${className}`} style={{ width: w, height: w, left: "50%", top: "50%", transform: "translate(-50%,-50%)", filter: "drop-shadow(0 2px 5px #000b)", ...style }} />;
 }
 export function Avatar({ avatar, frame, size = 56, className = "", style }: { avatar: string; frame: string; size?: number; className?: string; style?: CSSProperties }) {
   return <div className={`relative inline-grid shrink-0 place-items-center rounded-full ${className}`} style={{ width: size, height: size, ...style }}><AvatarPortrait avatar={avatar} size={size * PORTRAIT_RATIO} /><AvatarFrame frame={frame} size={size} /></div>;
