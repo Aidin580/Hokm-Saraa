@@ -90,11 +90,11 @@ test("rewarded ads: cannot be credited early or twice; unknown nonce rejected", 
 test("store: buy once, no double spend, equip requires ownership, bundles/payments locked", async () => {
   const a = await guest(`Sto_${run}`);
   assert.equal((await api(a, "/api/store", { action: "equip", itemId: "fr_gold" })).status, 403);
-  const rs = await Promise.all([1, 2, 3].map(() => api(a, "/api/store", { action: "buy", itemId: "fr_silver" })));
+  const rs = await Promise.all([1, 2, 3].map(() => api(a, "/api/store", { action: "buy", itemId: "av_wolf" })));
   assert.equal(rs.filter((r) => r.status === 200).length, 1);
-  assert.equal((await me(a)).coins, 500);
-  assert.equal((await api(a, "/api/store", { action: "equip", itemId: "fr_silver" })).status, 200);
-  assert.equal((await me(a)).frame, "fr_silver");
+  assert.equal((await me(a)).coins, 200);
+  assert.equal((await api(a, "/api/store", { action: "equip", itemId: "av_wolf" })).status, 200);
+  assert.equal((await me(a)).avatar, "av_wolf");
   assert.equal((await api(a, "/api/store", { action: "buy", itemId: "fr_ruby" })).status, 402);
   assert.equal((await api(a, "/api/store", { action: "buy", itemId: "av_shah" })).status, 403);
   assert.equal((await api(a, "/api/store", { action: "buy", itemId: "bundle_shah" })).status, 403);

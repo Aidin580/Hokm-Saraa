@@ -1,89 +1,126 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CATALOG, CatalogItem } from "@/lib/catalog";
 import { api } from "@/lib/client";
 import { useI18n } from "@/lib/i18n";
 import { sfx } from "@/lib/audio";
 import { useApp } from "../ctx";
-import { Avatar, ItemPreview, Modal, Spinner, useToast } from "../ui";
+import { Avatar, Coin, ItemPreview, Modal, Spinner, useToast } from "../ui";
 
-type InventoryTab = "avatar" | "frame" | "cardback" | "badge" | "table";
-const TABS: { id: InventoryTab; fa: string; en: string; icon: string }[] = [
-  { id: "avatar", fa: "آواتار", en: "Avatars", icon: "♟" },
-  { id: "frame", fa: "قاب", en: "Frames", icon: "◉" },
-  { id: "cardback", fa: "پشت کارت", en: "Card backs", icon: "▤" },
-  { id: "badge", fa: "نشان‌ها", en: "Badges", icon: "✦" },
-  { id: "table", fa: "میز", en: "Tables", icon: "▱" },
-];
+/** The five customisable parts of a profile, in display order. Labels reuse the store's tab names. */
+const SLOTS = [
+  { type: "avatar", label: "avatars", icon: "♟" },
+  { type: "frame", label: "frames", icon: "◉" },
+  { type: "cardback", label: "cardBacks", icon: "▤" },
+  { type: "badge", label: "badges", icon: "✦" },
+  { type: "table", label: "tables", icon: "▱" },
+] as const;
+type SlotType = (typeof SLOTS)[number]["type"];
+
+/** Frames are drawn much larger than their avatar, so their preview avatar is smaller to fit the tile. */
+const PREVIEW_SIZE: Record<SlotType, number> = { avatar: 58, frame: 40, cardback: 58, badge: 58, table: 58 };
+
+type TileState = "active" | "owned" | "locked";
+
+/** Ids of the items the player owns (null while loading) and a function to refresh them. */
+function useOwnedItems(onError: (e: unknown) => void) {
+  const [owned, setOwned] = useState<Set<string> | null>(null);
+  const [version, setVersion] = useState(0);
+  const onErrorRef = useRef(onError);
+  useEffect(() => { onErrorRef.current = onError; });
+  useEffect(() => {
+    let live = true;
+    api<{ owned: string[] }>("/api/store")
+      .then((r) => { if (live) setOwned(new Set(r.owned)); })
+      .catch((e) => { if (live) { onErrorRef.current(e); setOwned((prev) => prev ?? new Set()); } });
+    return () => { live = false; };
+  }, [version]);
+  return [owned, () => setVersion((v) => v + 1)] as const;
+}
+
+const tileState = (id: string, equipped: Set<string>, owned: Set<string> | null): TileState =>
+  equipped.has(id) ? "active" : owned?.has(id) ? "owned" : "locked";
 
 export function InventoryModal({ onClose }: { onClose: () => void }) {
-  const { lang } = useI18n();
+  const { t, lang } = useI18n();
   const { me, refresh, err } = useApp();
   const toast = useToast();
-  const [tab, setTab] = useState<InventoryTab>("avatar");
-  const [owned, setOwned] = useState<Set<string> | null>(null);
-  const [busy, setBusy] = useState("");
-  const load = () => api<{ owned: string[] }>("/api/store").then((r) => setOwned(new Set(r.owned))).catch((e) => { toast(err(e), "err"); setOwned(new Set()); });
-  useEffect(() => { load(); }, []);
-  const equipped = useMemo(() => new Set([me?.avatar, me?.frame, me?.cardBack, me?.tableSkin, ...(me?.badges ?? [])]), [me]);
-  const items = CATALOG.filter((item) => item.type === tab);
-  const label = (item: CatalogItem) => lang === "fa" ? item.fa : item.en;
+  const [slot, setSlot] = useState<SlotType>("avatar");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [owned, reload] = useOwnedItems((e) => toast(err(e), "err"));
 
-  async function equip(item: CatalogItem) {
-    if (!owned?.has(item.id) || busy) return;
+  const equipped = useMemo(
+    () => new Set<string>(me ? [me.avatar, me.frame, me.cardBack, me.tableSkin, ...me.badges] : []),
+    [me],
+  );
+  // Equipped first, then owned, then locked; the catalog order is kept inside each group.
+  const items = useMemo(() => {
+    const rank: Record<TileState, number> = { active: 0, owned: 1, locked: 2 };
+    return CATALOG.filter((i) => i.type === slot)
+      .map((item) => ({ item, state: tileState(item.id, equipped, owned) }))
+      .sort((a, b) => rank[a.state] - rank[b.state]);
+  }, [slot, equipped, owned]);
+
+  /** Selecting equips an item; selecting a worn badge takes it off again (badges are the only multi-select slot). */
+  async function pick(item: CatalogItem, state: TileState) {
+    if (busy || state === "locked") return;
+    if (state === "active" && item.type !== "badge") return;
     setBusy(item.id);
     try {
-      await api("/api/store", { action: "equip", itemId: item.id });
+      await api("/api/store", { action: state === "active" ? "unequip" : "equip", itemId: item.id });
       sfx.click();
-      await Promise.all([refresh(), load()]);
-      toast(lang === "fa" ? "تجهیزات به‌روزرسانی شد" : "Loadout updated", "ok");
+      await refresh();
+      reload();
+      toast(t("loadoutUpdated"), "ok");
     } catch (e) {
       toast(err(e), "err");
       sfx.error();
-    } finally { setBusy(""); }
+    } finally {
+      setBusy(null);
+    }
   }
 
+  if (!me) return null;
+  const itemName = (i: CatalogItem) => (lang === "fa" ? i.fa : i.en);
+  const statusText = (i: CatalogItem, s: TileState) => (s === "active" ? t("equipped") : s === "owned" ? t("equip") : i.price ? null : t("locked"));
+
   return (
-    <Modal title={lang === "fa" ? "کلکسیون من" : "My Collection"} onClose={onClose} wide>
-      <div className="mb-3 rounded-2xl border border-[var(--gold)]/25 bg-black/25 p-3">
-        <div className="mb-2 text-center text-[10px] font-bold tracking-[.18em] text-white/45">{lang === "fa" ? "ترکیب فعلی" : "CURRENT LOADOUT"}</div>
-        <div className="flex items-center justify-center gap-4">
-          <Avatar avatar={me?.avatar ?? "av_fox"} frame={me?.frame ?? "fr_basic"} size={76} />
+    <Modal title={t("collection")} onClose={onClose} wide>
+      <section className="coll-loadout">
+        <span className="coll-kicker">{t("loadout")}</span>
+        <div className="flex items-center justify-center gap-5">
+          <Avatar avatar={me.avatar} frame={me.frame} size={64} />
           <div className="min-w-0 text-start">
-            <div className="text-sm font-extrabold">{me?.username}</div>
-            <div className="mt-1 text-[11px] text-white/55">{lang === "fa" ? "ظاهر انتخابی تو در بازی" : "Your in-game appearance"}</div>
+            <div className="truncate text-sm font-extrabold">{me.username}</div>
+            <div className="mt-1 text-[11px] text-white/55">{t("loadoutHint")}</div>
           </div>
         </div>
-      </div>
-      <div className="no-scrollbar mb-3 flex gap-1 overflow-x-auto rounded-xl bg-black/25 p-1">
-        {TABS.map((item) => (
-          <button key={item.id} onClick={() => { sfx.click(); setTab(item.id); }} className={"min-w-0 flex-1 rounded-lg px-2 py-2 text-[11px] font-bold transition " + (tab === item.id ? "bg-[var(--gold)] text-[#2a1d00] shadow" : "text-white/65 hover:bg-white/5")}>
-            <span className="mb-0.5 block text-base">{item.icon}</span>{lang === "fa" ? item.fa : item.en}
+      </section>
+
+      <nav className="coll-tabs no-scrollbar" aria-label={t("collection")}>
+        {SLOTS.map((s) => (
+          <button key={s.type} type="button" aria-pressed={slot === s.type} data-on={slot === s.type} onClick={() => { sfx.click(); setSlot(s.type); }}>
+            <span aria-hidden="true">{s.icon}</span>
+            {t(s.label)}
           </button>
         ))}
-      </div>
+      </nav>
+
       {!owned ? <Spinner /> : (
-        <div className="grid max-h-[42dvh] grid-cols-3 gap-2 overflow-y-auto pe-1">
-          {items.map((item) => {
-            const has = owned.has(item.id);
-            const active = equipped.has(item.id);
-            return (
-              <button key={item.id} disabled={!has || busy !== ""} onClick={() => equip(item)} className={"relative flex min-h-28 flex-col items-center justify-between gap-2 rounded-xl border p-2 text-center transition " + (active ? "border-[var(--gold)] bg-[var(--gold)]/12 shadow-[0_0_16px_rgba(232,199,103,.12)]" : has ? "border-white/10 bg-black/25 hover:border-[var(--gold)]/50" : "border-white/5 bg-black/15 opacity-45")}>
-                <div className="absolute end-1 top-1 text-[10px]">{active ? "✓" : !has ? "🔒" : ""}</div>
-                <div className="mt-2 grid h-16 w-full place-items-center"><ItemPreview item={item} size={58} /></div>
-                <span className="w-full truncate text-[11px] font-bold">{label(item)}</span>
-                <span className={"text-[10px] font-bold " + (active ? "text-[#8ce0a7]" : has ? "text-white/45" : "text-white/35")}>
-                  {active ? (lang === "fa" ? "مجهز" : "Equipped") : has ? (lang === "fa" ? "انتخاب" : "Select") : (lang === "fa" ? "قفل" : "Locked")}
-                </span>
-                {busy === item.id && <span className="absolute inset-0 grid place-items-center rounded-xl bg-black/65 text-xs">...</span>}
-              </button>
-            );
-          })}
+        <div className="coll-grid">
+          {items.map(({ item, state }) => (
+            <button key={item.id} type="button" className="coll-tile" data-state={state} disabled={state === "locked" || busy !== null} aria-pressed={state === "active"} onClick={() => pick(item, state)}>
+              <span className="coll-mark" aria-hidden="true">{state === "active" ? "✓" : state === "locked" ? "🔒" : ""}</span>
+              <span className="coll-stage"><ItemPreview item={item} size={PREVIEW_SIZE[slot]} /></span>
+              <span className="coll-name">{itemName(item)}</span>
+              <span className="coll-status">{statusText(item, state) ?? <span className="inline-flex items-center gap-1">{item.price} <Coin size={11} /></span>}</span>
+              {busy === item.id && <span className="coll-busy">…</span>}
+            </button>
+          ))}
         </div>
       )}
-      <p className="mt-3 text-center text-[10px] leading-5 text-white/40">
-        {lang === "fa" ? "آیتم‌های قفل‌شده پس از دریافت از فروشگاه، جوایز یا بسته‌ها در اینجا قابل انتخاب می‌شوند." : "Locked items become selectable after you earn or purchase them."}
-      </p>
+
+      <p className="coll-note">{slot === "badge" ? `${t("badgeSlots")} ` : ""}{t("collectionNote")}</p>
     </Modal>
   );
 }
