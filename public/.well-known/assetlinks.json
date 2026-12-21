@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.onrender.hokm_saraa.twa",
+        "sha256_cert_fingerprints": ["DF:83:AB:06:D1:B7:F6:67:1F:50:09:5E:8D:E6:B3:65:92:83:23:4D:8A:16:A1:06:13:FD:D4:96:29:6D:90:67"]
+      }
+    }]
