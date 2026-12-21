@@ -176,24 +176,38 @@ export function Notifications() {
 }
 
 interface BoardRow { rank: number; score: number; publicId: number; username: string; avatar: string; frame: string; level: number; isMe: boolean; move: number | null; isNew: boolean }
+function BoardRowButton({ r, pinned, val, showCoin }: { r: BoardRow; pinned?: boolean; val: string; showCoin: boolean }) {
+  const { t, n } = useI18n();
+  const { profile } = useApp();
+  return (
+  <button onClick={() => profile(r.publicId)} className={`flex w-full items-center gap-3 rounded-2xl p-2.5 text-start ${r.isMe ? "bg-[var(--gold)]/20 ring-1 ring-[var(--gold)]" : "bg-black/25"} ${pinned ? "shadow-2xl" : ""}`}>
+    <div className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-black ${r.rank <= 3 ? "bg-[var(--gold)] text-[#2a1d00]" : "bg-white/10"}`}>{r.rank <= 3 ? ["🥇", "🥈", "🥉"][r.rank - 1] : n(r.rank)}</div>
+    <Avatar avatar={r.avatar} frame={r.frame} size={40} />
+    <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{r.username}</div><div className="text-[11px] text-white/50">{t("level")} {n(r.level)}</div></div>
+    {r.move !== null && r.move !== 0 && <span className={`text-xs font-bold ${r.move > 0 ? "text-[#7be0a8]" : "text-[#ff8f86]"}`}>{r.move > 0 ? "▲" : "▼"}{n(Math.abs(r.move))}</span>}
+    {r.isNew && <span className="text-[10px] font-bold text-[#7cc4ff]">NEW</span>}
+    <div className="flex items-center gap-1 text-sm font-black text-[var(--gold)]">{val}{showCoin && <Coin size={14} />}</div>
+  </button>
+);
+}
+
 export function Leaderboard() {
   const { t, n } = useI18n();
-  const { go, profile } = useApp();
+  const { go } = useApp();
   const [cat, setCat] = useState<"wins" | "winpct" | "wealth">("wins");
   const [kind, setKind] = useState<"daily" | "weekly" | "lifetime">("daily");
-  const [d, setD] = useState<{ top: BoardRow[]; me: BoardRow | null; minMatches: number } | null>(null);
-  useEffect(() => { setD(null); api<typeof d>(`/api/leaderboard?cat=${cat}&kind=${kind}`).then(setD).catch(() => setD({ top: [], me: null, minMatches: 0 })); }, [cat, kind]);
+  type Board = { top: BoardRow[]; me: BoardRow | null; minMatches: number };
+  const key = `${cat}:${kind}`;
+  const [res, setRes] = useState<{ key: string; data: Board } | null>(null);
+  const d = res?.key === key ? res.data : null; // stale results of another tab show the spinner
+  useEffect(() => {
+    let live = true;
+    api<Board>(`/api/leaderboard?cat=${cat}&kind=${kind}`)
+      .then((data) => live && setRes({ key, data }))
+      .catch(() => live && setRes({ key, data: { top: [], me: null, minMatches: 0 } }));
+    return () => { live = false; };
+  }, [cat, kind, key]);
   const val = (r: BoardRow) => (cat === "winpct" ? `${n(r.score)}%` : n(r.score));
-  const Row = ({ r, pinned }: { r: BoardRow; pinned?: boolean }) => (
-    <button onClick={() => profile(r.publicId)} className={`flex w-full items-center gap-3 rounded-2xl p-2.5 text-start ${r.isMe ? "bg-[var(--gold)]/20 ring-1 ring-[var(--gold)]" : "bg-black/25"} ${pinned ? "shadow-2xl" : ""}`}>
-      <div className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-black ${r.rank <= 3 ? "bg-[var(--gold)] text-[#2a1d00]" : "bg-white/10"}`}>{r.rank <= 3 ? ["🥇", "🥈", "🥉"][r.rank - 1] : n(r.rank)}</div>
-      <Avatar avatar={r.avatar} frame={r.frame} size={40} />
-      <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold">{r.username}</div><div className="text-[11px] text-white/50">{t("level")} {n(r.level)}</div></div>
-      {r.move !== null && r.move !== 0 && <span className={`text-xs font-bold ${r.move > 0 ? "text-[#7be0a8]" : "text-[#ff8f86]"}`}>{r.move > 0 ? "▲" : "▼"}{n(Math.abs(r.move))}</span>}
-      {r.isNew && <span className="text-[10px] font-bold text-[#7cc4ff]">NEW</span>}
-      <div className="flex items-center gap-1 text-sm font-black text-[var(--gold)]">{val(r)}{cat === "wealth" && <Coin size={14} />}</div>
-    </button>
-  );
   return (
     <div className="mx-auto flex h-dvh w-full max-w-lg flex-col">
       <div className="px-4 pt-4"><div className="mb-3 flex items-center gap-3"><button className="btn btn-ghost !px-3 !py-2" onClick={() => go({ name: "home" })}>←</button><h1 className="text-xl font-extrabold">{t("leaderboard")}</h1></div>
@@ -202,9 +216,9 @@ export function Leaderboard() {
         <p className="mt-2 text-center text-[11px] text-white/50">{cat === "winpct" ? t("minMatches", { n: 10 }) : t("rewardsInfo")}</p>
       </div>
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-3">
-        {!d ? <Spinner /> : d.top.length === 0 ? <div className="mt-8 text-center text-white/50">{t("noEntries")}</div> : d.top.map((r) => <Row key={r.rank} r={r} />)}
+        {!d ? <Spinner /> : d.top.length === 0 ? <div className="mt-8 text-center text-white/50">{t("noEntries")}</div> : d.top.map((r) => <BoardRowButton key={r.rank} r={r} val={val(r)} showCoin={cat === "wealth"} />)}
       </div>
-      {d?.me && <div className="px-4 pb-4 pt-1"><div className="mb-1 text-[11px] font-bold text-white/60">{t("yourRank")}</div><Row r={d.me} pinned /></div>}
+      {d?.me && <div className="px-4 pb-4 pt-1"><div className="mb-1 text-[11px] font-bold text-white/60">{t("yourRank")}</div><BoardRowButton r={d.me} pinned val={val(d.me)} showCoin={cat === "wealth"} /></div>}
     </div>
   );
 }

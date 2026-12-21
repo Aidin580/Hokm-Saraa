@@ -1,6 +1,7 @@
 import { db } from "@/db";
 import { adSessions } from "@/db/schema";
 import { getConfig } from "@/server/config";
+import { adsCreditedToday } from "@/server/ads";
 import { adjustCoins } from "@/server/economy";
 import { HttpError, handler, readJson, str } from "@/server/util";
 import { and, eq } from "drizzle-orm";
@@ -23,6 +24,8 @@ export const POST = handler(async (req) => {
   if (sig.length !== expect.length || !timingSafeEqual(sig, expect)) throw new HttpError(401, "bad_signature");
   const cfg = await getConfig();
   return db.transaction(async (tx) => {
+    const [s] = await tx.select({ userId: adSessions.userId }).from(adSessions).where(and(eq(adSessions.nonce, nonce), eq(adSessions.status, "started")));
+    if (s && (await adsCreditedToday(tx, s.userId)) >= cfg.adDailyCap) return { ok: true, capped: true };
     const upd = await tx
       .update(adSessions)
       .set({ status: "credited", creditedAt: new Date(), coins: cfg.adReward })

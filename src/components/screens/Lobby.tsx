@@ -38,6 +38,7 @@ export function Lobby() {
   }, [go, refresh]);
   useEffect(() => {
     alive.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch; state is set after the awaited request
     load();
     const a = setInterval(load, 1200);
     const b = setInterval(() => tick((x) => x + 1), 500);
@@ -51,6 +52,7 @@ export function Lobby() {
   if (!s?.lobby) return <div className="grid h-dvh place-items-center"><Spinner /></div>;
   const lb = s.lobby;
   const mine = lb.members.find((m) => m.seat === lb.mySeat);
+  // eslint-disable-next-line react-hooks/purity -- countdown is re-rendered every 500 ms by tick()
   const secs = lb.searchUntil ? Math.max(0, Math.ceil((lb.searchUntil - (Date.now() + skew)) / 1000)) : null;
   const allReady = lb.members.every((m) => m.ready);
   return (

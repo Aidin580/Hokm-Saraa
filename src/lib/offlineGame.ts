@@ -36,7 +36,7 @@ export function useOfflineMatch(length: 3 | 5 | 7, level: Level, me: CachedMe, l
     ];
   });
   const finishRef = useRef(onFinish);
-  finishRef.current = onFinish;
+  useEffect(() => { finishRef.current = onFinish; });
 
   const push = () => {
     const { history: _h, ...v } = viewFor(gs.current!, 0);
@@ -103,6 +103,7 @@ export function useOfflineMatch(length: 3 | 5 | 7, level: Level, me: CachedMe, l
     push();
   }, []);
 
+  // eslint-disable-next-line react-hooks/refs, react-hooks/purity -- read-only countdown from refs/clock; consumers re-render on every game update
   const startsIn = Math.max(0, startedAt.current + (gs.current?.hakemReveal?.length ?? 4) * 150 + 3000 - Date.now());
   return { view, seats, play, trump, startsIn };
 }

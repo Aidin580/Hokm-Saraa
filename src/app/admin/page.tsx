@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/client";
 
@@ -6,6 +7,11 @@ import { ApiError, api } from "@/lib/client";
 type Row = Record<string, unknown>;
 const TABS = ["reports", "users", "announcements", "config", "audit", "suspicious", "integrity"] as const;
 
+const cell = "border-b border-white/10 px-2 py-1.5 text-xs align-top";
+const Table = ({ rows, actions }: { rows: Row[]; actions?: (r: Row) => React.ReactNode }) => (
+  <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-start" dir="ltr"><thead><tr>{rows[0] && Object.keys(rows[0]).map((k) => <th key={k} className={`${cell} text-[var(--gold)]`}>{k}</th>)}{actions && <th className={cell}>actions</th>}</tr></thead>
+    <tbody>{rows.map((r, i) => <tr key={i}>{Object.values(r).map((v, j) => <td key={j} className={cell}>{typeof v === "object" ? JSON.stringify(v) : String(v ?? "")}</td>)}{actions && <td className={cell}>{actions(r)}</td>}</tr>)}</tbody></table></div>
+);
 export default function AdminPage() {
   const [role, setRole] = useState<string | null>(null);
   const [tab, setTab] = useState<(typeof TABS)[number]>("reports");
@@ -17,30 +23,26 @@ export default function AdminPage() {
   const [ann, setAnn] = useState({ titleFa: "", titleEn: "", bodyFa: "", bodyEn: "" });
 
   const load = useCallback(async (t = tab, query = q) => {
-    setMsg("");
     try { setData(await api(`/api/admin?r=${t}${t === "users" ? `&q=${encodeURIComponent(query)}` : ""}`)); }
     catch (e) { setData(null); setMsg(e instanceof ApiError ? e.code : "error"); }
   }, [tab, q]);
   useEffect(() => { api<{ role: string }>("/api/admin?r=me").then((r) => setRole(r.role)).catch(() => setRole("none")); }, []);
+  // load() only sets state after an awaited request (async), so this is a safe data-fetch effect.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (role === "moderator" || role === "admin") load(tab); }, [tab, role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const post = async (body: Record<string, unknown>) => {
     try { await api("/api/admin", body); setMsg("OK"); load(); } catch (e) { setMsg(e instanceof ApiError ? e.code : "error"); }
   };
   if (role === null) return <div className="p-8">…</div>;
-  if (role !== "moderator" && role !== "admin") return <div className="p-8 text-center">403 — moderator or administrator role required.<br /><a className="underline" href="/">Back</a></div>;
+  if (role !== "moderator" && role !== "admin") return <div className="p-8 text-center">403 — moderator or administrator role required.<br /><Link className="underline" href="/">Back</Link></div>;
   const rows = ((data as { rows?: Row[] } | null)?.rows ?? []) as Row[];
-  const cell = "border-b border-white/10 px-2 py-1.5 text-xs align-top";
-  const Table = ({ rows, actions }: { rows: Row[]; actions?: (r: Row) => React.ReactNode }) => (
-    <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-start" dir="ltr"><thead><tr>{rows[0] && Object.keys(rows[0]).map((k) => <th key={k} className={`${cell} text-[var(--gold)]`}>{k}</th>)}{actions && <th className={cell}>actions</th>}</tr></thead>
-      <tbody>{rows.map((r, i) => <tr key={i}>{Object.values(r).map((v, j) => <td key={j} className={cell}>{typeof v === "object" ? JSON.stringify(v) : String(v ?? "")}</td>)}{actions && <td className={cell}>{actions(r)}</td>}</tr>)}</tbody></table></div>
-  );
   const btn = "btn btn-ghost !px-2 !py-1 text-xs";
   return (
     <div className="mx-auto max-w-5xl p-4" dir="ltr">
       <div className="mb-4 flex flex-wrap items-center gap-2"><h1 className="me-4 text-xl font-black text-[var(--gold)]">Hokm Sara · Admin ({role})</h1>
-        {TABS.filter((t) => role === "admin" || ["reports", "users", "announcements"].includes(t)).map((t) => <button key={t} onClick={() => setTab(t)} className={`chip !px-3 !py-1.5 text-sm ${tab === t ? "!bg-[var(--gold)] !text-black" : ""}`}>{t}</button>)}
-        <a href="/" className="ms-auto text-xs underline">game</a></div>
+        {TABS.filter((t) => role === "admin" || ["reports", "users", "announcements"].includes(t)).map((t) => <button key={t} onClick={() => { setMsg(""); setTab(t); }} className={`chip !px-3 !py-1.5 text-sm ${tab === t ? "!bg-[var(--gold)] !text-black" : ""}`}>{t}</button>)}
+        <Link href="/" className="ms-auto text-xs underline">game</Link></div>
       {msg && <div className="mb-3 rounded bg-black/40 px-3 py-1 text-sm">{msg}</div>}
       <div className="panel p-4">
         {tab === "reports" && <Table rows={rows} actions={(r) => <div className="flex flex-wrap gap-1">{["dismiss", "warning", "restriction", "suspension", "ban"].map((d) => <button key={d} className={btn} onClick={() => post({ action: "reviewReport", reportId: r.id, decision: d, hours: 24, reason: "moderator review" })}>{d}</button>)}</div>} />}

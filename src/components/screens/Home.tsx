@@ -130,7 +130,6 @@ export function DailyModal({ onClose }: { onClose: () => void }) {
           );
         })}
       </div>
-      <p className="mt-3 text-xs text-white/60">{t("dailyNote")}</p>
       <button className="btn btn-gold mt-4 w-full" disabled={!st?.available || busy} onClick={claim}>
         {st?.available === false ? t("claimed") : t("claim")}
       </button>

@@ -10,6 +10,14 @@ import { CopyId } from "./Social";
 
 const CATS = ["friend_request", "friend_online", "invite", "result", "leaderboard", "announcement"];
 
+function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button role="switch" aria-checked={on} onClick={() => { sfx.click(); onChange(!on); }} className={`relative h-7 w-12 rounded-full transition ${on ? "bg-[#2f9a68]" : "bg-white/20"}`}>
+      <span className="absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all" style={{ insetInlineStart: on ? 22 : 2 }} />
+    </button>
+  );
+}
+
 export function Settings() {
   const { t, lang, setLang, date, n } = useI18n();
   const { me, go, refresh, err, online } = useApp();
@@ -20,11 +28,6 @@ export function Settings() {
   const [pw, setPw] = useState("");
   if (!me) return null;
   const upd = (p: Partial<typeof s>) => { const x = { ...s, ...p }; setS(x); saveSettings(x); setAudio(x.sfx, x.volume); setMusic(x.music, x.volume); };
-  const Toggle = ({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) => (
-    <button role="switch" aria-checked={on} onClick={() => { sfx.click(); onChange(!on); }} className={`relative h-7 w-12 rounded-full transition ${on ? "bg-[#2f9a68]" : "bg-white/20"}`}>
-      <span className="absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all" style={{ insetInlineStart: on ? 22 : 2 }} />
-    </button>
-  );
   const inp = "w-full rounded-xl border border-[var(--line)] bg-black/30 px-3 py-2.5 text-sm outline-none focus:border-[var(--gold)]";
   return (
     <Screen title={t("settings")} onBack={() => go({ name: "home" })}>

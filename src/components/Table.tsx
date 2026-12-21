@@ -169,6 +169,7 @@ export default function Table({ model, onPlay, onTrump, onProfile, onMenu, onCha
       p.phase = g.phase;
       return () => clearTimeout(id);
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- derived from the engine state transition detected here
     if (g.phase !== "trickDone") setCollecting(false);
     if (g.trick.length > p.trick) sfx.play();
     if (g.handNo !== p.handNo && p.handNo !== 0) sfx.deal();
@@ -291,6 +292,7 @@ export default function Table({ model, onPlay, onTrump, onProfile, onMenu, onCha
             <div className="mt-1 text-xs text-white/70">{g.handResult.hakemTeamWon ? t("hakemStays") : t("hakemPasses")}</div>
           </div>
         )}
+        {/* eslint-disable-next-line react-hooks/refs -- doneCb always holds the latest callback */}
         {showReveal && <HakemReveal model={model} onDone={doneCb.current} />}
       </div>
 

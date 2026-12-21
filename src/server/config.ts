@@ -25,6 +25,7 @@ export const DEFAULT_CONFIG = {
   adReward: 150,
   adMode: "sandbox" as "sandbox" | "server_callback", // sandbox = dev only; production must use server_callback
   adMinSeconds: 12,
+  adDailyCap: 10, // max credited rewarded ads per user per Tehran day
   paymentsEnabled: false,
   daily: [
     { coins: 100 },

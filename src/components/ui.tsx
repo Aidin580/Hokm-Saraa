@@ -29,14 +29,15 @@ const FRAME_IMAGES: Record<string, string> = {
 export function AvatarPortrait({ avatar, size = 56, className = "", style }: { avatar: string; size?: number; className?: string; style?: CSSProperties }) {
   const src = AVATAR_IMAGES[avatar] ?? AVATAR_IMAGES.av_fox;
   return <div className={`grid shrink-0 place-items-center overflow-hidden rounded-full ${className}`} style={{ width: size, height: size, background: "#21170f", boxShadow: "inset 0 0 0 1px rgba(255,230,190,.18)", ...style }}>
+    {/* eslint-disable-next-line @next/next/no-img-element -- small static WebP assets with cache-busting query and custom sizing */}
     <img src={`/avatars/${src}?v=${ASSET_VERSION}`} alt="" draggable={false} className="h-full w-full rounded-full object-cover" />
   </div>;
 }
 // Inner (transparent) hole radius of each 512px frame artwork, measured from its alpha channel.
 const FRAME_HOLE: Record<string, number> = {
-  "01_royal_gold.webp": 95, "02_arcane_purple.webp": 98, "03_celestial.webp": 96, "04_woodland.webp": 99, "05_royal_blue.webp": 99,
+  "02_arcane_purple.webp": 98, "03_celestial.webp": 96, "04_woodland.webp": 99, "05_royal_blue.webp": 99,
   "06_infernal.webp": 105, "07_laurel.webp": 104, "08_ice_crystal.webp": 97, "09_arcane_energy.webp": 101, "10_dragon.webp": 97,
-  "11_steel_knight.webp": 99, "12_blossom.webp": 97, "13_sword_banner.webp": 95, "14_mage_royal.webp": 101, "15_emerald.webp": 98,
+  "12_blossom.webp": 97, "13_sword_banner.webp": 95, "14_mage_royal.webp": 101, "15_emerald.webp": 98,
   // Plain metal rings (inner edge r=170 on the 512 canvas). 182 = 170 / 0.95 / 0.985: the ring starts ~1.5% under the portrait edge, never over its face.
   "ring_bronze.webp": 182, "ring_silver.webp": 182, "ring_gold.webp": 182,
 };
@@ -47,6 +48,7 @@ export function AvatarFrame({ frame, size = 56, className = "", style }: { frame
   if (!src) return <div aria-hidden="true" className={`pointer-events-none absolute rounded-full border-[3px] border-[#d6b66e] ${className}`} style={{ width: size * 1.08, height: size * 1.08, left: "50%", top: "50%", transform: "translate(-50%,-50%)", ...style }} />;
   const hole = (FRAME_HOLE[src] ?? 98) * 0.95; // slight overlap so no gap shows between portrait and frame
   const w = (size * 512) / (2 * hole);
+  // eslint-disable-next-line @next/next/no-img-element -- small static WebP assets with cache-busting query and custom sizing
   return <img aria-hidden="true" src={`/frames/${src}?v=${ASSET_VERSION}`} alt="" draggable={false} className={`pointer-events-none absolute max-w-none ${frame === "fr_weekly" || frame === "fr_champion" ? "vision-frame" : ""} ${className}`} style={{ width: w, height: w, left: "50%", top: "50%", transform: "translate(-50%,-50%)", filter: "drop-shadow(0 2px 5px #000b)", ...style }} />;
 }
 export function Avatar({ avatar, frame, size = 56, className = "", style }: { avatar: string; frame: string; size?: number; className?: string; style?: CSSProperties }) {

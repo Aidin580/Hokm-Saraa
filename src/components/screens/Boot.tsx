@@ -120,6 +120,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const seq = useRef(0);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset of the debounced availability check
     if (name.trim().length < 3) { setState("idle"); return; }
     const my = ++seq.current;
     setState("checking");

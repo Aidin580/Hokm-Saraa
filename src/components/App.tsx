@@ -26,7 +26,7 @@ const fromCache = (c: CachedMe): Me => ({
 export default function App() {
   const [lang, setLangState] = useState<Lang>("fa");
   const [boot, setBootRaw] = useState<Boot>("splash");
-  const t0 = useRef(typeof performance !== "undefined" ? performance.now() : 0);
+  const t0 = useRef(0); // set on mount (keeps render pure)
   const setBoot = useCallback((b: Boot) => { const left = SPLASH_MIN_MS - (performance.now() - t0.current); if (left > 0) setTimeout(() => setBootRaw(b), left); else setBootRaw(b); }, []);
   const [status, setStatus] = useState("");
   const [me, setMe] = useState<Me | null>(null);
@@ -43,8 +43,11 @@ export default function App() {
   const i18n = useMemo(() => makeI18n(lang, (l) => { setLangState(l); localStorage.setItem("hs_lang", l); }), [lang]);
   const { t } = i18n;
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = lang === "fa" ? "rtl" : "ltr"; }, [lang]);
+  useEffect(() => { t0.current = performance.now(); }, []);
+  // One-time hydration of persisted settings (browser-only storage, cannot be read during SSR).
   useEffect(() => {
     const l = localStorage.getItem("hs_lang");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (l === "fa" || l === "en") setLangState(l);
     const s = loadSettings();
     setAudio(s.sfx, s.volume); setMusic(s.music, s.volume);
@@ -78,7 +81,7 @@ export default function App() {
       if (e instanceof ApiError && e.status === 0) { if (++fails.current >= 2) setOnline(false); }
       else if (e instanceof ApiError && e.status === 401) { localStorage.removeItem("hs_token"); setBoot("onboarding"); }
     }
-  }, []);
+  }, [setBoot]);
 
   // ---- startup sequence ----
   useEffect(() => {
@@ -133,6 +136,7 @@ export default function App() {
   let body: React.ReactNode;
   if (boot === "splash") body = <Splash status={status} />;
   else if (boot === "noInternet") body = <NoInternet canOffline={canOffline} onOffline={enterOffline} />;
+  // eslint-disable-next-line react-hooks/refs -- urls is only written in effects/handlers; render just reads the latest value
   else if (boot === "update") body = <UpdateRequired urls={urls.current} canOffline={canOffline} onOffline={enterOffline} />;
   else if (boot === "onboarding") body = <Onboarding onDone={async () => { await refresh(); setBoot("ready"); }} />;
   else {

@@ -2,6 +2,7 @@ import { db } from "@/db";
 import { adSessions } from "@/db/schema";
 import { requireUser } from "@/server/auth";
 import { getConfig } from "@/server/config";
+import { adsCreditedToday } from "@/server/ads";
 import { adjustCoins } from "@/server/economy";
 import { HttpError, handler, rateLimit, readJson, str } from "@/server/util";
 import { and, eq, sql } from "drizzle-orm";
@@ -21,6 +22,7 @@ export const POST = handler(async (req) => {
   const cfg = await getConfig();
   if (b.action === "start") {
     rateLimit(`adstart:${user.id}`, 12, 60000);
+    if ((await adsCreditedToday(db, user.id)) >= cfg.adDailyCap) throw new HttpError(429, "ad_daily_limit");
     const placement = ["result", "lowcoins"].includes(String(b.placement)) ? String(b.placement) : "home";
     const nonce = randomUUID();
     await db.insert(adSessions).values({ nonce, userId: user.id, placement });
@@ -30,6 +32,7 @@ export const POST = handler(async (req) => {
     if (cfg.adMode !== "sandbox") throw new HttpError(403, "server_verification_required");
     const nonce = str(b.nonce, 64);
     return db.transaction(async (tx) => {
+      if ((await adsCreditedToday(tx, user.id)) >= cfg.adDailyCap) throw new HttpError(429, "ad_daily_limit");
       const upd = await tx
         .update(adSessions)
         .set({ status: "credited", creditedAt: new Date(), coins: cfg.adReward })
