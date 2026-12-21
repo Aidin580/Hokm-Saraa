@@ -189,7 +189,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       children: [
         const Text(
           'نام کاربری خود را انتخاب کنید',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white80),
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white70),
         ),
         const SizedBox(height: 8),
         TextField(
@@ -228,7 +228,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: 12),
         const Text(
           'آواتار خود را انتخاب کنید',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white80),
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white70),
         ),
         const SizedBox(height: 10),
         Row(
