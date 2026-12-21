@@ -1,5 +1,12 @@
 "use client";
 export const APP_VERSION = "1.0.0";
+/**
+ * Base URL of the online server. Empty on the web (same origin).
+ * In the Capacitor app the UI is bundled inside the APK, so the API base
+ * (e.g. https://hokm-saraa.onrender.com) is baked in at mobile-build time
+ * via NEXT_PUBLIC_API_URL — see scripts/mobile-build.mjs and docs/ANDROID.md.
+ */
+export const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "");
 const TOKEN_KEY = "hs_token";
 const ME_KEY = "hs_me";
 const PENDING_KEY = "hs_pending_offline";
@@ -16,7 +23,7 @@ export class ApiError extends Error {
 export async function api<T = any>(path: string, body?: unknown, method?: string): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path, {
+    res = await fetch(`${API_BASE}${path}`, {
       method: method || (body === undefined ? "GET" : "POST"),
       headers: { "content-type": "application/json", "x-app-version": APP_VERSION, ...(getToken() ? { authorization: `Bearer ${getToken()}` } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),

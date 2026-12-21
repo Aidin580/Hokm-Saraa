@@ -4,11 +4,19 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "mobile:build": "node scripts/mobile-build.mjs",
+    "mobile:sync": "npm run mobile:build && npx cap sync android",
+    "android:open": "npx cap open android",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/splash-screen": "^7.0.5",
+    "@capacitor/status-bar": "^7.0.6",
     "dotenv": "17.3.1",
     "drizzle-orm": "0.45.2",
     "next": "16.4.6",
@@ -19,6 +27,7 @@
     "vazirmatn": "^33.0.3"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
     "@tailwindcss/postcss": "4.1.17",
     "@types/node": "22.19.15",
     "@types/pg": "8.18.0",
@@ -27,6 +36,7 @@
     "drizzle-kit": "0.31.10",
     "eslint": "9.39.4",
     "eslint-config-next": "16.4.6",
+    "jimp": "^1.7.0",
     "postcss": "8.5.23",
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3"
