@@ -173,19 +173,25 @@ input, textarea, select { font-family: inherit; user-select: text; }
 .tab-label { font-size: 12px; font-weight: 800; letter-spacing: .2px; color: #f9e6b4; text-shadow: 0 1px 0 rgba(0,0,0,.6); }
 
 /* Collection (profile customisation) */
-.coll-loadout { margin-bottom: .75rem; padding: .9rem .75rem .75rem; border-radius: 1rem; border: 1px solid rgba(232,199,103,.25); background: rgba(0,0,0,.25); }
-.coll-kicker { display: block; margin-bottom: .6rem; text-align: center; font-size: 10px; font-weight: 700; letter-spacing: .18em; color: rgba(255,255,255,.45); }
-.coll-tabs { display: flex; gap: .25rem; margin-bottom: .75rem; padding: .25rem; overflow-x: auto; border-radius: .75rem; background: rgba(0,0,0,.25); }
-.coll-tabs button { flex: 1; min-width: 0; padding: .5rem .25rem; white-space: nowrap; border-radius: .5rem; font-size: 11px; font-weight: 700; color: rgba(255,255,255,.65); transition: background .15s; }
-.coll-tabs button > span { display: block; margin-bottom: 2px; font-size: 1rem; }
-.coll-tabs button:hover { background: rgba(255,255,255,.05); }
-.coll-tabs button[data-on="true"] { background: var(--gold); color: #2a1d00; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
-.coll-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; max-height: 42dvh; overflow-y: auto; padding-inline-end: .25rem; }
+.modal-sheet { display: flex; flex-direction: column; height: min(46rem, calc(100dvh - 2rem)); overflow: hidden; padding: 1rem; }
+.coll-owner { display: flex; flex-shrink: 0; align-items: center; gap: 1.25rem; padding: .25rem .75rem .75rem; }
+.coll-hint { margin-top: .2rem; font-size: 11px; line-height: 1.5; color: rgba(255,255,255,.55); }
+.coll-slots { display: grid; flex-shrink: 0; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .25rem; border-bottom: 2px solid #b8893f; }
+.coll-slots button { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: .2rem; padding: .4rem .1rem; border-radius: .75rem .75rem 0 0; color: rgba(255,255,255,.65); background: rgba(0,0,0,.22); }
+.coll-slots button[data-on="true"] { color: #2a1d00; background: linear-gradient(180deg, #f6dc96, var(--gold)); }
+.coll-slots button:focus-visible, .coll-tile:focus-visible { outline: 2px solid #ffe3a1; outline-offset: -2px; }
+.coll-worn { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; overflow: hidden; border-radius: .6rem; background: rgba(20,11,6,.75); color: #f2d48a; }
+.coll-worn > span { display: grid; place-items: center; transform: scale(.55); }
+.coll-slot-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 800; }
+.coll-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: .75rem; }
+.coll-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr)); gap: .5rem; }
+@media (max-height: 560px) { .coll-owner { display: none; } .coll-worn { display: none; } }
 .coll-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: .3rem; min-height: 7.5rem; padding: .5rem .35rem .45rem; border-radius: 1rem; border: 1px solid rgba(255,255,255,.09); background: linear-gradient(180deg, rgba(60,36,20,.55), rgba(20,11,6,.7)); text-align: center; transition: border-color .15s, transform .12s, box-shadow .15s; }
 .coll-tile:not(:disabled):hover { border-color: rgba(232,199,103,.5); }
 .coll-tile:not(:disabled):active { transform: scale(.97); }
 .coll-tile[data-state="active"] { border-color: var(--gold); background: linear-gradient(180deg, rgba(232,199,103,.2), rgba(60,36,20,.6)); box-shadow: 0 0 18px rgba(232,199,103,.15); }
-.coll-tile[data-state="locked"] { opacity: .5; }
+.coll-tile[data-state="locked"] .coll-stage { opacity: .45; filter: grayscale(.6); }
+.coll-tile[data-state="locked"] .coll-name { color: rgba(255,255,255,.6); }
 .coll-tile:disabled { cursor: default; }
 .coll-mark { position: absolute; inset-inline-end: .35rem; top: .25rem; font-size: 10px; }
 .coll-stage { display: grid; place-items: center; width: 100%; height: 4.5rem; }

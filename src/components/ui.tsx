@@ -110,7 +110,7 @@ export function Coin({ size = 16 }: { size?: number }) {
   );
 }
 
-export function Modal({ children, onClose, title, wide }: { children: ReactNode; onClose?: () => void; title?: string; wide?: boolean }) {
+export function Modal({ children, onClose, title, wide, sheet }: { children: ReactNode; onClose?: () => void; title?: string; wide?: boolean; sheet?: boolean }) {
   // Closing plays a short fade, then the parent unmounts the modal completely (no hidden layer is left behind).
   const [closing, setClosing] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -127,8 +127,8 @@ export function Modal({ children, onClose, title, wide }: { children: ReactNode;
   }, [close]);
   return (
     <div className={`${closing ? "modal-out" : "anim-fade"} fixed inset-0 z-50 grid place-items-center bg-black/70 p-4`} onClick={close}>
-      <div className={`panel ${closing ? "modal-out-panel" : "anim-pop"} max-h-[88dvh] w-full overflow-y-auto p-5 ${wide ? "max-w-md" : "max-w-sm"}`} onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 flex items-start justify-between gap-3">
+      <div className={`panel ${closing ? "modal-out-panel" : "anim-pop"} w-full ${sheet ? "modal-sheet" : "max-h-[88dvh] overflow-y-auto p-5"} ${wide ? "max-w-md" : "max-w-sm"}`} onClick={(e) => e.stopPropagation()}>
+        <div className="mb-3 flex shrink-0 items-start justify-between gap-3">
           {title ? <h2 className="text-lg font-extrabold text-[var(--gold)]">{title}</h2> : <span />}
           {onClose && (
             <button type="button" onClick={close} aria-label="×" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-base leading-none hover:bg-white/20">✕</button>

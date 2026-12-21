@@ -85,27 +85,31 @@ export function InventoryModal({ onClose }: { onClose: () => void }) {
   const statusText = (i: CatalogItem, s: TileState) => (s === "active" ? t("equipped") : s === "owned" ? t("equip") : i.price ? null : t("locked"));
 
   return (
-    <Modal title={t("collection")} onClose={onClose} wide>
-      <section className="coll-loadout">
-        <span className="coll-kicker">{t("loadout")}</span>
-        <div className="flex items-center justify-center gap-5">
-          <Avatar avatar={me.avatar} frame={me.frame} size={64} />
-          <div className="min-w-0 text-start">
-            <div className="truncate text-sm font-extrabold">{me.username}</div>
-            <div className="mt-1 text-[11px] text-white/55">{t("loadoutHint")}</div>
-          </div>
+    <Modal title={t("collection")} onClose={onClose} wide sheet>
+      <div className="coll-owner">
+        <Avatar avatar={me.avatar} frame={me.frame} size={48} />
+        <div className="min-w-0 text-start">
+          <div className="truncate text-sm font-extrabold">{me.username}</div>
+          <div className="coll-hint">{t("loadoutHint")}</div>
         </div>
-      </section>
+      </div>
 
-      <nav className="coll-tabs no-scrollbar" aria-label={t("collection")}>
-        {SLOTS.map((s) => (
-          <button key={s.type} type="button" aria-pressed={slot === s.type} data-on={slot === s.type} onClick={() => { sfx.click(); setSlot(s.type); }}>
-            <span aria-hidden="true">{s.icon}</span>
-            {t(s.label)}
-          </button>
-        ))}
+      {/* Each tab is also a loadout slot: it shows what is currently worn there. */}
+      <nav className="coll-slots" aria-label={t("loadout")}>
+        {SLOTS.map((s) => {
+          const worn = CATALOG.find((i) => i.type === s.type && equipped.has(i.id));
+          return (
+            <button key={s.type} type="button" aria-pressed={slot === s.type} data-on={slot === s.type} onClick={() => { sfx.click(); setSlot(s.type); }}>
+              <span className="coll-worn" aria-hidden="true">
+                {worn ? <span><ItemPreview item={worn} size={PREVIEW_SIZE[s.type]} /></span> : s.icon}
+              </span>
+              <span className="coll-slot-name">{t(s.label)}</span>
+            </button>
+          );
+        })}
       </nav>
 
+      <div key={slot} className="coll-scroll">
       {!owned ? <Spinner /> : (
         <div className="coll-grid">
           {items.map(({ item, state }) => (
@@ -121,6 +125,7 @@ export function InventoryModal({ onClose }: { onClose: () => void }) {
       )}
 
       <p className="coll-note">{slot === "badge" ? `${t("badgeSlots")} ` : ""}{t("collectionNote")}</p>
+      </div>
     </Modal>
   );
 }
