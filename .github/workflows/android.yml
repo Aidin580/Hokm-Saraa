@@ -22,9 +22,18 @@ on:
         required: true
         default: "1.0.0"
         type: string
+      flavor:
+        description: "capacitor = current web app · native = new Flutter app in native/"
+        required: true
+        default: "capacitor"
+        type: choice
+        options:
+          - capacitor
+          - native
 
 jobs:
   build:
+    if: ${{ inputs.flavor == 'capacitor' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -100,3 +109,134 @@ jobs:
             android/app/build/outputs/apk/debug/app-debug.apk
             android/app/build/outputs/apk/release/app-release.apk
             android/app/build/outputs/bundle/release/app-release.aab
+
+  # Full native Flutter rewrite (native/). Same application id and the same
+  # stable KEYSTORE_* signing secrets as the Capacitor build, so it updates
+  # the installed app in place — no uninstall, guest accounts preserved.
+  build-native:
+    if: ${{ inputs.flavor == 'native' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.27.4"
+          channel: stable
+          cache: true
+
+      # Regenerate the android/ scaffold with the pinned Flutter version
+      # (keeps Gradle/AGP/Kotlin defaults in sync), then restore our Dart
+      # sources and pubspec, which `flutter create` would otherwise overwrite.
+      - name: Refresh Android scaffold & restore Dart sources
+        working-directory: native
+        run: |
+          mkdir -p /tmp/native-backup
+          cp -r lib assets fonts pubspec.yaml analysis_options.yaml /tmp/native-backup/
+          flutter create --platforms=android --org ir.hokmsara --project-name hokm_saraa .
+          rm -rf lib assets fonts
+          cp -r /tmp/native-backup/lib /tmp/native-backup/assets /tmp/native-backup/fonts .
+          cp /tmp/native-backup/pubspec.yaml /tmp/native-backup/analysis_options.yaml .
+
+      - name: Set up signing with stable key (if secrets are configured)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > native/android/app/upload-keystore.jks
+            cat > native/android/keystore.properties <<EOF
+          storeFile=upload-keystore.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+            echo "SIGNED_RELEASE=true" >> "$GITHUB_ENV"
+            echo "✅ Stable-key signing configured for the native build."
+          else
+            echo "SIGNED_RELEASE=false" >> "$GITHUB_ENV"
+            echo "⚠️ No KEYSTORE_BASE64 secret: native release build falls back to the debug key."
+          fi
+
+      # Point the generated scaffold at the existing app id (ir.hokmsara.game),
+      # env-driven versioning, stable-key signing, activity package, label, icons.
+      - name: Patch app id, versioning, signing and icons
+        run: |
+          python3 - <<'PY'
+          import re, pathlib, shutil
+          p = pathlib.Path("native/android/app/build.gradle.kts")
+          s = p.read_text()
+          s = re.sub(r'namespace\s*=\s*"[^"]*"', 'namespace = "ir.hokmsara.game"', s)
+          s = re.sub(r'applicationId\s*=\s*"[^"]*"', 'applicationId = "ir.hokmsara.game"', s)
+          s = s.replace("versionCode = flutter.versionCode",
+                        'versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: flutter.versionCode')
+          s = s.replace("versionName = flutter.versionName",
+                        'versionName = System.getenv("VERSION_NAME") ?: flutter.versionName')
+          if "hasReleaseKeystore" not in s:
+              loader = ("import java.io.FileInputStream\n"
+                        "import java.util.Properties\n\n"
+                        "val keystoreProperties = Properties()\n"
+                        "val keystorePropsFile = rootProject.file(\"keystore.properties\")\n"
+                        "val hasReleaseKeystore = keystorePropsFile.exists()\n"
+                        "if (hasReleaseKeystore) {\n"
+                        "    keystoreProperties.load(FileInputStream(keystorePropsFile))\n"
+                        "}\n\n")
+              s = loader + s
+              signing = ("    signingConfigs {\n"
+                         "        if (hasReleaseKeystore) {\n"
+                         "            create(\"release\") {\n"
+                         "                keyAlias = keystoreProperties[\"keyAlias\"] as String\n"
+                         "                keyPassword = keystoreProperties[\"keyPassword\"] as String\n"
+                         "                storeFile = file(keystoreProperties[\"storeFile\"] as String)\n"
+                         "                storePassword = keystoreProperties[\"storePassword\"] as String\n"
+                         "            }\n"
+                         "        }\n"
+                         "    }\n\n")
+              s = s.replace("    buildTypes {", signing + "    buildTypes {", 1)
+          s = s.replace('signingConfig = signingConfigs.getByName("debug")',
+                        'signingConfig = if (hasReleaseKeystore) signingConfigs.getByName("release") else signingConfigs.getByName("debug")')
+          p.write_text(s)
+          m = pathlib.Path("native/android/app/src/main/AndroidManifest.xml")
+          t = m.read_text()
+          t = re.sub(r'android:label="[^"]*"', 'android:label="حکم‌سرا"', t, count=1)
+          m.write_text(t)
+          kotlin_root = pathlib.Path("native/android/app/src/main/kotlin")
+          for act in kotlin_root.rglob("MainActivity.kt"):
+              txt = act.read_text()
+              txt = re.sub(r'^package\s+[\w.]+', 'package ir.hokmsara.game', txt, count=1, flags=re.M)
+              dest = kotlin_root / "ir/hokmsara/game/MainActivity.kt"
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              dest.write_text(txt)
+              if act != dest:
+                  act.unlink()
+          print("native android scaffold patched")
+          PY
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            cp android/app/src/main/res/mipmap-$d/ic_launcher*.png native/android/app/src/main/res/mipmap-$d/ 2>/dev/null || true
+          done
+
+      - name: Build native release APK + AAB
+        working-directory: native
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+          VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          flutter pub get
+          flutter build apk --release --dart-define=API_URL=${{ inputs.api_url }}
+          flutter build appbundle --release --dart-define=API_URL=${{ inputs.api_url }}
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: hokm-saraa-native-${{ inputs.version_name }}-${{ inputs.version_code }}${{ env.SIGNED_RELEASE == 'true' && '-signed' || '-unsigned' }}
+          if-no-files-found: error
+          path: |
+            native/build/app/outputs/flutter-apk/app-release.apk
+            native/build/app/outputs/bundle/release/app-release.aab
