@@ -1,0 +1,98 @@
+name: Android build (APK / AAB)
+
+# Manual build: Actions tab -> "Android build (APK / AAB)" -> Run workflow.
+# Produces a debug APK (install & test), an unsigned release APK/AAB, and —
+# when the KEYSTORE_* secrets below are set — a STORE-SIGNED release APK/AAB.
+# See docs/ANDROID.md for how to create the keystore and add the secrets.
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "Public URL of the game server (the address people open in a browser), e.g. https://hokm-saraa.onrender.com"
+        required: true
+        default: "https://hokm-saraa.onrender.com"
+        type: string
+      version_code:
+        description: "Version code (integer, must increase on every store upload)"
+        required: true
+        default: "1"
+        type: string
+      version_name:
+        description: "Version name shown to users, e.g. 1.0.0"
+        required: true
+        default: "1.0.0"
+        type: string
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 35
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Build static app bundle (Capacitor web assets)
+        env:
+          NEXT_PUBLIC_API_URL: ${{ inputs.api_url }}
+        run: npm run mobile:build
+
+      - name: Sync web assets into the Android project
+        run: npx cap sync android
+
+      - name: Set up release signing (if secrets are configured)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+            cat > android/keystore.properties <<EOF
+          storeFile=upload-keystore.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+            echo "SIGNED_RELEASE=true" >> "$GITHUB_ENV"
+            echo "✅ Release signing configured — APK/AAB will be signed with your upload key."
+          else
+            echo "SIGNED_RELEASE=false" >> "$GITHUB_ENV"
+            echo "⚠️ No KEYSTORE_BASE64 secret: release build will be UNSIGNED (stores reject it). Debug APK is still installable for testing."
+          fi
+
+      - name: Build debug APK + release APK/AAB
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+          VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          ./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease --no-daemon
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: hokm-saraa-android-${{ inputs.version_name }}-${{ inputs.version_code }}${{ env.SIGNED_RELEASE == 'true' && '-signed' || '-unsigned' }}
+          if-no-files-found: error
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/bundle/release/app-release.aab

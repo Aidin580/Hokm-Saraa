@@ -8,5 +8,8 @@ out/
 next-env.d.ts
 *.keystore
 *.jks
+keystore.properties
 *.log
 .DS_Store
+# transient stash used by scripts/mobile-build.mjs (restored automatically)
+.mobile-excluded/

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, APP_VERSION, CachedMe, api, cacheMe, getToken, loadSettings, readCachedMe, readPending, syncPending } from "@/lib/client";
 import { I18nCtx, Lang, makeI18n } from "@/lib/i18n";
+import { hideNativeSplash, initNativeChrome, onBackButton } from "@/lib/native";
 import { setAudio } from "@/lib/audio";
 import { setMusic } from "@/lib/music";
 import { AppCtx, AppCtxT, Cfg, Me, Screen } from "./ctx";
@@ -116,6 +117,35 @@ export default function App() {
     return () => { dead = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // ---- native app shell (Capacitor): status bar, splash handover, back button ----
+  // All no-ops in the browser, so web and app share this code path.
+  useEffect(() => { void initNativeChrome(); }, []);
+  const splashHidden = useRef(false);
+  useEffect(() => {
+    if (boot !== "splash" && !splashHidden.current) {
+      splashHidden.current = true;
+      void hideNativeSplash();
+    }
+  }, [boot]);
+
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    let dead = false;
+    void onBackButton((confirmExit) => {
+      if (profPid !== null) { setProfPid(null); return true; }
+      if (boot !== "ready") return true; // splash / onboarding / update-required: swallow
+      if (screen.name === "match" || screen.name === "offlineMatch") {
+        toast(t("backInMatchHint"), "err");
+        return true;
+      }
+      if (screen.name !== "home") { setScreen({ name: "home" }); return true; }
+      if (confirmExit()) return false; // second press within 2s: exit the app
+      toast(t("pressBackAgain"));
+      return true;
+    }).then((c) => { if (dead) c(); else cleanup = c; });
+    return () => { dead = true; cleanup?.(); };
+  }, [boot, screen, profPid, t, toast]);
 
   // presence heartbeat + reconnect detection
   useEffect(() => {

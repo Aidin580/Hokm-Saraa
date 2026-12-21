@@ -1,5 +1,8 @@
 import type { MetadataRoute } from "next";
 
+// Required for the Capacitor static export; harmless for the web build.
+export const dynamic = "force-static";
+
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "حکم سرا",
