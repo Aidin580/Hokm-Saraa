@@ -172,10 +172,12 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           </div>
           <div>
             <label className="mb-2 block text-sm font-bold text-white/80">{t("chooseAvatar")}</label>
-            <div className="flex justify-between gap-2">
+            <div className="grid grid-cols-2 gap-3">
               {free.map((a) => (
-                <button key={a.id} onClick={() => { sfx.click(); setAvatar(a.id); }} className={`rounded-full p-1 transition ${avatar === a.id ? "scale-110 bg-[var(--gold)]/30 ring-2 ring-[var(--gold)]" : "opacity-70"}`}>
-                  <Avatar avatar={a.id} frame="fr_basic" size={58} />
+                <button key={a.id} type="button" aria-pressed={avatar === a.id} onClick={() => { sfx.click(); setAvatar(a.id); }} className={`relative flex flex-col items-center gap-2 rounded-2xl border-2 py-3 transition ${avatar === a.id ? "border-[var(--gold)] bg-[#5a341d]/70 shadow-[0_4px_0_#160b05]" : "border-[#b8893f]/25 bg-black/25 opacity-70"}`}>
+                  <Avatar avatar={a.id} frame="fr_basic" size={84} />
+                  <span className="text-sm font-bold">{lang === "fa" ? a.fa : a.en}</span>
+                  {avatar === a.id && <span aria-hidden="true" className="absolute end-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-[var(--gold)] text-xs font-black text-[#2a1d00]">✓</span>}
                 </button>
               ))}
             </div>
