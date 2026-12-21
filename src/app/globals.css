@@ -119,14 +119,16 @@ input, textarea, select { font-family: inherit; user-select: text; }
 
 
 /* Distinct cosmetic motion and material finishes */
-.vision-frame:after{content:"";position:absolute;inset:-3px;border-radius:inherit;background:conic-gradient(from 0deg,transparent 0 20%,rgba(255,226,145,.0) 28%,rgba(255,226,145,.75) 34%,transparent 42% 65%,rgba(120,226,220,.45) 73%,transparent 82%);animation:visionSweep 5.5s linear infinite;mix-blend-mode:screen;pointer-events:none}
-.vision-frame{animation:visionBreath 3.8s ease-in-out infinite}
-@keyframes visionSweep{to{transform:rotate(360deg)}}
-@keyframes visionBreath{0%,100%{filter:brightness(1);box-shadow:0 0 8px rgba(232,199,103,.18)}50%{filter:brightness(1.18);box-shadow:0 0 18px rgba(232,199,103,.42)}}
+/* Animated frames: the glow must follow the artwork's shape (filter), never the img's rectangular box (box-shadow). */
+.vision-frame { animation: visionBreath 3.8s ease-in-out infinite; }
+@keyframes visionBreath {
+  0%, 100% { filter: drop-shadow(0 2px 5px #000b) drop-shadow(0 0 4px rgba(232,199,103,.2)) brightness(1); }
+  50% { filter: drop-shadow(0 2px 5px #000b) drop-shadow(0 0 10px rgba(232,199,103,.5)) brightness(1.18); }
+}
 .cardback-royal:before{inset:8%;border-width:2px;border-radius:5px}
 .cardback-royal:after{width:55%;height:55%;filter:drop-shadow(0 0 5px var(--acc))}
 .felt{background-image:radial-gradient(ellipse at 50% 35%,rgba(255,255,255,.07),transparent 65%),repeating-linear-gradient(115deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px),radial-gradient(ellipse at 50% 40%,var(--f1,#1c7a52) 0%,var(--f2,#0d4a30) 85%)}
-@media(prefers-reduced-motion:reduce){.vision-frame,.vision-frame:after{animation:none}}
+@media (prefers-reduced-motion: reduce) { .vision-frame { animation: none; } }
 
 /* Home play buttons: ornamental lattice + gold frame (themed to the coffee-house / velvet art) */
 .btn-play {
