@@ -260,7 +260,10 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
+            echo "--- dex check for MainActivity ---"
+            "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" dex packages native/build/app/outputs/flutter-apk/app-release.apk 2>/dev/null | grep -i MainActivity || echo "apkanalyzer unavailable or no MainActivity in dex"
             adb install -r native/build/app/outputs/flutter-apk/app-release.apk || true
+            adb shell pm dump ir.hokmsara.game | grep -i -m2 -A2 MainActivity || true
             adb shell am start -W -n ir.hokmsara.game/.MainActivity || true
             sleep 20
             echo "--- process check ---"
