@@ -10,14 +10,32 @@
   --line: rgba(236, 191, 98, 0.30);
 }
 html, body { height: 100%; }
+/* Native safe areas: on Android (edge-to-edge) and iOS the status/gesture
+   bars float over the web content. Push page content below the status bar
+   and above the gesture bar via body padding, and shrink every h-dvh
+   screen root by the same amounts so nothing overflows. Backgrounds are
+   fixed inset-0 and still bleed edge-to-edge. Needs viewport-fit=cover
+   (layout.tsx) for env() insets to be non-zero. */
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+}
 body {
   margin: 0;
+  padding-top: var(--sat);
+  padding-bottom: var(--sab);
   background: radial-gradient(1200px 700px at 50% -10%, #4a2a14 0%, #1a0e07 60%, #0d0704 100%);
   color: #f4efe0;
   font-family: "Vazirmatn", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
   user-select: none;
+}
+/* Screen roots use h-dvh (100dvh); compensate for the safe-area offsets
+   applied to body so screens exactly fill the usable area. Unlayered CSS
+   wins over Tailwind's layered utilities. */
+.h-dvh {
+  height: calc(100dvh - var(--sat) - var(--sab));
 }
 button { font-family: inherit; cursor: pointer; }
 input, textarea, select { font-family: inherit; user-select: text; }

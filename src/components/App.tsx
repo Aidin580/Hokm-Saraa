@@ -120,14 +120,11 @@ export default function App() {
 
   // ---- native app shell (Capacitor): status bar, splash handover, back button ----
   // All no-ops in the browser, so web and app share this code path.
-  useEffect(() => { void initNativeChrome(); }, []);
-  const splashHidden = useRef(false);
-  useEffect(() => {
-    if (boot !== "splash" && !splashHidden.current) {
-      splashHidden.current = true;
-      void hideNativeSplash();
-    }
-  }, [boot]);
+  // Hide the native splash as soon as the in-app splash has painted
+  // (first render already shows it): the native screen only covers
+  // WebView cold-start, then the in-game loading screen with its
+  // progress bar owns the full load sequence.
+  useEffect(() => { void initNativeChrome(); void hideNativeSplash(); }, []);
 
   useEffect(() => {
     let cleanup: (() => void) | undefined;
