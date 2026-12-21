@@ -61,7 +61,7 @@ jobs:
       - name: Sync web assets into the Android project
         run: npx cap sync android
 
-      - name: Set up release signing (if secrets are configured)
+      - name: Set up signing with stable key (debug + release, if secrets are configured)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -77,10 +77,10 @@ jobs:
           keyPassword=$KEY_PASSWORD
           EOF
             echo "SIGNED_RELEASE=true" >> "$GITHUB_ENV"
-            echo "✅ Release signing configured — APK/AAB will be signed with your upload key."
+            echo "✅ Signing configured — debug (test) and release builds are signed with your stable key, so updates install in place without uninstalling."
           else
             echo "SIGNED_RELEASE=false" >> "$GITHUB_ENV"
-            echo "⚠️ No KEYSTORE_BASE64 secret: release build will be UNSIGNED (stores reject it). Debug APK is still installable for testing."
+            echo "⚠️ No KEYSTORE_BASE64 secret: release build will be UNSIGNED (cannot install), and each debug build gets a fresh ephemeral signature — installing a new build over the previous one will FAIL ('App not installed') until a stable keystore secret is set. See docs/ANDROID.md."
           fi
 
       - name: Build debug APK + release APK/AAB

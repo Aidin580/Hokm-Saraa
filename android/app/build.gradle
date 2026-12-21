@@ -26,8 +26,42 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    buildTypes {
+    signingConfigs {
+        // Applied only when android/keystore.properties exists (CI writes it
+        // from the KEYSTORE_* secrets; locally you create it — see
+        // docs/ANDROID.md). Release AND debug builds use this one stable
+        // key: CI runners mint a fresh ephemeral debug key per run, so
+        // without this every test build has a different signature and
+        // Android refuses to update the installed app over the previous
+        // build (the user would have to uninstall first, losing guest
+        // account data stored in the app).
         release {
+            if (keystoreProperties['storeFile']) {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+        debug {
+            if (keystoreProperties['storeFile']) {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            if (keystoreProperties['storeFile']) {
+                signingConfig signingConfigs.debug
+            }
+        }
+        release {
+            if (keystoreProperties['storeFile']) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
