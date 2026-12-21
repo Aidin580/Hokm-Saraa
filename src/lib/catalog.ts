@@ -50,7 +50,7 @@ export const CATALOG: CatalogItem[] = [
   fr("fr_gold", "طلایی", "Gold", ["#fff0a5", "#80520e"], "#fbbf24", null, { source: "daily7" }),
   fr("fr_emerald", "زمردی", "Emerald", ["#6ee7b7", "#047857"], "#34d399", 2500),
   fr("fr_ruby", "یاقوتی", "Ruby", ["#fda4af", "#be123c"], "#fb7185", 4000),
-  fr("fr_weekly", "ستاره هفتگی", "Weekly Star", ["#67e8f9", "#7c3aed"], "#a78bfa", null, { source: "daily7", rarity: "epic" }),
+  fr("fr_weekly", "ستاره هفتگی", "Weekly Star", ["#67e8f9", "#7c3aed"], "#a78bfa", 3500, { rarity: "epic" }),
   fr("fr_champion", "قهرمان هفته", "Weekly Champion", ["#fef08a", "#dc2626"], "#f97316", null, { source: "weekly", rarity: "epic" }),
   fr("fr_shah", "تاج شاهی", "Royal Crown", ["#fef08a", "#92400e"], "#fde047", null, { bundleId: "bundle_shah", rarity: "legendary" }),
   fr("fr_pari", "بال پری", "Pari Wings", ["#fbcfe8", "#7e22ce"], "#e879f9", null, { bundleId: "bundle_pari", rarity: "legendary" }),
