@@ -1,13 +1,14 @@
 "use client";
 import { ac } from "./audio";
-/** Original generative background music (WebAudio): slow Persian "Shur"-flavoured plucked melody over a drone
- *  with a soft frame-drum pulse and reverb. No third-party audio, nothing downloaded. */
+/** Original generative background music (WebAudio): slow Persian "Shur"-flavoured plucked melody
+ *  with reverb; no sustained tones. No third-party audio, nothing downloaded. */
 const CENTS = [0, 150, 300, 500, 700, 800, 1000, 1200, 1400];
 const ROOT = 146.83 * 2; // D4 melody register (drone sits two octaves lower)
 const f = (deg: number) => ROOT * Math.pow(2, CENTS[Math.max(0, Math.min(CENTS.length - 1, deg))] / 1200);
 
 let master: GainNode | null = null;
 let verb: ConvolverNode | null = null;
+let out: DynamicsCompressorNode | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 let playing = false;
 let want = false;
@@ -51,20 +52,6 @@ function pluck(c: AudioContext, freq: number, t: number, gain: number) {
   src.connect(lp); lp.connect(g); g.connect(master!); g.connect(verb!); src.start(t);
 }
 
-function pad(c: AudioContext) {
-  // drone (D + A) and a soft breathy ney-like tone that slowly swells
-  for (const [fr, gn] of [[ROOT / 4, 0.05], [ROOT / 4 * 1.5, 0.03]] as const) {
-    const o = c.createOscillator(); o.type = "sine"; o.frequency.value = fr;
-    const g = c.createGain(); g.gain.value = gn; o.connect(g); g.connect(master!); g.connect(verb!); o.start();
-  }
-  const o = c.createOscillator(); o.type = "sine"; o.frequency.value = ROOT * 1.5; // A5-ish ney drone
-  const vib = c.createOscillator(); vib.frequency.value = 4.6; const vg = c.createGain(); vg.gain.value = 3; vib.connect(vg); vg.connect(o.detune);
-  const g = c.createGain(); g.gain.value = 0.0001;
-  const sw = c.createOscillator(); sw.frequency.value = 0.045; const sg = c.createGain(); sg.gain.value = 0.012; sw.connect(sg); sg.connect(g.gain);
-  const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = ROOT * 1.5; bp.Q.value = 3;
-  o.connect(bp); bp.connect(g); g.connect(master!); g.connect(verb!); o.start(); vib.start(); sw.start();
-}
-
 function schedule() {
   const c = ac(); if (!c || !master) return;
   if (nextT < c.currentTime - 0.3) nextT = c.currentTime + 0.3; // after the context was suspended
@@ -85,16 +72,16 @@ function start() {
   const c = ac(); if (!c || playing) return;
   playing = true;
   master = c.createGain(); master.gain.value = 0.0001; master.gain.linearRampToValueAtTime(0.9 * vol, c.currentTime + 4);
-  const comp = c.createDynamicsCompressor(); master.connect(comp); comp.connect(c.destination);
+  const comp = (out = c.createDynamicsCompressor()); master.connect(comp); comp.connect(c.destination);
   verb = c.createConvolver(); verb.buffer = impulse(c); const vg = c.createGain(); vg.gain.value = 0.55; verb.connect(vg); vg.connect(comp);
-  pad(c); nextT = c.currentTime + 0.8;
+  nextT = c.currentTime + 0.8;
   timer = setInterval(schedule, 400);
 }
 
 function stop() {
   const c = ac(); if (timer) clearInterval(timer); timer = null;
-  if (c && master) { master.gain.cancelScheduledValues(c.currentTime); master.gain.linearRampToValueAtTime(0.0001, c.currentTime + 0.6); const m = master; setTimeout(() => m.disconnect(), 800); }
-  master = null; playing = false;
+  if (c && master) { master.gain.cancelScheduledValues(c.currentTime); master.gain.linearRampToValueAtTime(0.0001, c.currentTime + 0.6); const m = master, o = out; setTimeout(() => { m.disconnect(); o?.disconnect(); }, 800); }
+  master = null; verb = null; out = null; playing = false;
 }
 
 /** Call whenever settings change. Music starts after the first user gesture (browser autoplay policy). */
