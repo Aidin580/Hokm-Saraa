@@ -241,6 +241,13 @@ jobs:
             native/build/app/outputs/flutter-apk/app-release.apk
             native/build/app/outputs/bundle/release/app-release.aab
 
+      # GitHub runners need KVM access granted before the emulator can boot.
+      - name: Enable KVM for emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
       # Launch the just-built APK on an emulator and dump the log —
       # if the app dies on startup, the exact stack trace lands in the run log.
       - name: Smoke-test launch on emulator (crash log capture)
@@ -250,6 +257,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             adb install -r native/build/app/outputs/flutter-apk/app-release.apk || true
             adb shell am start -W -n ir.hokmsara.game/.MainActivity || true
