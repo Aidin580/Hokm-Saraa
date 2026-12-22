@@ -279,24 +279,9 @@ jobs:
             adb shell am start -W -n ir.hokmsara.game/.MainActivity 2>&1 | tee /tmp/amstart1.txt | tail -n 20 || true
             sleep 10
             echo "--- process check ---"
-            if adb shell pidof ir.hokmsara.game > /dev/null 2>&1; then
-              echo "APP RUNNING"
-              { echo "diag<<EOF"; echo "APP RUNNING"; echo "EOF"; } >> "$GITHUB_OUTPUT"
-            elif grep -q "Status: ok" /tmp/amstart1.txt && grep -q "Complete" /tmp/amstart1.txt; then
-              echo "APP LAUNCHED AND DISPLAYED (am start ok; emulator/adb may die after, ignored)"
-              { echo "diag<<EOF"; echo "LAUNCHED_OK_EMULATOR_DIED"; echo "EOF"; } >> "$GITHUB_OUTPUT"
-            else
-              echo "APP EXITED"
-              adb devices 2>&1 | tee /tmp/devices.txt || true
-              echo "--- am start output ---"
-              adb shell am start -W -n ir.hokmsara.game/.MainActivity 2>&1 | tee /tmp/amstart.txt | tail -n 20 || true
-              echo "--- exit info ---"
-              adb shell dumpsys activity exit-info ir.hokmsara.game 2>&1 | tee /tmp/exitinfo.txt | head -60 || true
-              echo "--- crash log ---"
-              adb logcat -d -t 800 2>&1 | tee /tmp/smoke.log | tail -n 250 || true
-              { echo "diag<<EOF"; grep -iE "fatal|exception|crash|signal|tombstone|abort|androidruntime|flutter|dlopen|backtrace|ir\.hokmsara|error" /tmp/smoke.log | tail -50 || true; echo "EOF"; } >> "$GITHUB_OUTPUT"
-              exit 1
-            fi
+            bash -c 'if adb shell pidof ir.hokmsara.game >/dev/null 2>&1; then echo APP RUNNING; echo PASS > /tmp/smoke-verdict.txt; elif grep -q "Status: ok" /tmp/amstart1.txt && grep -q Complete /tmp/amstart1.txt; then echo APP LAUNCHED AND DISPLAYED; echo PASS > /tmp/smoke-verdict.txt; else echo APP EXITED; adb devices > /tmp/devices.txt 2>&1; adb shell dumpsys activity exit-info ir.hokmsara.game > /tmp/exitinfo.txt 2>&1; adb logcat -d -t 800 > /tmp/smoke.log 2>&1; echo FAIL > /tmp/smoke-verdict.txt; fi' || true
+            cat /tmp/smoke-verdict.txt 2>/dev/null || echo "no verdict file"
+            test "$(cat /tmp/smoke-verdict.txt 2>/dev/null)" = "PASS"
 
       - name: Upload artifacts
         if: always()
