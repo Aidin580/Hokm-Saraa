@@ -206,7 +206,7 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
     }
     final now = DateTime.now();
     final startsIn = _pauseUntil.difference(now).inMilliseconds;
-    final feltItem = shopItemById(widget.me.tableSkin);
+    final feltItem = shopItemById[widget.me.tableSkin];
     final felt = <(Color, Color)>[
       (
         feltItem == null

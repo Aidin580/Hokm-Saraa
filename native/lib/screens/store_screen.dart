@@ -595,8 +595,8 @@ class _StoreScreenState extends State<StoreScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 for (final id in b.bundleItems)
-                  if (shopItemById(id) != null)
-                    ItemPreview(item: shopItemById(id)!, size: 46),
+                  if (shopItemById[id] != null)
+                    ItemPreview(item: shopItemById[id]!, size: 46),
               ],
             ),
             const SizedBox(height: 12),

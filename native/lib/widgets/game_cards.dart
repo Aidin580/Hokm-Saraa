@@ -45,7 +45,7 @@ class CardBack extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final item = shopItemById(backId);
+    final item = shopItemById[backId];
     final c1 = parseHex(item?.color1 ?? '#0f4c3a');
     final c2 = parseHex(item?.color2 ?? '#062a20');
     final acc = parseHex(item?.accent ?? '#e8c767');

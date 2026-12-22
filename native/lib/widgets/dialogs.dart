@@ -82,7 +82,7 @@ class _DailyBodyState extends State<_DailyBody> {
     final done = st != null &&
         (i < st.stage || (!st.available && i == st.stage - 1));
     final cur = st != null && st.available && i == st.stage;
-    final item = r.item == null ? null : shopItemById(r.item!);
+    final item = r.item == null ? null : shopItemById[r.item!];
     return Expanded(
       flex: span,
       child: Container(

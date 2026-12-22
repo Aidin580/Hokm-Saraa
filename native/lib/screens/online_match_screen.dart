@@ -293,7 +293,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
         child: Center(child: GameSpinner()),
       );
     }
-    final feltItem = shopItemById(widget.me?.tableSkin ?? 'tb_classic');
+    final feltItem = shopItemById[widget.me?.tableSkin ?? 'tb_classic'];
     final felt = <(Color, Color)>[
       (
         feltItem == null ? const Color(0xFF1C7A52) : parseHex(feltItem.color1),

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide BackButton;
 
 import '../core/api_client.dart';
 import '../core/game_audio.dart';

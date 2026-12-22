@@ -200,7 +200,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         shape: BoxShape.circle,
                         border: Border.all(color: GameColors.gold2),
                       ),
-                      child: Text(shopItemById(b)?.emoji ?? '✦',
+                      child: Text(shopItemById[b]?.emoji ?? '✦',
                           style: const TextStyle(fontSize: 18, height: 1)),
                     ),
                     if (b != p.badges.last) const SizedBox(width: 6),
