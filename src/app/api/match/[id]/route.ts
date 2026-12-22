@@ -1,5 +1,6 @@
 import { requireUser } from "@/server/auth";
 import { getMatchView, matchAction } from "@/server/match";
+import { maybeSweep } from "@/server/sweeper";
 import { HttpError, handler, rateLimit, readJson } from "@/server/util";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,7 @@ const matchId = async (ctx: { params: Promise<Record<string, string>> }) => {
 export const GET = handler(async (req, ctx) => {
   const u = await requireUser(req);
   rateLimit(`mget:${u.id}`, 240, 60000);
+  await maybeSweep();
   return getMatchView(await matchId(ctx), u);
 });
 

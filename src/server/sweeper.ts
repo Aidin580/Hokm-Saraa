@@ -29,3 +29,30 @@ export function startSweeper() {
     }
   }, 1000);
 }
+
+let lastLazySweep = 0;
+let lastLazySettle = 0;
+
+/**
+ * Lazy sweep for serverless deploys (Vercel): there is no long-lived
+ * interval, so hot read paths (match/lobby polls, leaderboard) call this
+ * to advance due matches, expire lobbies and settle rewards on demand.
+ * Throttled per instance; the underlying sweeps are idempotent and
+ * row-locked, so concurrent instances are safe.
+ */
+export async function maybeSweep() {
+  const now = Date.now();
+  if (now - lastLazySweep < 1500) return;
+  lastLazySweep = now;
+  try {
+    await ensureSeed();
+    await sweepDueMatches();
+    await sweepLobbies();
+    if (now - lastLazySettle > 60000) {
+      lastLazySettle = now;
+      await settleLeaderboards();
+    }
+  } catch (e) {
+    console.error("lazy sweep error", (e as Error).message);
+  }
+}
