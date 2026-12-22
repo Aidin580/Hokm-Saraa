@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../core/api_client.dart';
+import '../core/error_store.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import 'home_screen.dart';
@@ -226,6 +227,20 @@ class _BootScreenState extends State<BootScreen> {
         const Text(
           'در حال بارگذاری…',
           style: TextStyle(color: Colors.white70, fontSize: 14),
+        ),
+        const SizedBox(height: 12),
+        ValueListenableBuilder<String>(
+          valueListenable: ErrorStore.notifier,
+          builder: (_, message, ___) => message.isEmpty
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 32),
+                  child: Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.redAccent, fontSize: 11),
+                  ),
+                ),
         ),
       ],
     );
