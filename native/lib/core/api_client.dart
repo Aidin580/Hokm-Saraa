@@ -31,7 +31,7 @@ class MeResult {
 
 /// HTTP client for the same backend the web app uses.
 /// Base URL is baked in at build time:
-///   flutter build apk --dart-define=API_URL=https://hokm-saraa.onrender.com
+///   flutter build apk --dart-define=API_URL=https://hokm-saraa.vercel.app
 class ApiClient {
   final String baseUrl;
   final SharedPreferences prefs;
@@ -40,7 +40,7 @@ class ApiClient {
   ApiClient({required this.prefs, String? baseUrl, http.Client? httpClient})
       : baseUrl = _trimSlash(
             baseUrl ?? const String.fromEnvironment('API_URL',
-                defaultValue: 'https://hokm-saraa.onrender.com')),
+                defaultValue: 'https://hokm-saraa.vercel.app')),
         _httpClient = httpClient ?? _createHttpClient();
 
   /// HTTP client with a DNS-over-HTTPS connection factory.
