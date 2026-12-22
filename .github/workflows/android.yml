@@ -248,10 +248,15 @@ jobs:
           root = pathlib.Path(os.environ["FLUTTER_ROOT"])
           files = (glob.glob(str(root / "packages/flutter_tools/gradle/build.gradle*"))
                    + glob.glob(str(root / "packages/flutter_tools/gradle/settings.gradle*")))
+          mirror = "https://maven-central.storage-download.googleapis.com/maven2"
           for f in files:
               p = pathlib.Path(f)
               text = p.read_text()
-              new = text.replace("mavenCentral()", "maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }")
+              if str(p).endswith(".kts"):
+                  replacement = 'maven { url = uri("' + mirror + '") }'
+              else:
+                  replacement = "maven { url '" + mirror + "' }"
+              new = text.replace("mavenCentral()", replacement)
               if new != text:
                   p.write_text(new)
                   print("patched", p)
