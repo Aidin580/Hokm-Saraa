@@ -82,9 +82,8 @@ class ApiClient {
     Object? lastError;
     for (final addr in addrs) {
       try {
-        final task = Socket.startConnect(addr, port,
-            timeout: const Duration(seconds: 10));
-        await task.socket;
+        final task = await Socket.startConnect(addr, port);
+        await task.socket.timeout(const Duration(seconds: 10));
         return task;
       } catch (e) {
         lastError = e;
@@ -104,9 +103,8 @@ class ApiClient {
       String dohHost, String dohIp, String path, String name) async {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 10)
-      ..connectionFactory = (Uri url, String? proxyHost, int? proxyPort) async =>
-          Socket.startConnect(dohIp, 443,
-              timeout: const Duration(seconds: 10));
+      ..connectionFactory = (Uri url, String? proxyHost, int? proxyPort) =>
+          Socket.startConnect(dohIp, 443);
     try {
       final req = await client
           .getUrl(Uri.parse('https://$dohHost$path?name=$name&type=A'));
