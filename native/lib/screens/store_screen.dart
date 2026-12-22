@@ -120,8 +120,27 @@ class _StoreScreenState extends State<StoreScreen> {
     }
   }
 
-  List<ShopItem> get _items =>
-      catalog.where((i) => i.type == _type).toList();
+  List<ShopItem> get _items {
+    // Cheapest first, priciest last; bundle legendaries (no price) sit
+    // below even epic reward-only items. Stable within equal keys.
+    final list = catalog.where((i) => i.type == _type).toList();
+    int key(ShopItem i) {
+      if (i.price != null) return i.price!;
+      if (i.bundleId != null) return 1 << 29;
+      return switch (i.rarity) {
+        'legendary' => 1 << 28,
+        'epic' => (1 << 29) - 1,
+        _ => 0,
+      };
+    }
+
+    final idx = List<int>.generate(list.length, (i) => i)
+      ..sort((x, y) {
+        final c = key(list[x]).compareTo(key(list[y]));
+        return c != 0 ? c : x.compareTo(y);
+      });
+    return [for (final i in idx) list[i]];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -210,7 +229,7 @@ class _StoreScreenState extends State<StoreScreen> {
                   physics: NeverScrollableScrollPhysics(),
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
-                  childAspectRatio: 0.82,
+                  childAspectRatio: 0.76,
                   children: [
                     for (final item in _items) _itemCard(item),
                   ],
@@ -390,7 +409,7 @@ class _StoreScreenState extends State<StoreScreen> {
             child: Column(
               children: [
                 Container(
-                  height: 124,
+                  height: 96,
                   decoration: BoxDecoration(
                     gradient: RadialGradient(
                       center: Alignment(0, -0.1),
@@ -417,7 +436,7 @@ class _StoreScreenState extends State<StoreScreen> {
                           ),
                         ),
                       ),
-                      Center(child: ItemPreview(item: item, size: 76)),
+                      Center(child: ItemPreview(item: item, size: 64)),
                       PositionedDirectional(
                         top: 9,
                         start: 9,
@@ -460,19 +479,23 @@ class _StoreScreenState extends State<StoreScreen> {
                 ),
                 Expanded(
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(11, 10, 11, 12),
+                    padding: EdgeInsets.fromLTRB(12, 10, 12, 12),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(item.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFFF5EAD5))),
-                        SizedBox(height: 5),
-                        _priceLine(item, equipped),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(item.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.start,
+                              style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFFF5EAD5))),
+                        ),
+                        Spacer(),
+                        _bottomButton(item, equipped),
                       ],
                     ),
                   ),
@@ -485,30 +508,53 @@ class _StoreScreenState extends State<StoreScreen> {
     );
   }
 
-  Widget _priceLine(ShopItem item, bool equipped) {
-    if (_owned.contains(item.id)) {
-      return Text(equipped ? s('equipped') : s('owned'),
-          style: TextStyle(
-              fontSize: 11, color: Color(0xFF8CE0A7)));
+  Widget _bottomButton(ShopItem item, bool equipped) {
+    final owned = _owned.contains(item.id);
+    if (owned) {
+      if (equipped) {
+        return GameButton.ghost(
+          expand: true,
+          minHeight: 0,
+          padding: EdgeInsets.symmetric(vertical: 9),
+          fontSize: 14,
+          onPressed: null,
+          child: Text(s('equipped')),
+        );
+      }
+      return GameButton.gold(
+        expand: true,
+        minHeight: 0,
+        padding: EdgeInsets.symmetric(vertical: 9),
+        fontSize: 15,
+        onPressed: () => _act('equip', item),
+        child: Text(s('equip')),
+      );
     }
-    if (item.bundleId != null) {
-      return Text(s('exclusive'),
-          style: TextStyle(fontSize: 11, color: Color(0xFFD7C0FF)));
+    if (item.price != null && item.bundleId == null) {
+      return GameButton.gold(
+        expand: true,
+        minHeight: 0,
+        padding: EdgeInsets.symmetric(vertical: 9),
+        fontSize: 15,
+        onPressed: _me.coins >= item.price! ? () => _act('buy', item) : null,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(s('buy_prefix')),
+            Text(faNum(item.price!)),
+            SizedBox(width: 4),
+            Coin(size: 16),
+          ],
+        ),
+      );
     }
-    if (item.price == null) {
-      return Text(s('reward_only'),
-          style: TextStyle(fontSize: 11, color: Color(0x8CFFFFFF)));
-    }
-    return Row(
-      children: [
-        Text(faNum(item.price!),
-            style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w900,
-                color: Color(0xFFEFC96F))),
-        SizedBox(width: 4),
-        Coin(size: 14),
-      ],
+    return GameButton.ghost(
+      expand: true,
+      minHeight: 0,
+      padding: EdgeInsets.symmetric(vertical: 9),
+      fontSize: 13,
+      onPressed: null,
+      child: Text(item.bundleId != null ? s('exclusive') : s('reward_only')),
     );
   }
 
