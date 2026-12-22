@@ -165,7 +165,14 @@ class _TableViewState extends State<TableView> {
     if (g.phase != Phase.trickDone && _collecting) {
       setState(() => _collecting = false);
     }
-    if (g.trick.length > _pTrick) GameAudio.playCard();
+    if (g.trick.length > _pTrick) {
+      final last = g.trick.isEmpty ? null : g.trick.last;
+      if (last != null && g.trump != null && last.card.s == g.trump) {
+        GameAudio.trump();
+      } else {
+        GameAudio.playCard();
+      }
+    }
     if (g.handNo != _pHandNo && _pHandNo != 0) GameAudio.deal();
     if (g.trump != null && g.trump != _pTrump) {
       GameAudio.trump();
@@ -565,9 +572,27 @@ class _TableViewState extends State<TableView> {
 
   Widget _handFan(PlayerView g, double cw, double step, bool myTurn, int handNo) {
     final legalSet = myTurn ? g.legal.map((c) => c.id).toSet() : <String>{};
-    if (g.hand.isEmpty) return SizedBox(height: cw * 1.42);
-    final totalW = cw + step * (g.hand.length - 1);
-    final n = g.hand.length;
+    // Display sort: trump group at the right edge (descending when read
+    // right-to-left), then alternating red/black suits. Cyclic order
+    // [S,H,C,D] rotated to start at trump, then read in reverse, so
+    // e.g. trump=spades shows [D,C,H,S] left-to-right. Within a group
+    // ascending left-to-right (Ace at the right edge of its group).
+    final trump = g.trump;
+    const cyclic = [Suit.s, Suit.h, Suit.c, Suit.d];
+    final start = trump == null ? 0 : cyclic.indexOf(trump);
+    final groupOrder = [
+      for (var k = 3; k >= 0; k--) cyclic[(start + k) % 4]
+    ];
+    final hand = [...g.hand]
+      ..sort((x, y) {
+        final ga = groupOrder.indexOf(x.s);
+        final gb = groupOrder.indexOf(y.s);
+        if (ga != gb) return ga.compareTo(gb);
+        return x.r.compareTo(y.r);
+      });
+    if (hand.isEmpty) return SizedBox(height: cw * 1.42);
+    final totalW = cw + step * (hand.length - 1);
+    final n = hand.length;
     final mid = (n - 1) / 2;
     final selId = myTurn ? _selCardId : null;
     return SizedBox(
@@ -579,11 +604,11 @@ class _TableViewState extends State<TableView> {
         children: [
           for (var i = 0; i < n; i++)
             Builder(builder: (context) {
-              final c = g.hand[i];
+              final c = hand[i];
               final legal = legalSet.contains(c.id);
               final selected = selId == c.id;
               final off = i - mid;
-              final ang = off * 0.045; // fan rotation (rad), ends ~15deg at 13 cards
+              final ang = off * 0.045; // fan rotation (rad)
               final dy = off * off * 1.5; // arc drop toward the ends
               void play() {
                 setState(() => _selCardId = null);
@@ -601,8 +626,11 @@ class _TableViewState extends State<TableView> {
                   card: c,
                   cw: cw,
                   legal: myTurn && legal,
-                  dim: myTurn && !legal,
+                  // Grayed when not your turn; on your turn only the
+                  // unplayable cards gray (trump-pick phase stays clear).
+                  dim: g.phase != Phase.trump && (!myTurn || !legal),
                   themeId: widget.myBack,
+                  isTrump: trump != null && c.s == trump,
                   fanAngle: ang,
                   selected: selected,
                   onTap: myTurn
@@ -742,6 +770,7 @@ class _TableViewState extends State<TableView> {
                             cx: cdx * 220,
                             cy: cdy * 220,
                             themeId: widget.seats[p.seat].cardBack,
+                            isTrump: g.trump != null && p.card.s == g.trump,
                           ),
                         );
                       }),
@@ -1182,6 +1211,43 @@ class _TurnPulseRingState extends State<_TurnPulseRing>
   }
 }
 
+/// Golden burst ring + rays while a trump card lands on the table.
+class _TrumpBurstPainter extends CustomPainter {
+  final double t; // enter progress 0..1
+  const _TrumpBurstPainter(this.t);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fade = (1 - t).clamp(0.0, 1.0);
+    if (fade <= 0) return;
+    final c = Offset(size.width / 2, size.height / 2);
+    final maxR = math.max(size.width, size.height) * 0.95;
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1 + 3 * fade
+      ..color = Color(0xFFE8C767).withAlpha((230 * fade).round());
+    canvas.drawCircle(c, maxR * (0.45 + 0.55 * t), ring);
+    final ray = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round
+      ..color = Color(0xFFFFD98A).withAlpha((220 * fade).round());
+    for (var i = 0; i < 12; i++) {
+      final a = i * math.pi / 6 + t * 0.6;
+      final r1 = maxR * (0.55 + 0.35 * t);
+      final r2 = r1 + maxR * 0.22 * fade;
+      canvas.drawLine(
+        Offset(c.dx + r1 * math.cos(a), c.dy + r1 * math.sin(a)),
+        Offset(c.dx + r2 * math.cos(a), c.dy + r2 * math.sin(a)),
+        ray,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TrumpBurstPainter old) => old.t != t;
+}
+
 /// Trick card with playFrom enter + collect exit animations.
 class _TrickCard extends StatefulWidget {
   final Card card;
@@ -1193,6 +1259,7 @@ class _TrickCard extends StatefulWidget {
   final double cx;
   final double cy;
   final String themeId;
+  final bool isTrump;
 
   const _TrickCard({
     super.key,
@@ -1205,6 +1272,7 @@ class _TrickCard extends StatefulWidget {
     required this.cx,
     required this.cy,
     required this.themeId,
+    this.isTrump = false,
   });
 
   @override
@@ -1245,6 +1313,7 @@ class _TrickCardState extends State<_TrickCard>
         final fromX = widget.dx * 150 * (1 - e);
         final fromY = widget.dy * 150 * (1 - e);
         final scaleVal = 0.8 + 0.2 * e;
+        final pop = widget.isTrump ? 0.20 * math.sin(e * math.pi) : 0.0;
         final rotDeg = widget.rot * 3 * (1 - e) + widget.rot * e;
         final opacity = 0.2 + 0.8 * e;
         final cx = widget.cx * c;
@@ -1252,21 +1321,36 @@ class _TrickCardState extends State<_TrickCard>
         final cScale = 1 - 0.5 * c;
         final cRot = 25.0 * c;
         final cOpacity = 1 - c;
-        return Opacity(
+        final core = Opacity(
           opacity: (opacity * cOpacity).clamp(0, 1),
           child: Transform.translate(
             offset: Offset(fromX + cx, fromY + cy),
             child: Transform.rotate(
               angle: (rotDeg + cRot) * math.pi / 180,
               child: Transform.scale(
-                scale: scaleVal * cScale,
+                scale: (scaleVal + pop) * cScale,
                 child: child,
               ),
             ),
           ),
         );
+        if (!widget.isTrump) return core;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            core,
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _TrumpBurstPainter(_enter.value),
+                  child: SizedBox.expand(),
+                ),
+              ),
+            ),
+          ],
+        );
       },
-      child: CardFace(card: widget.card, w: widget.w, themeId: widget.themeId),
+      child: CardFace(card: widget.card, w: widget.w, themeId: widget.themeId, isTrump: widget.isTrump),
     );
   }
 }
@@ -1280,6 +1364,7 @@ class _DealIn extends StatelessWidget {
   final bool dim;
   final VoidCallback? onTap;
   final String? themeId;
+  final bool isTrump;
   final double fanAngle;
   final bool selected;
   final VoidCallback? onDragPlay;
@@ -1292,6 +1377,7 @@ class _DealIn extends StatelessWidget {
     required this.dim,
     required this.onTap,
     this.themeId,
+    this.isTrump = false,
     this.fanAngle = 0,
     this.selected = false,
     this.onDragPlay,
@@ -1328,12 +1414,21 @@ class _DealIn extends StatelessWidget {
         feedback: Transform.rotate(
           angle: fanAngle,
           child: CardFace(
-              card: card, w: cw * 1.08, legal: true, themeId: themeId),
+              card: card,
+              w: cw * 1.08,
+              legal: true,
+              themeId: themeId,
+              isTrump: isTrump),
         ),
         childWhenDragging: Opacity(
           opacity: 0.35,
           child: CardFace(
-              card: card, w: cw, legal: legal, dim: dim, themeId: themeId),
+              card: card,
+              w: cw,
+              legal: legal,
+              dim: dim,
+              themeId: themeId,
+              isTrump: isTrump),
         ),
         onDragEnd: (d) {
           if (d.offset.dy < -90) onDragPlay?.call();
@@ -1350,7 +1445,8 @@ class _DealIn extends StatelessWidget {
                   w: cw,
                   legal: legal,
                   dim: dim,
-                  themeId: themeId),
+                  themeId: themeId,
+                  isTrump: isTrump),
             ),
           ),
         ),

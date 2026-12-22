@@ -187,6 +187,7 @@ class CardFace extends StatelessWidget {
   final double w;
   final bool legal;
   final bool dim;
+  final bool isTrump;
 
   /// Equipped card-theme item id: accents the front (border, inner
   /// hairline, watermark, tint). Pips stay programmatic and exact.
@@ -199,6 +200,7 @@ class CardFace extends StatelessWidget {
     this.legal = false,
     this.dim = false,
     this.themeId,
+    this.isTrump = false,
   });
 
   String _rankLabel(int r) => switch (r) {
@@ -367,26 +369,24 @@ class CardFace extends StatelessWidget {
                 : Color.alphaBlend(acc.withAlpha(26), Colors.white),
           ],
         ),
-        border: acc == null ? null : Border.all(color: acc, width: 1.6),
-        boxShadow: legal
-            ? [
-                BoxShadow(color: GameColors.gold, blurRadius: 0, spreadRadius: 1),
-                BoxShadow(
-                    color: Color(0xB3E8C767),
-                    blurRadius: 12,
-                    spreadRadius: 1),
-                BoxShadow(
-                    color: Color(0x80000000),
-                    blurRadius: 8,
-                    offset: Offset(0, 6)),
-              ]
-            : [
-                BoxShadow(
-                    color: Color(0x73000000),
-                    blurRadius: 5,
-                    offset: Offset(0, 2)),
-                BoxShadow(color: Color(0x1F000000), blurRadius: 0, spreadRadius: 0.5),
-              ],
+        border: isTrump
+            ? Border.all(color: GameColors.gold, width: 2)
+            : (acc == null ? null : Border.all(color: acc, width: 1.6)),
+        boxShadow: [
+          if (isTrump)
+            BoxShadow(color: GameColors.gold, blurRadius: 14, spreadRadius: 2),
+          if (legal)
+            BoxShadow(color: GameColors.gold, blurRadius: 0, spreadRadius: 1),
+          if (legal)
+            BoxShadow(
+                color: Color(0xB3E8C767), blurRadius: 12, spreadRadius: 1),
+          BoxShadow(
+              color: Color(0x80000000),
+              blurRadius: legal ? 8 : 5,
+              offset: legal ? Offset(0, 6) : Offset(0, 2)),
+          if (!legal)
+            BoxShadow(color: Color(0x1F000000), blurRadius: 0, spreadRadius: 0.5),
+        ],
       ),
       child: Stack(
         children: [
