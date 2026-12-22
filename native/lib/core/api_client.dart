@@ -61,7 +61,7 @@ class ApiClient {
   static final Map<String, ({List<InternetAddress> addrs, DateTime at})>
       _dnsCache = {};
 
-  static Future<Socket> _connectViaDoH(
+  static Future<ConnectionTask<Socket>> _connectViaDoH(
       Uri url, String? proxyHost, int? proxyPort) async {
     final host = url.host;
     final port =
@@ -82,8 +82,10 @@ class ApiClient {
     Object? lastError;
     for (final addr in addrs) {
       try {
-        return await Socket.connect(addr, port,
+        final task = Socket.startConnect(addr, port,
             timeout: const Duration(seconds: 10));
+        await task.socket;
+        return task;
       } catch (e) {
         lastError = e;
       }
@@ -102,8 +104,9 @@ class ApiClient {
       String dohHost, String dohIp, String path, String name) async {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 10)
-      ..connectionFactory = (Uri url, String? proxyHost, int? proxyPort) =>
-          Socket.connect(dohIp, 443, timeout: const Duration(seconds: 10));
+      ..connectionFactory = (Uri url, String? proxyHost, int? proxyPort) async =>
+          Socket.startConnect(dohIp, 443,
+              timeout: const Duration(seconds: 10));
     try {
       final req = await client
           .getUrl(Uri.parse('https://$dohHost$path?name=$name&type=A'));
