@@ -279,9 +279,13 @@ jobs:
               { echo "diag<<EOF"; echo "APP RUNNING"; echo "EOF"; } >> "$GITHUB_OUTPUT"
             else
               echo "APP EXITED"
+              echo "--- am start output ---"
+              adb shell am start -W -n ir.hokmsara.game/.MainActivity 2>&1 | tee /tmp/amstart.txt | tail -n 20 || true
+              echo "--- exit info ---"
+              adb shell dumpsys activity exit-info ir.hokmsara.game 2>&1 | tee /tmp/exitinfo.txt | head -60 || true
               echo "--- crash log ---"
-              adb logcat -d AndroidRuntime:E flutter:V System.err:V *:S | tee /tmp/smoke.log | tail -n 250 || true
-              { echo "diag<<EOF"; grep -E "FATAL|Caused by|AndroidRuntime|flutter|Exception|Error" /tmp/smoke.log | head -40 || true; echo "EOF"; } >> "$GITHUB_OUTPUT"
+              adb logcat -d -t 600 2>/dev/null | tee /tmp/smoke.log | tail -n 250 || true
+              { echo "diag<<EOF"; grep -iE "fatal|exception|crash|signal|tombstone|abort|androidruntime|flutter|dlopen|backtrace|ir\.hokmsara|error" /tmp/smoke.log | tail -50 || true; echo "EOF"; } >> "$GITHUB_OUTPUT"
               exit 1
             fi
 
@@ -306,7 +310,10 @@ jobs:
           {
             echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo "--- dex check ---"; cat /tmp/dex.txt 2>/dev/null || true
-            echo "--- smoke logcat ---"; tail -n 150 /tmp/smoke.log 2>/dev/null || true
+            echo "--- am start ---"; cat /tmp/amstart.txt 2>/dev/null || true
+            echo "--- exit info ---"; cat /tmp/exitinfo.txt 2>/dev/null || true
+            echo "--- smoke logcat (filtered) ---"; grep -iE "fatal|exception|crash|signal|tombstone|abort|androidruntime|flutter|dlopen|backtrace|ir\.hokmsara|error" /tmp/smoke.log 2>/dev/null | tail -100 || true
+            echo "--- smoke logcat (tail) ---"; tail -n 60 /tmp/smoke.log 2>/dev/null || true
             echo "--- apk build tail ---"; tail -n 40 /tmp/apk-build.log 2>/dev/null || true
           } > /tmp/diag.txt
           gh release create "diag-${{ github.run_id }}" --repo "${{ github.repository }}" --title "CI diagnostics run ${{ github.run_id }}" --notes-file /tmp/diag.txt || true
