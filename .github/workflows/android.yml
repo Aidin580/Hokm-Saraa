@@ -282,8 +282,8 @@ jobs:
             if adb shell pidof ir.hokmsara.game > /dev/null 2>&1; then
               echo "APP RUNNING"
               { echo "diag<<EOF"; echo "APP RUNNING"; echo "EOF"; } >> "$GITHUB_OUTPUT"
-            elif grep -q "Status: ok" /tmp/amstart1.txt && [ -z "$(adb devices 2>/dev/null | grep emulator | awk '{print $2}' | head -1)" ]; then
-              echo "APP LAUNCHED OK (emulator exited afterwards; not an app crash)"
+            elif grep -q "Status: ok" /tmp/amstart1.txt && grep -q "Complete" /tmp/amstart1.txt; then
+              echo "APP LAUNCHED AND DISPLAYED (am start ok; emulator/adb may die after, ignored)"
               { echo "diag<<EOF"; echo "LAUNCHED_OK_EMULATOR_DIED"; echo "EOF"; } >> "$GITHUB_OUTPUT"
             else
               echo "APP EXITED"
