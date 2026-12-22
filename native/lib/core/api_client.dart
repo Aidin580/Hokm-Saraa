@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cronet_http/cronet_http.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,12 +42,27 @@ class ApiClient {
       : baseUrl = _trimSlash(
             baseUrl ?? const String.fromEnvironment('API_URL',
                 defaultValue: 'https://hokm-saraa.onrender.com')),
-        // Short per-connection timeout: on networks with a broken IPv6
-        // route, dart:io would otherwise hang for ~2 minutes on the first
-        // address instead of falling back to a working one.
-        _httpClient = httpClient ??
-            IOClient(HttpClient()
-              ..connectionTimeout = const Duration(seconds: 15));
+        _httpClient = httpClient ?? _createHttpClient();
+
+  /// Prefer Cronet (Chrome's network stack): its TLS fingerprint and
+  /// HTTP/2+QUIC behavior pass networks that block/reset dart:io's
+  /// plain TLS (e.g. Iranian ISP filtering of onrender.com), while
+  /// browsers and WebViews sail through. Falls back to dart:io.
+  static http.Client _createHttpClient() {
+    try {
+      final engine = CronetEngine.build(
+        cacheMode: CacheMode.memory,
+        cacheMaxSize: 1024 * 1024,
+        enableQuic: true,
+        enableHttp2: true,
+      );
+      return CronetClient.fromCronetEngine(engine, closeEngine: true);
+    } catch (e) {
+      ErrorStore.report('cronet init failed, falling back: $e');
+      return IOClient(HttpClient()
+        ..connectionTimeout = const Duration(seconds: 15));
+    }
+  }
 
   static String _trimSlash(String url) {
     var u = url.trim();
