@@ -235,31 +235,27 @@ jobs:
           done
 
       # Maven Central rate-limits GitHub-hosted runners with HTTP 429
-      # ("Too Many Requests") in waves; route dependency downloads
-      # through Google's official mirror first.
-      - name: Add Maven Central mirror (avoid HTTP 429)
+      # ("Too Many Requests") in waves when resolving the Flutter
+      # gradle plugin's own dependencies. Point that build file at
+      # Google's official mirror instead of mavenCentral().
+      - name: Use Maven Central mirror in Flutter gradle plugin (avoid HTTP 429)
         run: |
-          mkdir -p ~/.gradle/init.d
-          cat > ~/.gradle/init.d/maven-mirror.gradle <<'GRADLEEOF'
-          beforeSettings { settings ->
-              settings.pluginManagement {
-                  repositories {
-                      maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }
-                  }
-              }
-          }
-          allprojects {
-              repositories {
-                  maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }
-              }
-              buildscript {
-                  repositories {
-                      maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }
-                  }
-              }
-          }
-          GRADLEEOF
-          cat ~/.gradle/init.d/maven-mirror.gradle
+          FLUTTER_ROOT="$(dirname "$(dirname "$(which flutter)")")"
+          export FLUTTER_ROOT
+          echo "FLUTTER_ROOT=$FLUTTER_ROOT"
+          python3 - <<'PY'
+          import glob, os, pathlib
+          root = pathlib.Path(os.environ["FLUTTER_ROOT"])
+          files = (glob.glob(str(root / "packages/flutter_tools/gradle/build.gradle*"))
+                   + glob.glob(str(root / "packages/flutter_tools/gradle/settings.gradle*")))
+          for f in files:
+              p = pathlib.Path(f)
+              text = p.read_text()
+              new = text.replace("mavenCentral()", "maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }")
+              if new != text:
+                  p.write_text(new)
+                  print("patched", p)
+          PY
 
       - name: Build native release APK + AAB
         working-directory: native
