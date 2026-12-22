@@ -241,21 +241,6 @@ jobs:
           flutter build apk --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=DISABLE_VIDEO=true 2>&1 | tee /tmp/apk-build.log
           flutter build appbundle --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=DISABLE_VIDEO=true 2>&1 | tee /tmp/aab-build.log
 
-      # On any failure, file a GitHub issue with the log tails
-      # (readable via the API even when run logs cannot be downloaded).
-      - name: Report failure logs to issue
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          {
-            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-            echo "--- apk build log (tail) ---"; tail -n 120 /tmp/apk-build.log 2>/dev/null
-            echo "--- aab build log (tail) ---"; tail -n 60 /tmp/aab-build.log 2>/dev/null
-            echo "--- smoke logcat (tail) ---"; tail -n 150 /tmp/smoke.log 2>/dev/null
-          } > /tmp/failure.txt
-          gh issue create --repo "${{ github.repository }}" --title "native CI failure (run ${{ github.run_id }})" --body-file /tmp/failure.txt || true
-
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -299,3 +284,18 @@ jobs:
               adb logcat -d AndroidRuntime:E flutter:V System.err:V *:S | tee /tmp/smoke.log | tail -n 250
               exit 1
             fi
+
+      # On any failure, file a GitHub issue with the log tails
+      # (readable via the API even when run logs cannot be downloaded).
+      - name: Report failure logs to issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "--- apk build log (tail) ---"; tail -n 120 /tmp/apk-build.log 2>/dev/null
+            echo "--- aab build log (tail) ---"; tail -n 60 /tmp/aab-build.log 2>/dev/null
+            echo "--- smoke logcat (tail) ---"; tail -n 150 /tmp/smoke.log 2>/dev/null
+          } > /tmp/failure.txt
+          gh issue create --repo "${{ github.repository }}" --title "native CI failure (run ${{ github.run_id }})" --body-file /tmp/failure.txt || true
