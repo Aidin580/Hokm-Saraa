@@ -32,7 +32,7 @@ on:
           - native
 
 permissions:
-  contents: read
+  contents: write
   issues: write
 
 jobs:
@@ -278,7 +278,7 @@ jobs:
             else
               echo "APP EXITED"
               echo "--- crash log ---"
-              adb logcat -d AndroidRuntime:E flutter:V System.err:V *:S | tee /tmp/smoke.log | tail -n 250
+              adb logcat -d AndroidRuntime:E flutter:V System.err:V *:S | tee /tmp/smoke.log | tail -n 250 || true
               { echo "diag<<EOF"; grep -E "FATAL|Caused by|AndroidRuntime|flutter|Exception|Error" /tmp/smoke.log | head -40 || true; echo "EOF"; } >> "$GITHUB_OUTPUT"
               exit 1
             fi
@@ -292,4 +292,19 @@ jobs:
           path: |
             native/build/app/outputs/flutter-apk/app-release.apk
             native/build/app/outputs/bundle/release/app-release.aab
+
+      # Diagnostics channel: publish log tails as a release body
+      # (readable via the GitHub API even when run logs are not).
+      - name: Publish diagnostics release
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "--- dex check ---"; cat /tmp/dex.txt 2>/dev/null
+            echo "--- smoke logcat ---"; tail -n 150 /tmp/smoke.log 2>/dev/null
+            echo "--- apk build tail ---"; tail -n 40 /tmp/apk-build.log 2>/dev/null
+          } > /tmp/diag.txt
+          gh release create "diag-${{ github.run_id }}" --repo "${{ github.repository }}" --title "CI diagnostics run ${{ github.run_id }}" --notes-file /tmp/diag.txt || true
 
