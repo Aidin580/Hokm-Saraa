@@ -339,6 +339,7 @@ jobs:
             echo "--- exit info ---"; cat /tmp/exitinfo.txt 2>/dev/null || true
             echo "--- smoke logcat (filtered) ---"; grep -iE "fatal|exception|crash|signal|tombstone|abort|androidruntime|flutter|dlopen|backtrace|ir\.hokmsara|error" /tmp/smoke.log 2>/dev/null | tail -100 || true
             echo "--- smoke logcat (tail) ---"; tail -n 60 /tmp/smoke.log 2>/dev/null || true
+            echo "--- all dart errors ---"; grep -n "Error:" /tmp/apk-build.log 2>/dev/null | head -120 || true
             echo "--- apk build tail ---"; tail -n 40 /tmp/apk-build.log 2>/dev/null || true
           } > /tmp/diag.txt
           gh release create "diag-${{ github.run_id }}" --repo "${{ github.repository }}" --title "CI diagnostics run ${{ github.run_id }}" --notes-file /tmp/diag.txt || true

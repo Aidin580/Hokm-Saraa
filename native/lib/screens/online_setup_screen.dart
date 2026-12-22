@@ -133,7 +133,7 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
                     child: Column(
                       children: [
                         Text(
-                          'سکه‌ی کافی برای بازی نداری. با دیدن یک تبلیغ کوتاه ${faNum(cfg.adReward)} سکه بگیر.',
+                          'سکه‌ی کافی برای بازی نداری. با دیدن یک تبلیغ کوتاه ${faNum(cfg?.adReward ?? 150)} سکه بگیر.',
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                               fontSize: 12,
