@@ -494,6 +494,20 @@ class _StoreScreenState extends State<StoreScreen> {
                                   fontWeight: FontWeight.w800,
                                   color: Color(0xFFF5EAD5))),
                         ),
+                        if (item.sub != null) ...[
+                          SizedBox(height: 3),
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(item.sub!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.start,
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0x99E8C767))),
+                          ),
+                        ],
                         Spacer(),
                         _bottomButton(item, equipped),
                       ],
@@ -709,6 +723,13 @@ class _StoreScreenState extends State<StoreScreen> {
                 ],
               ),
               SizedBox(height: 16),
+              if (item.sub != null) ...[
+                Text(item.sub!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 13, color: Color(0x99E8C767))),
+                SizedBox(height: 10),
+              ],
               if (owned)
                 if (equipped)
                   GameButton.ghost(

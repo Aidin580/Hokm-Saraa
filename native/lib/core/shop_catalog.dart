@@ -8,6 +8,9 @@ class ShopItem {
   final String type; // avatar | frame | cardback | badge | table | bundle
   final String fa;
   final String en;
+  /// Optional subtitle under the name (e.g. reward provenance).
+  final String? subFa;
+  final String? subEn;
   final int? price;
   final String? bundleId;
   final String rarity;
@@ -24,6 +27,8 @@ class ShopItem {
     required this.type,
     required this.fa,
     required this.en,
+    this.subFa,
+    this.subEn,
     this.price,
     this.bundleId,
     this.rarity = 'common',
@@ -38,6 +43,9 @@ class ShopItem {
 
   /// Localized display name (web catalog fa/en pair).
   String get name => AppLang.isFa ? fa : en;
+
+  /// Localized subtitle, if any.
+  String? get sub => AppLang.isFa ? subFa : subEn;
 }
 
 const _av = 'avatar';
@@ -69,12 +77,11 @@ const catalog = <ShopItem>[
   ShopItem(id: 'fr_emerald', type: _fr, fa: 'زمردی',  en: 'Emerald',price: 2500, rarity: 'rare'),
   ShopItem(id: 'fr_ruby', type: _fr, fa: 'یاقوتی',  en: 'Ruby',price: 4000, rarity: 'epic'),
   ShopItem(id: 'fr_weekly', type: _fr, fa: 'شعله‌ی بنفش',  en: 'Violet Flame',price: 3500, rarity: 'epic'),
-  ShopItem(id: 'fr_champion', type: _fr, fa: 'قهرمان هفته',  en: 'Weekly Champion',rarity: 'epic'),
+  ShopItem(id: 'fr_champion', type: _fr, fa: 'آسمانی',  en: 'Celestial', subFa: 'جایزه قهرمان هفته', subEn: 'Weekly champion reward', rarity: 'epic'),
   ShopItem(id: 'fr_shah', type: _fr, fa: 'شمشیر و پرچم',  en: 'Royal Banner',bundleId: 'bundle_shah', rarity: 'legendary'),
   ShopItem(id: 'fr_pari', type: _fr, fa: 'شکوفه‌ی پری',  en: 'Pari Blossom',bundleId: 'bundle_pari', rarity: 'legendary'),
   ShopItem(id: 'fr_arcane', type: _fr, fa: 'رازآلود',  en: 'Arcane',price: 1800, rarity: 'rare'),
   ShopItem(id: 'fr_woodland', type: _fr, fa: 'جنگلی',  en: 'Woodland',price: 1800, rarity: 'rare'),
-  ShopItem(id: 'fr_celestial', type: _fr, fa: 'آسمانی',  en: 'Celestial',price: 2800, rarity: 'rare'),
   ShopItem(id: 'fr_royal_blue', type: _fr, fa: 'آبی سلطنتی',  en: 'Royal Blue',price: 2200, rarity: 'rare'),
   ShopItem(id: 'fr_laurel', type: _fr, fa: 'برگ‌بو',  en: 'Laurel',price: 1600, rarity: 'rare'),
   ShopItem(id: 'fr_ice', type: _fr, fa: 'کریستال یخی',  en: 'Ice Crystal',price: 2800, rarity: 'rare'),
