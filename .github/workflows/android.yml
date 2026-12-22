@@ -246,6 +246,11 @@ jobs:
           flutter build apk --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=DISABLE_VIDEO=true 2>&1 | tee /tmp/apk-build.log
           flutter build appbundle --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=DISABLE_VIDEO=true 2>&1 | tee /tmp/aab-build.log
 
+      - name: Stop Gradle daemons (free RAM for emulator)
+        run: |
+          cd native/android && ./gradlew --stop || true
+          pkill -f GradleDaemon || true
+
       # GitHub runners need KVM access granted before the emulator can boot.
       - name: Enable KVM for emulator
         run: |
@@ -270,8 +275,8 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" dex packages native/build/app/outputs/flutter-apk/app-release.apk 2>/dev/null | grep -i MainActivity > /tmp/dex.txt || echo "no MainActivity in dex" > /tmp/dex.txt
             cat /tmp/dex.txt
             { echo "dex<<EOF"; cat /tmp/dex.txt; echo "EOF"; } >> "$GITHUB_OUTPUT"
-            adb install -r native/build/app/outputs/flutter-apk/app-release.apk || true
-            adb shell am start -W -n ir.hokmsara.game/.MainActivity || true
+            adb install -r native/build/app/outputs/flutter-apk/app-release.apk 2>&1 | tee /tmp/install.txt | tail -n 5 || true
+            adb shell am start -W -n ir.hokmsara.game/.MainActivity 2>&1 | tee /tmp/amstart1.txt | tail -n 20 || true
             sleep 20
             echo "--- process check ---"
             if adb shell pidof ir.hokmsara.game > /dev/null; then
@@ -279,12 +284,13 @@ jobs:
               { echo "diag<<EOF"; echo "APP RUNNING"; echo "EOF"; } >> "$GITHUB_OUTPUT"
             else
               echo "APP EXITED"
+              adb devices 2>&1 | tee /tmp/devices.txt || true
               echo "--- am start output ---"
               adb shell am start -W -n ir.hokmsara.game/.MainActivity 2>&1 | tee /tmp/amstart.txt | tail -n 20 || true
               echo "--- exit info ---"
               adb shell dumpsys activity exit-info ir.hokmsara.game 2>&1 | tee /tmp/exitinfo.txt | head -60 || true
               echo "--- crash log ---"
-              adb logcat -d -t 600 2>/dev/null | tee /tmp/smoke.log | tail -n 250 || true
+              adb logcat -d -t 800 2>&1 | tee /tmp/smoke.log | tail -n 250 || true
               { echo "diag<<EOF"; grep -iE "fatal|exception|crash|signal|tombstone|abort|androidruntime|flutter|dlopen|backtrace|ir\.hokmsara|error" /tmp/smoke.log | tail -50 || true; echo "EOF"; } >> "$GITHUB_OUTPUT"
               exit 1
             fi
@@ -310,6 +316,9 @@ jobs:
           {
             echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo "--- dex check ---"; cat /tmp/dex.txt 2>/dev/null || true
+            echo "--- install ---"; cat /tmp/install.txt 2>/dev/null || true
+            echo "--- am start (first) ---"; cat /tmp/amstart1.txt 2>/dev/null || true
+            echo "--- adb devices ---"; cat /tmp/devices.txt 2>/dev/null || true
             echo "--- am start ---"; cat /tmp/amstart.txt 2>/dev/null || true
             echo "--- exit info ---"; cat /tmp/exitinfo.txt 2>/dev/null || true
             echo "--- smoke logcat (filtered) ---"; grep -iE "fatal|exception|crash|signal|tombstone|abort|androidruntime|flutter|dlopen|backtrace|ir\.hokmsara|error" /tmp/smoke.log 2>/dev/null | tail -100 || true
