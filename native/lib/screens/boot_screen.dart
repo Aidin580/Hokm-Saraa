@@ -33,17 +33,31 @@ class _BootScreenState extends State<BootScreen> {
   }
 
   void _initVideo() {
-    final controller =
-        VideoPlayerController.asset('assets/art/bg-coffeehouse.mp4');
-    _video = controller;
-    controller.initialize().then((_) {
+    // Start the video only after the first frame (logo + static image)
+    // is on screen, so a video-layer problem can never blank the launch.
+    const disableVideo = bool.fromEnvironment('DISABLE_VIDEO');
+    if (disableVideo) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      controller.setLooping(true);
-      controller.setVolume(0);
-      controller.play();
-      setState(() => _videoReady = true);
-    }).catchError((_) {
-      // No video support/decoding: the static coffeehouse image stays.
+      Future<void>.delayed(const Duration(milliseconds: 400), () {
+        if (!mounted) return;
+        try {
+          final controller =
+              VideoPlayerController.asset('assets/art/bg-coffeehouse.mp4');
+          _video = controller;
+          controller.initialize().then((_) {
+            if (!mounted) return;
+            controller.setLooping(true);
+            controller.setVolume(0);
+            controller.play();
+            setState(() => _videoReady = true);
+          }).catchError((Object e) {
+            ErrorStore.report('video: $e');
+          });
+        } catch (e) {
+          ErrorStore.report('video: $e');
+        }
+      });
     });
   }
 

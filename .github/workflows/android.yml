@@ -233,8 +233,9 @@ jobs:
           VERSION_NAME: ${{ inputs.version_name }}
         run: |
           flutter pub get
-          flutter build apk --release --dart-define=API_URL=${{ inputs.api_url }}
-          flutter build appbundle --release --dart-define=API_URL=${{ inputs.api_url }}
+          # TEMP bisect: video disabled (crash-before-splash investigation)
+          flutter build apk --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=DISABLE_VIDEO=true
+          flutter build appbundle --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=DISABLE_VIDEO=true
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -271,7 +272,11 @@ jobs:
             adb shell am start -W -n ir.hokmsara.game/.MainActivity || true
             sleep 20
             echo "--- process check ---"
-            adb shell pidof ir.hokmsara.game && echo "APP RUNNING" || echo "APP EXITED"
-            echo "--- crash log ---"
-            adb logcat -d AndroidRuntime:E flutter:V System.err:V *:S | tail -n 250
-            exit 0
+            if adb shell pidof ir.hokmsara.game > /dev/null; then
+              echo "APP RUNNING"
+            else
+              echo "APP EXITED"
+              echo "--- crash log ---"
+              adb logcat -d AndroidRuntime:E flutter:V System.err:V *:S | tail -n 250
+              exit 1
+            fi
