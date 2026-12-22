@@ -186,11 +186,11 @@ class CardFace extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final h = w * 1.42;
-    final red = isRedSuit(card.suit);
+    final red = isRedSuit(card.s);
     final color = red ? const Color(0xFFC3202B) : const Color(0xFF111111);
-    final rank = _rankLabel(card.rank);
-    final glyph = suitGlyph(card.suit);
-    final face = card.rank >= 11 && card.rank <= 13;
+    final rank = _rankLabel(card.r);
+    final glyph = suitGlyph(card.s);
+    final face = card.r >= 11 && card.r <= 13;
     const serif = 'Georgia';
 
     Widget corner() => Column(
@@ -242,7 +242,7 @@ class CardFace extends StatelessWidget {
     } else {
       center = Text(glyph,
           style: TextStyle(
-              fontSize: card.rank == 14 ? w * 0.62 : w * 0.42,
+              fontSize: card.r == 14 ? w * 0.62 : w * 0.42,
               height: 1,
               color: color));
     }
