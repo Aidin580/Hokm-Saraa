@@ -147,11 +147,27 @@ class _BootScreenState extends State<BootScreen> {
   }
 
   void _goOnboarding(AppConfig cfg) {
-    Navigator.of(context).pushReplacement(
+    // Capture the NavigatorState itself: by the time onboarding calls
+    // onDone, this BootScreen route has already been replaced and
+    // disposed, so Navigator.of(context) here would throw on a
+    // defunct element and strand the user on the onboarding screen
+    // (token already saved, hence relaunch "worked").
+    final navigator = Navigator.of(context);
+    navigator.pushReplacement(
       MaterialPageRoute(
         builder: (_) => OnboardingScreen(
           api: widget.api,
-          onDone: (me) => _goHome(me, 0, online: true, cfg: cfg),
+          onDone: (me) => navigator.pushReplacement(
+            MaterialPageRoute(
+              builder: (_) => HomeScreen(
+                api: widget.api,
+                me: me,
+                unread: 0,
+                cfg: cfg,
+                online: true,
+              ),
+            ),
+          ),
         ),
       ),
     );

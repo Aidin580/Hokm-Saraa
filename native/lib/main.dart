@@ -47,6 +47,16 @@ class HokmSaraaApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       theme: buildGameTheme(),
+      // Web-sized typography regardless of the phone's accessibility
+      // font scale (which otherwise blows up every screen ~2x).
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        final scale = mq.textScaler.scale(1).clamp(0.85, 1.15).toDouble();
+        return MediaQuery(
+          data: mq.copyWith(textScaler: TextScaler.linear(scale)),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: BootScreen(api: api),
     );
   }

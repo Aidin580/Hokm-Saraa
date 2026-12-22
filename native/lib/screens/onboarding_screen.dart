@@ -74,20 +74,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _busy = true;
       _msg = '';
     });
+    // Navigation (onDone) runs *outside* the try: if anything in the
+    // transition threw, it must not be misreported as a failed guest
+    // creation — the account/token are already saved by then.
+    Me? created;
+    String? error;
     try {
       final (_, me) =
           await widget.api.createGuest(_nameCtrl.text.trim(), _avatar);
-      if (!mounted) return;
-      widget.onDone(me);
+      created = me;
     } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _msg = errorFa(e.code));
+      error = errorFa(e.code);
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _msg = errorFa('network'));
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      error = errorFa('network');
     }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _msg = error ?? '';
+    });
+    if (created != null) widget.onDone(created);
   }
 
   Future<void> _submitLogin() async {
@@ -105,19 +111,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _busy = true;
       _msg = '';
     });
+    Me? created;
+    String? error;
     try {
       final (_, me) = await widget.api.login(email, pw);
-      if (!mounted) return;
-      widget.onDone(me);
+      created = me;
     } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _msg = errorFa(e.code));
+      error = errorFa(e.code);
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _msg = errorFa('network'));
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      error = errorFa('network');
     }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _msg = error ?? '';
+    });
+    if (created != null) widget.onDone(created);
   }
 
   InputDecoration _fieldDecoration(String hint) => InputDecoration(
@@ -189,7 +198,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       children: [
         const Text(
           'نام کاربری خود را انتخاب کنید',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white70),
+          style: TextStyle(
+              fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white70),
         ),
         const SizedBox(height: 8),
         TextField(
@@ -228,7 +238,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: 12),
         const Text(
           'آواتار خود را انتخاب کنید',
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white70),
+          style: TextStyle(
+              fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white70),
         ),
         const SizedBox(height: 10),
         Row(
@@ -305,7 +316,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 AvatarWidget(avatar: a.id, frame: 'fr_basic', size: 84),
                 const SizedBox(height: 8),
                 Text(a.faName,
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.bold)),
               ],
             ),
             if (selected)

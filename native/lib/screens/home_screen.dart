@@ -8,6 +8,8 @@ import '../core/theme.dart';
 import '../widgets/avatar_widget.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/game_background.dart';
+import '../game/hokm_ai.dart';
+import 'match_screen.dart';
 import 'placeholder_screen.dart';
 
 /// Home screen, mirroring web Home (src/components/screens/Home.tsx):
@@ -110,6 +112,82 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _open(PlaceholderScreen screen) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+  }
+
+  Future<void> _openOffline() async {
+    var length = 5;
+    var level = AiLevel.medium;
+    final res = await showDialog<(int, AiLevel)>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          backgroundColor: GameColors.panel,
+          title: const Text('بازی آفلاین',
+              style: TextStyle(color: GameColors.gold, fontSize: 18)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('طول بازی',
+                  style: TextStyle(fontSize: 14, color: Colors.white70)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final l in [3, 5, 7])
+                    ChoiceChip(
+                      label: Text('${faNum(l)} دست'),
+                      selected: length == l,
+                      onSelected: (_) => setLocal(() => length = l),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const Text('سطح هوش مصنوعی',
+                  style: TextStyle(fontSize: 14, color: Colors.white70)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final e in [
+                    (AiLevel.easy, 'آسان'),
+                    (AiLevel.medium, 'متوسط'),
+                    (AiLevel.hard, 'سخت'),
+                  ])
+                    ChoiceChip(
+                      label: Text(e.$2),
+                      selected: level == e.$1,
+                      onSelected: (_) => setLocal(() => level = e.$1),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('انصراف'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop((length, level)),
+              style: FilledButton.styleFrom(
+                backgroundColor: GameColors.gold,
+                foregroundColor: const Color(0xFF2A1D00),
+              ),
+              child: const Text('شروع بازی'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (res == null || !mounted) return;
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => OfflineMatchScreen(
+        me: _me,
+        handsLength: res.$1,
+        level: res.$2,
+      ),
+    ));
   }
 
   Future<void> _openDaily() async {
@@ -599,8 +677,7 @@ class _HomeScreenState extends State<HomeScreen>
                         gradient: const [Color(0xFF4ADE80), Color(0xFF16A34A)],
                         fg: const Color(0xFF052E16),
                         enabled: true,
-                        onPressed: () => _open(const PlaceholderScreen(
-                            title: 'بازی آفلاین', emoji: '🤖')),
+                        onPressed: _openOffline,
                       ),
 
                       if (announcement != null) ...[
