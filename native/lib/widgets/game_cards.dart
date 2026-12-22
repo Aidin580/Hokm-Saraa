@@ -51,8 +51,9 @@ class CardBack extends StatelessWidget {
     final c1 = parseHex(item?.color1 ?? '#0f4c3a');
     final c2 = parseHex(item?.color2 ?? '#062a20');
     final acc = parseHex(item?.accent ?? '#e8c767');
-    final royal = backId == 'cb_shah' || backId == 'cb_pari';
     final h = w * 1.42;
+    // Designed artwork per card theme (assets/cardbacks/<id>.webp);
+    // the vector design remains as fallback for unknown themes.
     return Container(
       width: w,
       height: h,
@@ -72,6 +73,24 @@ class CardBack extends StatelessWidget {
               spreadRadius: -0.5),
         ],
       ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(9),
+        child: Image.asset(
+          'assets/cardbacks/$backId.webp',
+          width: w,
+          height: h,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _vectorBack(acc),
+        ),
+      ),
+    );
+  }
+
+  Widget _vectorBack(Color acc) {
+    final royal = backId == 'cb_shah' || backId == 'cb_pari';
+    return SizedBox(
+      width: w,
+      height: w * 1.42,
       child: Stack(
         children: [
           // radial accent glow + diagonal sheen
@@ -169,12 +188,17 @@ class CardFace extends StatelessWidget {
   final bool legal;
   final bool dim;
 
+  /// Equipped card-theme item id: accents the front (border, inner
+  /// hairline, watermark, tint). Pips stay programmatic and exact.
+  final String? themeId;
+
   CardFace({
     super.key,
     required this.card,
     required this.w,
     this.legal = false,
     this.dim = false,
+    this.themeId,
   });
 
   String _rankLabel(int r) => switch (r) {
@@ -193,6 +217,8 @@ class CardFace extends StatelessWidget {
     final color = red ? Color(0xFFC3202B) : Color(0xFF111111);
     final rank = _rankLabel(card.r);
     final glyph = suitGlyph(card.s);
+    final themeItem = themeId == null ? null : shopItemById[themeId];
+    final acc = themeItem == null ? null : parseHex(themeItem.accent);
     final face = card.r >= 11 && card.r <= 13;
     const serif = 'Georgia';
 
@@ -258,8 +284,14 @@ class CardFace extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Colors.white, Color(0xFFF2EFE6)],
+          colors: [
+            Colors.white,
+            acc == null
+                ? Color(0xFFF2EFE6)
+                : Color.alphaBlend(acc.withAlpha(26), Colors.white),
+          ],
         ),
+        border: acc == null ? null : Border.all(color: acc, width: 1.6),
         boxShadow: legal
             ? [
                 BoxShadow(color: GameColors.gold, blurRadius: 0, spreadRadius: 1),
@@ -282,6 +314,28 @@ class CardFace extends StatelessWidget {
       ),
       child: Stack(
         children: [
+          if (acc != null) ...[
+            Positioned.fill(
+              child: Center(
+                child: Text(glyph,
+                    style: TextStyle(
+                        fontSize: w * 0.98,
+                        height: 1,
+                        color: acc.withAlpha(16))),
+              ),
+            ),
+            Positioned.fill(
+              child: Padding(
+                padding: EdgeInsets.all(w * 0.045),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: acc.withAlpha(120), width: 1),
+                  ),
+                ),
+              ),
+            ),
+          ],
           PositionedDirectional(
             top: h * 0.04,
             start: w * 0.08,
@@ -329,8 +383,18 @@ class ItemPreview extends StatelessWidget {
             shape: BoxShape.circle,
             border: Border.all(color: GameColors.gold2, width: 2),
           ),
-          child: Text(item.emoji,
-              style: TextStyle(fontSize: size * 0.55, height: 1)),
+          child: ClipOval(
+            child: Image.asset(
+              'assets/badges/${item.id}.webp',
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Center(
+                child: Text(item.emoji,
+                    style: TextStyle(fontSize: size * 0.55, height: 1)),
+              ),
+            ),
+          ),
         );
       case 'table':
         final f1 = parseHex(item.color1);

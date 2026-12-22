@@ -572,6 +572,7 @@ class _TableViewState extends State<TableView> {
                 cw: cw,
                 legal: myTurn && legalSet.contains(g.hand[i].id),
                 dim: myTurn && !legalSet.contains(g.hand[i].id),
+                themeId: widget.myBack,
                 onTap: myTurn
                     ? () {
                         if (legalSet.contains(g.hand[i].id)) {
@@ -697,6 +698,7 @@ class _TableViewState extends State<TableView> {
                             collecting: _collecting,
                             cx: cdx * 220,
                             cy: cdy * 220,
+                            themeId: widget.seats[p.seat].cardBack,
                           ),
                         );
                       }),
@@ -1147,6 +1149,7 @@ class _TrickCard extends StatefulWidget {
   final bool collecting;
   final double cx;
   final double cy;
+  final String themeId;
 
   const _TrickCard({
     super.key,
@@ -1158,6 +1161,7 @@ class _TrickCard extends StatefulWidget {
     required this.collecting,
     required this.cx,
     required this.cy,
+    required this.themeId,
   });
 
   @override
@@ -1219,7 +1223,7 @@ class _TrickCardState extends State<_TrickCard>
           ),
         );
       },
-      child: CardFace(card: widget.card, w: widget.w),
+      child: CardFace(card: widget.card, w: widget.w, themeId: widget.themeId),
     );
   }
 }
@@ -1232,6 +1236,7 @@ class _DealIn extends StatelessWidget {
   final bool legal;
   final bool dim;
   final VoidCallback? onTap;
+  final String? themeId;
 
   const _DealIn({
     required this.index,
@@ -1240,6 +1245,7 @@ class _DealIn extends StatelessWidget {
     required this.legal,
     required this.dim,
     required this.onTap,
+    this.themeId,
   });
 
   @override
@@ -1268,7 +1274,7 @@ class _DealIn extends StatelessWidget {
       },
       child: GestureDetector(
         onTap: onTap,
-        child: CardFace(card: card, w: cw, legal: legal, dim: dim),
+        child: CardFace(card: card, w: cw, legal: legal, dim: dim, themeId: themeId),
       ),
     );
   }
@@ -1367,6 +1373,7 @@ class _HakemRevealState extends State<_HakemReveal> {
                   child: CardFace(
                     card: last6[i].card,
                     w: cw,
+                    themeId: widget.mv.seats[seat].cardBack,
                     legal: done &&
                         last6[i].card.r == 14 &&
                         seat == g.hakem,

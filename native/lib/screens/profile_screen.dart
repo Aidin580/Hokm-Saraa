@@ -215,8 +215,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         shape: BoxShape.circle,
                         border: Border.all(color: GameColors.gold2),
                       ),
-                      child: Text(shopItemById[b]?.emoji ?? '✦',
-                          style: TextStyle(fontSize: 18, height: 1)),
+                      child: ClipOval(
+                        child: Image.asset(
+                          'assets/badges/$b.webp',
+                          width: 36,
+                          height: 36,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Center(
+                            child: Text(shopItemById[b]?.emoji ?? '✦',
+                                style: TextStyle(fontSize: 18, height: 1)),
+                          ),
+                        ),
+                      ),
                     ),
                     if (b != p.badges.last) SizedBox(width: 6),
                   ],
