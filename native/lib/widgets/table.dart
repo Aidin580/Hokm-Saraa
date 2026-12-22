@@ -313,13 +313,13 @@ class _TableViewState extends State<TableView> {
                                           fontSize: 11,
                                           color: Color(0xB3FFFFFF),
                                           height: 1.2)),
-                                  Text('دست‌ها $tricksUsFix',
+                                  Text(
+                                      'دست‌ها ${faNum(tricksUs)} – ${faNum(tricksThem)}',
                                       style: const TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.bold,
                                           color: Color(0xB3FFFFFF),
-                                          height: 1.2))
-                                      .withNum(tricksUs, tricksThem),
+                                          height: 1.2)),
                                 ],
                               ),
                               const SizedBox(width: 12),
@@ -535,7 +535,7 @@ class _TableViewState extends State<TableView> {
                             horizontal: 8, vertical: 6),
                         minHeight: 0,
                         fontSize: 12,
-                        child: Text(quickChatText(q),
+                        child: Text(quickChatText(q.$1),
                             maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
                   ],
@@ -1316,7 +1316,7 @@ class _HakemRevealState extends State<_HakemReveal> {
 
   @override
   Widget build(BuildContext context) {
-    final mv = widget.model.widget;
+    final mv = widget.mv;
     final g = mv.game;
     final done = _idx >= _reveal.length;
     final hk = mv.seats[g.hakem];
