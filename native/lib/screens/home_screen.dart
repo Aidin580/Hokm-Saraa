@@ -6,12 +6,14 @@ import '../core/api_client.dart';
 import '../core/game_audio.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../game/hokm_ai.dart';
 import '../widgets/avatar_widget.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/game_background.dart';
 import '../widgets/rewarded_ad.dart';
 import '../widgets/ui_kit.dart';
 import 'lobby_screen.dart';
+import 'match_screen.dart';
 import 'offline_setup_screen.dart';
 import 'online_match_screen.dart';
 import 'online_setup_screen.dart';
@@ -394,7 +396,11 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Widget _offlineMatchRoute(Me me, int len, dynamic level) {
-    return OfflineMatchRoute(me: me, length: len, level: level);
+    return OfflineMatchScreen(
+      me: me,
+      handsLength: len,
+      level: level as AiLevel,
+    );
   }
 
   Widget _floatingLogo() {

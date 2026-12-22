@@ -42,12 +42,15 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
   int _len = 3;
   AiLevel _level = AiLevel.medium;
   bool _busy = false;
+  int? _coinsOverride;
+
+  int get _effCoins => _coinsOverride ?? widget.me.coins;
 
   int get _fee => widget.cfg?.offlineFee ?? 75;
   int get _pending =>
       widget.api.prefs.getStringList('hs_pending_offline')?.length ?? 0;
   int get _balance =>
-      widget.me.coins - (widget.online ? 0 : _pending * _fee);
+      _effCoins - (widget.online ? 0 : _pending * _fee);
 
   String _newId() {
     final raw =
@@ -80,10 +83,10 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
         final prefs = widget.api.prefs;
         final list = prefs.getStringList('hs_pending_offline') ?? [];
         await prefs.setStringList('hs_pending_offline', [...list, id]);
-        final newCoins = (widget.me.coins - _fee).clamp(0, 1 << 62);
+        final newCoins = (_effCoins - _fee).clamp(0, 1 << 62);
         me = widget.me.copyWith(coins: newCoins);
         widget.onCoinsChanged(newCoins);
-        if (mounted) setState(() {});
+        if (mounted) setState(() => _coinsOverride = newCoins);
       } else {
         if (mounted) {
           toastErr(errorFa(e.code));
@@ -196,7 +199,13 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
                               placement: 'lowcoins',
                               cfg: widget.cfg,
                               onRewarded: () async {
-                                Navigator.of(context).pop();
+                                try {
+                                  final fresh = await widget.api.fetchMe();
+                                  if (!mounted) return;
+                                  setState(() =>
+                                      _coinsOverride = fresh.me.coins);
+                                  widget.onCoinsChanged(fresh.me.coins);
+                                } catch (_) {}
                               },
                             ),
                           ],

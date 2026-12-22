@@ -37,10 +37,17 @@ class OnlineSetupScreen extends StatefulWidget {
 class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
   int _len = 3;
   bool _busy = false;
+  late Me _me;
+
+  @override
+  void initState() {
+    super.initState();
+    _me = widget.me;
+  }
 
   bool get _restricted =>
-      (widget.me.onlineBanUntil?.isNotEmpty ?? false) ||
-      (widget.me.restrictedUntil?.isNotEmpty ?? false);
+      (_me.onlineBanUntil?.isNotEmpty ?? false) ||
+      (_me.restrictedUntil?.isNotEmpty ?? false);
 
   Future<void> _join(String action, int length) async {
     setState(() => _busy = true);
@@ -49,6 +56,7 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
           .lobbyAction({'action': action, 'length': length});
       try {
         final result = await widget.api.fetchMe();
+        if (mounted) setState(() => _me = result.me);
         widget.onMeChanged(result.me);
       } catch (_) {}
       if (!mounted) return;
@@ -88,7 +96,7 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
         child: ScreenScaffold(
           title: 'میزهای آنلاین',
           onBack: () => Navigator.of(context).pop(),
-          right: CoinsChip(coins: widget.me.coins),
+          right: CoinsChip(coins: _me.coins),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -111,7 +119,7 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
                 _lengthCard(l, fees['$l'] ?? 100),
                 const SizedBox(height: 12),
               ],
-              if (widget.me.coins < minFee) ...[
+              if (_me.coins < minFee) ...[
                 const SizedBox(height: 4),
                 PopIn(
                   child: Container(
@@ -162,14 +170,14 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
   }
 
   String _restrictedDate() {
-    final raw = widget.me.onlineBanUntil ?? widget.me.restrictedUntil ?? '';
+    final raw = _me.onlineBanUntil ?? _me.restrictedUntil ?? '';
     final d = parseServerDate(raw);
     return d == null ? '' : faDateTime(d);
   }
 
   Widget _lengthCard(int l, int fee) {
     final selected = _len == l;
-    final can = widget.me.coins >= fee && !_restricted;
+    final can = _me.coins >= fee && !_restricted;
     return SlideUpIn(
       child: GestureDetector(
         onTap: () => setState(() => _len = l),

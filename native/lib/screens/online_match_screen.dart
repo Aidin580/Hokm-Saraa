@@ -326,7 +326,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
                   chat: _chat,
                   canResume: _canResume,
                   showChat: true,
-                  onPlay: (c) => _act({'type': 'play', 'card': c.id}),
+                  onPlay: (c) => _act({'type': 'play', 'card': (c as dynamic).id}),
                   onTrump: (s) => _act({'type': 'trump', 'suit': s.letter}),
                   onProfile: (seat) {
                     final pid = _seats[seat].publicId;
