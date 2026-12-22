@@ -120,6 +120,9 @@ jobs:
   build-native:
     if: ${{ inputs.flavor == 'native' }}
     runs-on: ubuntu-latest
+    outputs:
+      smoke-diag: ${{ steps.smoke.outputs.diag }}
+      smoke-dex: ${{ steps.smoke.outputs.dex }}
     steps:
       - uses: actions/checkout@v4
 
@@ -260,6 +263,7 @@ jobs:
       # Launch the just-built APK on an emulator and dump the log —
       # if the app dies on startup, the exact stack trace lands in the run log.
       - name: Smoke-test launch on emulator (crash log capture)
+        id: smoke
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -270,32 +274,21 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             echo "--- dex check for MainActivity ---"
-            "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" dex packages native/build/app/outputs/flutter-apk/app-release.apk 2>/dev/null | grep -i MainActivity || echo "apkanalyzer unavailable or no MainActivity in dex"
+            "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" dex packages native/build/app/outputs/flutter-apk/app-release.apk 2>/dev/null | grep -i MainActivity > /tmp/dex.txt || echo "no MainActivity in dex" > /tmp/dex.txt
+            cat /tmp/dex.txt
+            { echo "dex<<EOF"; cat /tmp/dex.txt; echo "EOF"; } >> "$GITHUB_OUTPUT"
             adb install -r native/build/app/outputs/flutter-apk/app-release.apk || true
-            adb shell pm dump ir.hokmsara.game | grep -i -m2 -A2 MainActivity || true
             adb shell am start -W -n ir.hokmsara.game/.MainActivity || true
             sleep 20
             echo "--- process check ---"
             if adb shell pidof ir.hokmsara.game > /dev/null; then
               echo "APP RUNNING"
+              { echo "diag<<EOF"; echo "APP RUNNING"; echo "EOF"; } >> "$GITHUB_OUTPUT"
             else
               echo "APP EXITED"
               echo "--- crash log ---"
               adb logcat -d AndroidRuntime:E flutter:V System.err:V *:S | tee /tmp/smoke.log | tail -n 250
+              { echo "diag<<EOF"; grep -E "FATAL|Caused by|AndroidRuntime|flutter|Exception|Error" /tmp/smoke.log | head -40 || true; echo "EOF"; } >> "$GITHUB_OUTPUT"
               exit 1
             fi
 
-      # On any failure, file a GitHub issue with the log tails
-      # (readable via the API even when run logs cannot be downloaded).
-      - name: Report failure logs to issue
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          {
-            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-            echo "--- apk build log (tail) ---"; tail -n 120 /tmp/apk-build.log 2>/dev/null
-            echo "--- aab build log (tail) ---"; tail -n 60 /tmp/aab-build.log 2>/dev/null
-            echo "--- smoke logcat (tail) ---"; tail -n 150 /tmp/smoke.log 2>/dev/null
-          } > /tmp/failure.txt
-          gh issue create --repo "${{ github.repository }}" --title "native CI failure (run ${{ github.run_id }})" --body-file /tmp/failure.txt || true
