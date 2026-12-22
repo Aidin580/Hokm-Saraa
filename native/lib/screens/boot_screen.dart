@@ -254,6 +254,15 @@ class _BootScreenState extends State<BootScreen> {
                 ? _buildSplash()
                 : _buildBlocker(_blocker!),
           ),
+          // App version pinned to the bottom-left corner (always
+          // visible on splash and blocker screens).
+          Positioned(
+            left: 14,
+            bottom: 12 + MediaQuery.paddingOf(context).bottom,
+            child: Text('v$appVersion',
+                style:
+                    TextStyle(fontSize: 11, color: Color(0x8CFFFFFF))),
+          ),
         ],
       ),
     );
