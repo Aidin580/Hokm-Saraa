@@ -13,14 +13,15 @@ import '../widgets/dialogs.dart';
 import '../widgets/game_background.dart';
 import '../widgets/table.dart';
 import 'result_screen.dart';
+import '../core/strings.dart';
 
-const _botPool = <(String, String)>[
-  ('بهرام', 'av_wolf'),
-  ('شیرین', 'av_owl'),
-  ('آرش', 'av_bear'),
-  ('نیلوفر', 'av_cat'),
-  ('کاوه', 'av_lion'),
-  ('مهرناز', 'av_eagle'),
+List<(String, String)> get _botPool => <(String, String)>[
+  (s('name_bahram'), 'av_wolf'),
+  (s('name_shirin'), 'av_owl'),
+  (s('name_arash'), 'av_bear'),
+  (s('name_niloufar'), 'av_cat'),
+  (s('name_kaveh'), 'av_lion'),
+  (s('name_mehrnaz'), 'av_eagle'),
 ];
 
 /// Offline match vs 3 AI (web OfflineMatch + useOfflineMatch): human is
@@ -32,7 +33,7 @@ class OfflineMatchScreen extends StatefulWidget {
   final AiLevel level;
   final VoidCallback? onProfileSelf;
 
-  const OfflineMatchScreen({
+  OfflineMatchScreen({
     super.key,
     required this.me,
     required this.handsLength,
@@ -93,7 +94,7 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
   void initState() {
     super.initState();
     _newGame();
-    _timer = Timer.periodic(const Duration(milliseconds: 120), _tick);
+    _timer = Timer.periodic(Duration(milliseconds: 120), _tick);
   }
 
   @override
@@ -111,19 +112,19 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
       if (s.phase == Phase.trickDone) {
         resolveTrick(s);
         if (s.phase == Phase.handDone) {
-          _pauseUntil = now.add(const Duration(milliseconds: 4500));
+          _pauseUntil = now.add(Duration(milliseconds: 4500));
         } else if (s.phase == Phase.matchDone) {
-          _pauseUntil = now.add(const Duration(milliseconds: 2200));
+          _pauseUntil = now.add(Duration(milliseconds: 2200));
         }
       } else if (s.phase == Phase.handDone) {
         nextHand(s);
-        _pauseUntil = now.add(const Duration(milliseconds: 2600));
+        _pauseUntil = now.add(Duration(milliseconds: 2600));
       } else if (s.phase == Phase.matchDone) {
         _finished = true;
       } else if (s.phase == Phase.trump) {
         if (s.hakem == 0) return; // waiting for the player
         chooseTrump(s, s.hakem, aiTrump(s.hands[s.hakem], widget.level));
-        _pauseUntil = now.add(const Duration(milliseconds: 1800));
+        _pauseUntil = now.add(Duration(milliseconds: 1800));
       } else if (s.phase == Phase.play) {
         if (s.turn == 0 || s.turn == -1) return;
         playCard(s, s.turn, aiPlay(viewFor(s, s.turn), widget.level));
@@ -160,7 +161,7 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
     } catch (_) {
       return;
     }
-    _pauseUntil = DateTime.now().add(const Duration(milliseconds: 1800));
+    _pauseUntil = DateTime.now().add(Duration(milliseconds: 1800));
     setState(() {});
   }
 
@@ -196,6 +197,7 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     if (_finished) {
       return ResultScreen(
         result: _result(),
@@ -210,10 +212,10 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
     final felt = <(Color, Color)>[
       (
         feltItem == null
-            ? const Color(0xFF1C7A52)
+            ? Color(0xFF1C7A52)
             : parseHexColor(feltItem.color1),
         feltItem == null
-            ? const Color(0xFF0D4A30)
+            ? Color(0xFF0D4A30)
             : parseHexColor(feltItem.color2),
       )
     ];
@@ -221,7 +223,7 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
       child: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 512),
+            constraints: BoxConstraints(maxWidth: 512),
             child: TableView(
               you: 0,
               game: viewFor(_st, 0),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'strings.dart';
+
 /// Colors and decorations mirrored exactly from the web version
 /// (src/app/globals.css: --gold, --gold-2, --line, .panel, .btn-*).
 abstract final class GameColors {
@@ -53,6 +55,17 @@ ThemeData buildGameTheme() {
     colorScheme: scheme,
     scaffoldBackgroundColor: GameColors.bg,
     fontFamily: 'Vazirmatn',
+    // Explicit text colors: colorless Texts must render warm-white.
+    // (Root-causing the red-label bug: with no textTheme and no color in
+    // the app-wide DefaultTextStyle, every Text without an explicit
+    // color rendered RED on device.)
+    textTheme: Typography.material2021()
+        .englishLike2021
+        .apply(
+          bodyColor: GameColors.textMain,
+          displayColor: GameColors.textMain,
+          fontFamily: 'Vazirmatn',
+        ),
     useMaterial3: true,
     // Web screens fade/slide in (.anim-fade/.anim-up), never the stock
     // Android slide — fade-up also avoids full-screen raster churn
@@ -91,6 +104,16 @@ BoxDecoration panelDecoration({bool highlighted = false}) {
 
 /// Persian digits with thousands separators (mirrors web `n()` helper).
 String faNum(num value) {
+  if (!AppLang.isFa) {
+    final neg = value < 0;
+    final raw = value.abs().toInt().toString();
+    final buf = StringBuffer();
+    for (var i = 0; i < raw.length; i++) {
+      if (i > 0 && (raw.length - i) % 3 == 0) buf.write(',');
+      buf.write(raw[i]);
+    }
+    return neg ? '-$buf' : '$buf';
+  }
   final neg = value < 0;
   final raw = value.abs().toInt().toString();
   final buf = StringBuffer();
@@ -159,6 +182,15 @@ bool _isJalaliLeap(int jy) {
 /// Full fa-IR date+time like «۲۱ آذر ۱۴۰۵، ۱۹:۰۸» (Tehran).
 String faDateTime(DateTime instant) {
   final t = instant.toUtc().add(const Duration(hours: 3, minutes: 30));
+  if (!AppLang.isFa) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    final hh = t.hour.toString().padLeft(2, '0');
+    final mm = t.minute.toString().padLeft(2, '0');
+    return '${months[t.month - 1]} ${t.day}, ${t.year}, $hh:$mm';
+  }
   final j = _toJalali(instant);
   final hh = faNum(t.hour);
   final mm = t.minute.toString().padLeft(2, '0');

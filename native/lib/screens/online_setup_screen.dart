@@ -9,6 +9,7 @@ import '../core/theme.dart';
 import '../widgets/game_background.dart';
 import '../widgets/rewarded_ad.dart';
 import '../widgets/ui_kit.dart';
+import '../core/strings.dart';
 
 /// Online tables (web OnlineSetup): three length cards with entry fee /
 /// prize, quick-match and create-lobby actions, low-coins ad panel.
@@ -20,7 +21,7 @@ class OnlineSetupScreen extends StatefulWidget {
   final void Function(int matchId) onJoinMatch;
   final VoidCallback onOpenLobby;
 
-  const OnlineSetupScreen({
+  OnlineSetupScreen({
     super.key,
     required this.api,
     required this.me,
@@ -85,6 +86,7 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     final cfg = widget.cfg!;
     final fees = cfg.entryFee;
     final minFee = fees.values.isEmpty
@@ -94,7 +96,7 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
     return GameBackground(
       child: SafeArea(
         child: ScreenScaffold(
-          title: 'میزهای آنلاین',
+          title: s('onlineTables'),
           onBack: () => Navigator.of(context).pop(),
           right: CoinsChip(coins: _me.coins),
           child: Column(
@@ -102,30 +104,30 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
             children: [
               if (_restricted) ...[
                 Container(
-                  margin: const EdgeInsets.only(bottom: 12),
+                  margin: EdgeInsets.only(bottom: 12),
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF5B1D1D),
+                    color: Color(0xFF5B1D1D),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    '⛔ بازی آنلاین تا ${_restrictedDate()} محدود است',
-                    style: const TextStyle(fontSize: 14),
+                    sf('n_online_restricted', [_restrictedDate()]),
+                    style: TextStyle(fontSize: 14),
                   ),
                 ),
               ],
               for (final l in [3, 5, 7]) ...[
                 _lengthCard(l, fees['$l'] ?? 100),
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
               ],
               if (_me.coins < minFee) ...[
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
                 PopIn(
                   child: Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0x40000000),
+                      color: Color(0x40000000),
                       borderRadius: BorderRadius.circular(16),
                       border:
                           Border.all(color: GameColors.gold.withAlpha(102)),
@@ -133,14 +135,14 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
                     child: Column(
                       children: [
                         Text(
-                          'سکه‌ی کافی برای بازی نداری. با دیدن یک تبلیغ کوتاه ${faNum(cfg?.adReward ?? 150)} سکه بگیر.',
+                          sf('low_coins_ad', [faNum(cfg?.adReward ?? 150)]),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 12,
                               color: Color(0xBFFFFFFF),
                               height: 1.7),
                         ),
-                        const SizedBox(height: 8),
+                        SizedBox(height: 8),
                         RewardedAdGoldButton(
                           api: widget.api,
                           placement: 'lowcoins',
@@ -158,8 +160,8 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 16),
-              const Text('صندلی‌های خالی توسط مچ‌میکینگ پر می‌شود',
+              SizedBox(height: 16),
+              Text(s('fillAI'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12, color: Color(0x80FFFFFF))),
             ],
@@ -182,7 +184,7 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
       child: GestureDetector(
         onTap: () => setState(() => _len = l),
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(16),
           decoration: panelDecoration(highlighted: selected),
           child: Column(
             children: [
@@ -193,12 +195,12 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${faNum(l)} دست',
-                          style: const TextStyle(
+                      Text(sf('hands_n', [faNum(l)]),
+                          style: TextStyle(
                               fontSize: 20, fontWeight: FontWeight.w900)),
-                      const SizedBox(height: 2),
-                      Text('اولین به ${faNum(((l + 1) / 2).ceil())}',
-                          style: const TextStyle(
+                      SizedBox(height: 2),
+                      Text(sf('first_to', [faNum(((l + 1) / 2).ceil())]),
+                          style: TextStyle(
                               fontSize: 12, color: Color(0x99FFFFFF))),
                     ],
                   ),
@@ -208,41 +210,41 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Text('ورودی: ',
+                          Text(s('entry_prefix'),
                               style: TextStyle(fontSize: 14)),
                           Text(faNum(fee),
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.bold,
                                   color: GameColors.gold)),
-                          const SizedBox(width: 4),
-                          const Coin(),
+                          SizedBox(width: 4),
+                          Coin(),
                         ],
                       ),
-                      const SizedBox(height: 2),
-                      Text('هر برنده ${faNum(fee * 2)} سکه می‌گیرد',
-                          style: const TextStyle(
+                      SizedBox(height: 2),
+                      Text(sf('each_winner', [faNum(fee * 2)]),
+                          style: TextStyle(
                               fontSize: 12, color: Color(0xFF7BE0A8))),
                     ],
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
                     child: GameButton.gold(
                       fontSize: 14,
                       onPressed: (can && !_busy) ? () => _join('quick', l) : null,
-                      child: Text(can ? '⚡ بازی سریع' : 'سکه کافی نیست'),
+                      child: Text(can ? s('quick_game') : s('err_insufficient_coins')),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: 8),
                   Expanded(
                     child: GameButton.ghost(
                       fontSize: 14,
                       onPressed: (can && !_busy) ? () => _join('create', l) : null,
-                      child: const Text('👥 بازی با دوستان'),
+                      child: Text(s('play_friends')),
                     ),
                   ),
                 ],

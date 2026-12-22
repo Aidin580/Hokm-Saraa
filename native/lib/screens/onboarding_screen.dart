@@ -10,6 +10,7 @@ import '../core/theme.dart';
 import '../widgets/avatar_widget.dart';
 import '../widgets/game_background.dart';
 import '../widgets/ui_kit.dart';
+import '../core/strings.dart';
 
 /// Guest onboarding + account login, mirroring web Onboarding
 /// (Boot.tsx): username availability check (debounced 350ms), free
@@ -18,7 +19,7 @@ class OnboardingScreen extends StatefulWidget {
   final ApiClient api;
   final void Function(Me me) onDone;
 
-  const OnboardingScreen({super.key, required this.api, required this.onDone});
+  OnboardingScreen({super.key, required this.api, required this.onDone});
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -56,7 +57,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
     final my = ++_seq;
     setState(() => _nameState = 'checking');
-    _debounce = Timer(const Duration(milliseconds: 350), () async {
+    _debounce = Timer(Duration(milliseconds: 350), () async {
       try {
         final available = await widget.api.checkUsername(name);
         if (!mounted || my != _seq) return;
@@ -107,11 +108,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final email = _emailCtrl.text.trim();
     final pw = _pwCtrl.text;
     if (!email.contains('@') || email.length < 5) {
-      setState(() => _msg = 'ایمیل نامعتبر');
+      setState(() => _msg = s('bad_email'));
       return;
     }
     if (pw.length < 8) {
-      setState(() => _msg = 'گذرواژه کوتاه است');
+      setState(() => _msg = s('weak_password'));
       return;
     }
     setState(() {
@@ -137,32 +138,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _label(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
+        padding: EdgeInsets.only(bottom: 8),
         child: Text(text,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
                 color: Color(0xCCFFFFFF))),
       );
 
   Widget _statusLine() {
-    Widget content = const SizedBox(height: 20);
+    Widget content = SizedBox(height: 20);
     if (_nameState == 'checking') {
-      content = const Align(
+      content = Align(
         alignment: AlignmentDirectional.centerStart,
         child: Text('…', style: TextStyle(color: Color(0x80FFFFFF))),
       );
     } else if (_nameState == 'ok') {
-      content = const Align(
+      content = Align(
         alignment: AlignmentDirectional.centerStart,
-        child: Text('✓ قابل استفاده',
+        child: Text(s('usable_mark'),
             style: TextStyle(fontSize: 12, color: Color(0xFF7BE0A8))),
       );
     } else if (_nameState != 'idle') {
       content = Align(
         alignment: AlignmentDirectional.centerStart,
         child: Text('✗ ${errorFa(_nameState)}',
-            style: const TextStyle(fontSize: 12, color: Color(0xFFFF8F86))),
+            style: TextStyle(fontSize: 12, color: Color(0xFFFF8F86))),
       );
     }
     return SizedBox(height: 20, child: content);
@@ -170,15 +171,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     final freeAvatars =
         catalog.where((i) => i.free && i.type == 'avatar').toList();
     return GameBackground(
       child: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 448),
+            constraints: BoxConstraints(maxWidth: 448),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: EdgeInsets.all(20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -189,60 +191,60 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         'assets/art/logo.webp',
                         width: 120,
                         filterQuality: FilterQuality.medium,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        errorBuilder: (_, __, ___) => SizedBox.shrink(),
                       ),
-                      const SizedBox.shrink(),
+                      SizedBox.shrink(),
                     ],
                   ),
-                  const SizedBox(height: 20),
+                  SizedBox(height: 20),
                   if (!_loginMode)
                     SlideUpIn(
                       child: Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.all(20),
+                        padding: EdgeInsets.all(20),
                         decoration: panelDecoration(),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            _label('نام کاربری خود را انتخاب کنید'),
-                            TextField(spellCheckConfiguration: const SpellCheckConfiguration.disabled(), 
+                            _label(s('chooseName')),
+                            TextField(spellCheckConfiguration: SpellCheckConfiguration.disabled(), 
                               controller: _nameCtrl,
                               maxLength: 16,
                               enableSuggestions: false,
                               autocorrect: false,
                               onChanged: _onNameChanged,
-                              decoration: gameInputDecoration('نام کاربری',
-                                  padding: const EdgeInsets.symmetric(
+                              decoration: gameInputDecoration(s('username'),
+                                  padding: EdgeInsets.symmetric(
                                       horizontal: 16, vertical: 12)),
-                              style: const TextStyle(fontSize: 18),
+                              style: TextStyle(fontSize: 18),
                             ),
-                            const SizedBox(height: 4),
+                            SizedBox(height: 4),
                             _statusLine(),
-                            const SizedBox(height: 12),
-                            _label('آواتار خود را انتخاب کنید'),
+                            SizedBox(height: 12),
+                            _label(s('chooseAvatar')),
                             Row(
                               children: [
                                 for (final a in freeAvatars) ...[
                                   Expanded(child: _avatarCard(a)),
                                   if (a != freeAvatars.last)
-                                    const SizedBox(width: 12),
+                                    SizedBox(width: 12),
                                 ],
                               ],
                             ),
-                            const SizedBox(height: 20),
-                            const Text(
-                              'یک حساب مهمان روی این دستگاه ساخته می‌شود. برای حفظ پیشرفت هنگام تعویض گوشی، در تنظیمات حساب ایمیلی را متصل کنید؛ بدون اتصال، با گم‌شدن دستگاه امکان بازیابی وجود ندارد.',
+                            SizedBox(height: 20),
+                            Text(
+                              s('guestNote'),
                               style: TextStyle(
                                   fontSize: 12,
                                   height: 1.7,
                                   color: Color(0x8CFFFFFF)),
                             ),
-                            const SizedBox(height: 12),
+                            SizedBox(height: 12),
                             if (_msg.isNotEmpty)
                               Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
+                                padding: EdgeInsets.only(bottom: 12),
                                 child: Text(_msg,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         fontSize: 14,
                                         color: Color(0xFFFF8F86))),
                               ),
@@ -252,14 +254,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               onPressed:
                                   (_nameState == 'ok' && !_busy) ? _submitGuest : null,
                               child: _busy
-                                  ? const GameSpinner(size: 22)
-                                  : const Text('شروع بازی'),
+                                  ? GameSpinner(size: 22)
+                                  : Text(s('start')),
                             ),
-                            const SizedBox(height: 12),
+                            SizedBox(height: 12),
                             GestureDetector(
                               onTap: () =>
                                   setState(() => _loginMode = true),
-                              child: const Text('قبلاً حساب دارم',
+                              child: Text(s('loginExisting'),
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                       fontSize: 14,
@@ -274,55 +276,55 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     SlideUpIn(
                       child: Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.all(20),
+                        padding: EdgeInsets.all(20),
                         decoration: panelDecoration(),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Directionality(
                               textDirection: TextDirection.ltr,
-                              child: TextField(spellCheckConfiguration: const SpellCheckConfiguration.disabled(), 
+                              child: TextField(spellCheckConfiguration: SpellCheckConfiguration.disabled(), 
                                 controller: _emailCtrl,
                                 enableSuggestions: false,
                                 autocorrect: false,
                                 keyboardType: TextInputType.emailAddress,
-                                decoration: gameInputDecoration('ایمیل'),
+                                decoration: gameInputDecoration(s('email')),
                               ),
                             ),
-                            const SizedBox(height: 12),
+                            SizedBox(height: 12),
                             Directionality(
                               textDirection: TextDirection.ltr,
-                              child: TextField(spellCheckConfiguration: const SpellCheckConfiguration.disabled(), 
+                              child: TextField(spellCheckConfiguration: SpellCheckConfiguration.disabled(), 
                                 controller: _pwCtrl,
                                 enableSuggestions: false,
                                 autocorrect: false,
                                 obscureText: true,
                                 decoration:
-                                    gameInputDecoration('گذرواژه (حداقل ۸ نویسه)'),
+                                    gameInputDecoration(s('password')),
                               ),
                             ),
                             if (_msg.isNotEmpty) ...[
-                              const SizedBox(height: 12),
+                              SizedBox(height: 12),
                               Text(_msg,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 14,
                                       color: Color(0xFFFF8F86))),
                             ],
-                            const SizedBox(height: 16),
+                            SizedBox(height: 16),
                             GameButton.gold(
                               expand: true,
                               onPressed: _busy ? null : _submitLogin,
                               child: _busy
-                                  ? const GameSpinner(size: 22)
-                                  : const Text('ورود'),
+                                  ? GameSpinner(size: 22)
+                                  : Text(s('login')),
                             ),
-                            const SizedBox(height: 12),
+                            SizedBox(height: 12),
                             GestureDetector(
                               onTap: () => setState(() {
                                 _loginMode = false;
                                 _msg = '';
                               }),
-                              child: const Text('بازگشت',
+                              child: Text(s('back'),
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                       fontSize: 14,
@@ -350,18 +352,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         setState(() => _avatar = a.id);
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xB35A341D) : const Color(0x40000000),
+          color: selected ? Color(0xB35A341D) : Color(0x40000000),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected
                 ? GameColors.gold
-                : const Color(0x40B8893F),
+                : Color(0x40B8893F),
             width: 2,
           ),
           boxShadow: selected
-              ? const [
+              ? [
                   BoxShadow(
                       color: Color(0xFF160B05),
                       blurRadius: 0,
@@ -377,9 +379,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               child: Column(
                 children: [
                   AvatarWidget(avatar: a.id, frame: 'fr_basic', size: 84),
-                  const SizedBox(height: 20),
-                  Text(a.fa,
-                      style: const TextStyle(
+                  SizedBox(height: 20),
+                  Text(a.name,
+                      style: TextStyle(
                           fontSize: 14, fontWeight: FontWeight.bold)),
                 ],
               ),
@@ -392,11 +394,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   width: 24,
                   height: 24,
                   alignment: Alignment.center,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: GameColors.gold,
                     shape: BoxShape.circle,
                   ),
-                  child: const Text('✓',
+                  child: Text('✓',
                       style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w900,

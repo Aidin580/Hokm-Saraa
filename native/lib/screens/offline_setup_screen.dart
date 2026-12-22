@@ -12,6 +12,7 @@ import '../game/hokm_ai.dart';
 import '../widgets/game_background.dart';
 import '../widgets/rewarded_ad.dart';
 import '../widgets/ui_kit.dart';
+import '../core/strings.dart';
 
 /// Offline setup (web OfflineSetup): length + difficulty segmented
 /// controls, entry fee charged up front (queued locally when the
@@ -24,7 +25,7 @@ class OfflineSetupScreen extends StatefulWidget {
   final void Function(int coins) onCoinsChanged;
   final void Function(Me me, int length, AiLevel level) onStartMatch;
 
-  const OfflineSetupScreen({
+  OfflineSetupScreen({
     super.key,
     required this.api,
     required this.me,
@@ -109,76 +110,77 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     final enough = _balance >= _fee;
     return GameBackground(
       child: SafeArea(
         child: ScreenScaffold(
-          title: 'حالت آفلاین',
+          title: s('offlineMode'),
           onBack: () => Navigator.of(context).pop(),
           right: CoinsChip(coins: _balance),
           child: SlideUpIn(
             child: Container(
-              padding: const EdgeInsets.all(20),
+              padding: EdgeInsets.all(20),
               decoration: panelDecoration(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'تمرین در برابر ۳ بازیکن هوش مصنوعی. هزینه: ${faNum(_fee)} سکه. بدون سکه و امتیاز جایزه.',
-                    style: const TextStyle(
+                    sf('offline_practice_desc', [faNum(_fee)]),
+                    style: TextStyle(
                         fontSize: 14, color: Color(0xB3FFFFFF), height: 1.7),
                   ),
-                  const SizedBox(height: 20),
-                  const Text('طول بازی',
+                  SizedBox(height: 20),
+                  Text(s('matchLength'),
                       style: TextStyle(
                           fontSize: 14, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   Segmented<int>(
                     value: _len,
                     options: [
-                      (3, '${faNum(3)} دست'),
-                      (5, '${faNum(5)} دست'),
-                      (7, '${faNum(7)} دست'),
+                      (3, sf('hands_n', [faNum(3)])),
+                      (5, sf('hands_n', [faNum(5)])),
+                      (7, sf('hands_n', [faNum(7)])),
                     ],
                     onChange: (v) => setState(() => _len = v),
                   ),
-                  const SizedBox(height: 20),
-                  const Text('سختی',
+                  SizedBox(height: 20),
+                  Text(s('difficulty'),
                       style: TextStyle(
                           fontSize: 14, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   Segmented<AiLevel>(
                     value: _level,
-                    options: const [
-                      (AiLevel.easy, 'آسان'),
-                      (AiLevel.medium, 'متوسط'),
-                      (AiLevel.hard, 'سخت'),
+                    options: [
+                      (AiLevel.easy, s('easy')),
+                      (AiLevel.medium, s('medium')),
+                      (AiLevel.hard, s('hard')),
                     ],
                     onChange: (v) => setState(() => _level = v),
                   ),
                   if (_pending > 0) ...[
-                    const SizedBox(height: 12),
-                    Text('هزینه‌های آفلاین پس از اتصال همگام می‌شود (${faNum(_pending)})',
-                        style: const TextStyle(
+                    SizedBox(height: 12),
+                    Text(sf('offline_pending', [faNum(_pending)]),
+                        style: TextStyle(
                             fontSize: 12, color: Color(0x80FFFFFF))),
                   ],
-                  const SizedBox(height: 20),
+                  SizedBox(height: 20),
                   GameButton.green(
                     expand: true,
                     minHeight: 56,
                     fontSize: 18,
                     onPressed: (enough && !_busy) ? _start : null,
                     child: enough
-                        ? Text('شروع (${faNum(_fee)} سکه)')
-                        : const Text('سکه کافی نیست'),
+                        ? Text(sf('start_cost', [faNum(_fee)]))
+                        : Text(s('err_insufficient_coins')),
                   ),
                   if (!enough) ...[
-                    const SizedBox(height: 16),
+                    SizedBox(height: 16),
                     PopIn(
                       child: Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0x40000000),
+                          color: Color(0x40000000),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                               color: GameColors.gold.withAlpha(102)),
@@ -186,14 +188,14 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
                         child: Column(
                           children: [
                             Text(
-                              'سکه‌ی کافی برای بازی نداری. با دیدن یک تبلیغ کوتاه ${faNum(widget.cfg?.adReward ?? 150)} سکه بگیر.',
+                              sf('low_coins_ad', [faNum(widget.cfg?.adReward ?? 150)]),
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 12,
                                   color: Color(0xBFFFFFFF),
                                   height: 1.7),
                             ),
-                            const SizedBox(height: 8),
+                            SizedBox(height: 8),
                             RewardedAdGoldButton(
                               api: widget.api,
                               placement: 'lowcoins',

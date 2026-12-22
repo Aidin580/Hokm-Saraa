@@ -11,6 +11,7 @@ import 'avatar_widget.dart';
 import 'game_background.dart';
 import 'game_cards.dart';
 import 'ui_kit.dart';
+import '../core/strings.dart';
 
 /// Seat display info (web SeatInfo).
 class TableSeatInfo {
@@ -24,7 +25,7 @@ class TableSeatInfo {
   final bool ai; // AI currently controlling this seat
   final String cardBack;
 
-  const TableSeatInfo({
+  TableSeatInfo({
     required this.seat,
     required this.name,
     required this.avatar,
@@ -41,7 +42,7 @@ class ChatMsg {
   final int id;
   final int seat;
   final String code;
-  const ChatMsg(this.id, this.seat, this.code);
+  ChatMsg(this.id, this.seat, this.code);
 }
 
 int _rel(int seat, int you) => (seat - you + 4) % 4;
@@ -75,7 +76,7 @@ class TableView extends StatefulWidget {
   final VoidCallback? onResume;
   final bool showChat; // online only
 
-  const TableView({
+  TableView({
     super.key,
     required this.you,
     required this.game,
@@ -122,7 +123,7 @@ class _TableViewState extends State<TableView> {
   int _pHandNo = 0;
   Suit? _pTrump;
 
-  List<_Bubble> _bubbles = const [];
+  List<_Bubble> _bubbles = [];
   int? _lastChatId;
   bool _chatOpen = false;
   int _nowMs = DateTime.now().millisecondsSinceEpoch;
@@ -132,7 +133,7 @@ class _TableViewState extends State<TableView> {
     super.initState();
     _revealKey = widget.matchKey;
     if (widget.deadlineMs != null) {
-      _tickTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      _tickTimer = Timer.periodic(Duration(milliseconds: 100), (_) {
         if (mounted) setState(() => _nowMs = DateTime.now().millisecondsSinceEpoch);
       });
     }
@@ -150,7 +151,7 @@ class _TableViewState extends State<TableView> {
     if (g.phase == Phase.trickDone && _pPhase != Phase.trickDone) {
       setState(() => _collecting = false);
       _collectTimer?.cancel();
-      _collectTimer = Timer(const Duration(milliseconds: 650), () {
+      _collectTimer = Timer(Duration(milliseconds: 650), () {
         if (!mounted) return;
         setState(() => _collecting = true);
         GameAudio.collect();
@@ -176,7 +177,7 @@ class _TableViewState extends State<TableView> {
     _pTrump = g.trump;
 
     // chat bubbles
-    final ch = widget.chat ?? const <ChatMsg>[];
+    final ch = widget.chat ?? <ChatMsg>[];
     if (_lastChatId == null) {
       _lastChatId = ch.isEmpty ? 0 : ch.last.id;
     } else {
@@ -191,7 +192,7 @@ class _TableViewState extends State<TableView> {
             .toList();
         setState(() => _bubbles = [..._bubbles, ...add]);
         final ids = add.map((a) => a.id).toSet();
-        Timer(const Duration(milliseconds: 3300), () {
+        Timer(Duration(milliseconds: 3300), () {
           if (mounted) {
             setState(() =>
                 _bubbles = _bubbles.where((b) => !ids.contains(b.id)).toList());
@@ -201,7 +202,7 @@ class _TableViewState extends State<TableView> {
     }
     // deadline ticker lifecycle
     if (widget.deadlineMs != null && _tickTimer == null) {
-      _tickTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      _tickTimer = Timer.periodic(Duration(milliseconds: 100), (_) {
         if (mounted) setState(() => _nowMs = DateTime.now().millisecondsSinceEpoch);
       });
     } else if (widget.deadlineMs == null && _tickTimer != null) {
@@ -219,6 +220,7 @@ class _TableViewState extends State<TableView> {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     final g = widget.game;
     final you = widget.you;
     final myTeam = teamOf(you);
@@ -252,7 +254,7 @@ class _TableViewState extends State<TableView> {
         final tw = math.min(62.0, w * 0.15);
         final (f1, f2) = widget.felt2.isNotEmpty
             ? widget.felt2.first
-            : (const Color(0xFF1C7A52), const Color(0xFF0D4A30));
+            : (Color(0xFF1C7A52), Color(0xFF0D4A30));
 
         final tricksUs = g.tricksWon[myTeam];
         final tricksThem = g.tricksWon[1 - myTeam];
@@ -263,7 +265,7 @@ class _TableViewState extends State<TableView> {
               children: [
                 // ---- top bar (dir ltr) ----
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                  padding: EdgeInsets.fromLTRB(12, 12, 12, 0),
                   child: Directionality(
                     textDirection: TextDirection.ltr,
                     child: Row(
@@ -274,14 +276,14 @@ class _TableViewState extends State<TableView> {
                             GameAudio.click();
                             widget.onMenu();
                           },
-                          padding: const EdgeInsets.symmetric(
+                          padding: EdgeInsets.symmetric(
                               horizontal: 12, vertical: 8),
                           minHeight: 0,
                           fontSize: 18,
-                          child: const Text('☰', style: TextStyle(height: 1)),
+                          child: Text('☰', style: TextStyle(height: 1)),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(
+                          padding: EdgeInsets.symmetric(
                               horizontal: 16, vertical: 6),
                           decoration: panelDecoration().copyWith(
                             borderRadius: BorderRadius.circular(16),
@@ -292,46 +294,46 @@ class _TableViewState extends State<TableView> {
                               Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Text('ما',
+                                  Text(s('us'),
                                       style: TextStyle(
                                           fontSize: 10,
                                           color: Color(0x99FFFFFF))),
                                   Text(faNum(g.handsWon[myTeam]),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           fontSize: 20,
                                           fontWeight: FontWeight.w900,
                                           color: GameColors.gold,
                                           height: 1.1)),
                                 ],
                               ),
-                              const SizedBox(width: 12),
+                              SizedBox(width: 12),
                               Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text('اولین به ${faNum(g.target)}',
-                                      style: const TextStyle(
+                                  Text(sf('first_to', [faNum(g.target)]),
+                                      style: TextStyle(
                                           fontSize: 11,
                                           color: Color(0xB3FFFFFF),
                                           height: 1.2)),
                                   Text(
-                                      'دست‌ها ${faNum(tricksUs)} – ${faNum(tricksThem)}',
-                                      style: const TextStyle(
+                                      sf('hands_score', [faNum(tricksUs), faNum(tricksThem)]),
+                                      style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.bold,
                                           color: Color(0xB3FFFFFF),
                                           height: 1.2)),
                                 ],
                               ),
-                              const SizedBox(width: 12),
+                              SizedBox(width: 12),
                               Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Text('آن‌ها',
+                                  Text(s('them'),
                                       style: TextStyle(
                                           fontSize: 10,
                                           color: Color(0x99FFFFFF))),
                                   Text(faNum(g.handsWon[1 - myTeam]),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           fontSize: 20,
                                           fontWeight: FontWeight.w900,
                                           height: 1.1)),
@@ -347,7 +349,7 @@ class _TableViewState extends State<TableView> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(16),
-                            boxShadow: const [
+                            boxShadow: [
                               BoxShadow(
                                   color: Color(0x40000000),
                                   blurRadius: 4,
@@ -355,7 +357,7 @@ class _TableViewState extends State<TableView> {
                             ],
                           ),
                           child: g.trump == null
-                              ? const Text('؟',
+                              ? Text(s('ui_qmark'),
                                   style: TextStyle(
                                       fontSize: 24,
                                       fontWeight: FontWeight.w900,
@@ -370,7 +372,7 @@ class _TableViewState extends State<TableView> {
                 // ---- felt ----
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                    padding: EdgeInsets.fromLTRB(8, 8, 8, 4),
                     child: _felt(context, f1: f1, f2: f2, tw: tw,
                         turnSeat: turnSeat, frac: frac, showReveal: showReveal,
                         trumpPick: trumpPick),
@@ -380,18 +382,18 @@ class _TableViewState extends State<TableView> {
                 // ---- AI takeover banner ----
                 if (widget.seats[you].ai && g.phase != Phase.matchDone)
                   Container(
-                    margin: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                    margin: EdgeInsets.fromLTRB(12, 0, 12, 4),
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
                       color: GameColors.aiBg,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0x805FBF8F)),
+                      border: Border.all(color: Color(0x805FBF8F)),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('🤖 هوش مصنوعی به جای شما بازی می‌کند',
+                        Text(s('ai_playing_for_you'),
                             style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
@@ -399,11 +401,11 @@ class _TableViewState extends State<TableView> {
                         if (widget.canResume && widget.onResume != null)
                           GameButton.gold(
                             onPressed: widget.onResume,
-                            padding: const EdgeInsets.symmetric(
+                            padding: EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 4),
                             minHeight: 0,
                             fontSize: 12,
-                            child: const Text('پس‌گرفتن کنترل'),
+                            child: Text(s('takeBack')),
                           ),
                       ],
                     ),
@@ -413,13 +415,13 @@ class _TableViewState extends State<TableView> {
                 Container(
                   constraints:
                       BoxConstraints(minHeight: cw * 1.42 + 34),
-                  padding: const EdgeInsets.fromLTRB(0, 4, 0, 12),
+                  padding: EdgeInsets.fromLTRB(0, 4, 0, 12),
                   child: Column(
                     children: [
                       SizedBox(
                         height: 20,
                         child: myTurn
-                            ? const Text('نوبت شماست — روی یک کارت روشن بزنید',
+                            ? Text(s('your_turn_tap'),
                                 style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
@@ -453,27 +455,27 @@ class _TableViewState extends State<TableView> {
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(12, 0, 12, cw * 1.42 + 22),
                   child: Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: EdgeInsets.all(16),
                     decoration: panelDecoration(),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text('خال حکم را انتخاب کنید',
+                        Text(s('chooseTrump'),
                             style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,
                                 color: GameColors.gold)),
-                        const SizedBox(height: 12),
+                        SizedBox(height: 12),
                         Row(
                           children: [
                             for (final s in suits)
                               Expanded(
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(
+                                  padding: EdgeInsets.symmetric(
                                       horizontal: 4),
                                   child: GameButton.ghost(
                                     onPressed: () => widget.onTrump(s),
-                                    padding: const EdgeInsets.symmetric(
+                                    padding: EdgeInsets.symmetric(
                                         vertical: 12),
                                     child: suitIcon(s, 36),
                                   ),
@@ -502,10 +504,10 @@ class _TableViewState extends State<TableView> {
             GameAudio.click();
             setState(() => _chatOpen = !_chatOpen);
           },
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           minHeight: 0,
           fontSize: 18,
-          child: const Text('💬', style: TextStyle(height: 1)),
+          child: Text('💬', style: TextStyle(height: 1)),
         ),
         if (_chatOpen)
           PositionedDirectional(
@@ -513,14 +515,14 @@ class _TableViewState extends State<TableView> {
             end: 0,
             child: Container(
               width: 224,
-              padding: const EdgeInsets.all(8),
+              padding: EdgeInsets.all(8),
               decoration: panelDecoration(),
               child: Directionality(
                 textDirection: TextDirection.rtl,
                 child: GridView.count(
                   crossAxisCount: 2,
                   shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
+                  physics: NeverScrollableScrollPhysics(),
                   crossAxisSpacing: 6,
                   mainAxisSpacing: 6,
                   childAspectRatio: 2.2,
@@ -531,7 +533,7 @@ class _TableViewState extends State<TableView> {
                           widget.onChat!(q.$1);
                           setState(() => _chatOpen = false);
                         },
-                        padding: const EdgeInsets.symmetric(
+                        padding: EdgeInsets.symmetric(
                             horizontal: 8, vertical: 6),
                         minHeight: 0,
                         fontSize: 12,
@@ -561,7 +563,7 @@ class _TableViewState extends State<TableView> {
           for (var i = 0; i < g.hand.length; i++)
             AnimatedPositioned(
               key: ValueKey(g.hand[i].id),
-              duration: const Duration(milliseconds: 150),
+              duration: Duration(milliseconds: 150),
               left: i * step,
               top: (myTurn && legalSet.contains(g.hand[i].id)) ? -12 : 0,
               child: _DealIn(
@@ -610,12 +612,12 @@ class _TableViewState extends State<TableView> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(36),
                 gradient: RadialGradient(
-                  center: const Alignment(0, -0.3), // ellipse 50% 35%
+                  center: Alignment(0, -0.3), // ellipse 50% 35%
                   radius: 1.6,
                   colors: [f1, f2],
-                  stops: const [0, 0.85],
+                  stops: [0, 0.85],
                 ),
-                boxShadow: const [
+                boxShadow: [
                   BoxShadow(color: Color(0xFF3B2412), spreadRadius: 6, blurRadius: 0),
                   BoxShadow(color: Color(0xFF1A0F07), spreadRadius: 8, blurRadius: 0),
                   BoxShadow(
@@ -631,7 +633,7 @@ class _TableViewState extends State<TableView> {
                     Positioned.fill(
                       child: CustomPaint(
                         painter: _FeltSheenPainter(),
-                        child: const SizedBox.expand(),
+                        child: SizedBox.expand(),
                       ),
                     ),
                     // inset vignette (inset 0 0 80px rgba(0,0,0,.55))
@@ -643,9 +645,9 @@ class _TableViewState extends State<TableView> {
                             radius: 1.15,
                             colors: [
                               Colors.transparent,
-                              const Color(0x73000000),
+                              Color(0x73000000),
                             ],
-                            stops: const [0.55, 1],
+                            stops: [0.55, 1],
                           ),
                         ),
                       ),
@@ -710,7 +712,7 @@ class _TableViewState extends State<TableView> {
               left: fw / 2,
               top: fh * 0.44,
               child: Transform.translate(
-                offset: const Offset(-0.5, -0.5), // replaced below
+                offset: Offset(-0.5, -0.5), // replaced below
                 child: _waitingPill(),
               ),
             ),
@@ -741,36 +743,36 @@ class _TableViewState extends State<TableView> {
 
   Widget _waitingPill() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0x8C000000),
+        color: Color(0x8C000000),
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Text('${widget.seats[widget.game.hakem].name} در حال انتخاب حکم است…',
-          style: const TextStyle(
+      child: Text(sf('choosing_trump', [widget.seats[widget.game.hakem].name]),
+          style: TextStyle(
               fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white)),
     );
   }
 
   Widget _handDonePanel(PlayerView g, int myTeam) {
     final hr = g.handResult!;
-    final teamName = hr.winnerTeam == myTeam ? 'ما' : 'آن‌ها';
+    final teamName = hr.winnerTeam == myTeam ? s('us') : s('them');
     final a = hr.tricks[hr.winnerTeam];
     final b = hr.tricks[1 - hr.winnerTeam];
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(16),
       decoration: panelDecoration(),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('دست ${faNum(hr.handNo)}: $teamName برد (${faNum(a)}–${faNum(b)})',
-              style: const TextStyle(
+          Text(sf('hand_won', [faNum(hr.handNo), teamName, faNum(a), faNum(b)]),
+              style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w900,
                   color: GameColors.gold)),
-          const SizedBox(height: 4),
-          Text(hr.hakemTeamWon ? 'حاکم ثابت ماند' : 'حکومت به نفر سمت راست رسید',
-              style: const TextStyle(fontSize: 12, color: Color(0xB3FFFFFF))),
+          SizedBox(height: 4),
+          Text(hr.hakemTeamWon ? s('hakemStays') : s('hakemPasses'),
+              style: TextStyle(fontSize: 12, color: Color(0xB3FFFFFF))),
         ],
       ),
     );
@@ -809,7 +811,7 @@ class _FeltSheenPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0x05FFFFFF) // rgba(255,255,255,.018)
+      ..color = Color(0x05FFFFFF) // rgba(255,255,255,.018)
       ..strokeWidth = 1;
     final step = 3.0;
     final diag = size.width + size.height;
@@ -822,13 +824,13 @@ class _FeltSheenPainter extends CustomPainter {
     // soft top light (radial white .07)
     final rect = Offset.zero & size;
     final grad = RadialGradient(
-      center: const Alignment(0, -0.85),
+      center: Alignment(0, -0.85),
       radius: 1.2,
       colors: [
         Colors.white.withAlpha(18),
         Colors.white.withAlpha(0),
       ],
-      stops: const [0, 0.65],
+      stops: [0, 0.65],
     );
     canvas.drawRect(rect, Paint()..shader = grad.createShader(rect));
   }
@@ -862,6 +864,7 @@ class _SeatView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     const size = 54.0;
     Widget avatarBtn = GestureDetector(
       onTap: onTap,
@@ -871,7 +874,7 @@ class _SeatView extends StatelessWidget {
         children: [
           if (active && frac != null)
             CustomPaint(
-              size: const Size(size + 12, size + 12),
+              size: Size(size + 12, size + 12),
               painter: _TimerRingPainter(frac!.clamp(0, 1)),
             ),
           if (active && frac == null) const _TurnPulseRing(size: size),
@@ -897,7 +900,7 @@ class _SeatView extends StatelessWidget {
                   child: Center(child: _BubblePill(text: bubble!)),
                 ),
               if (isHakem)
-                const PositionedDirectional(
+                PositionedDirectional(
                   top: -6,
                   end: -6,
                   child: _CrownBadge(),
@@ -914,9 +917,9 @@ class _SeatView extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: GameColors.aiBg,
                           borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: const Color(0x995FBF8F)),
+                          border: Border.all(color: Color(0x995FBF8F)),
                         ),
-                        child: const Text('AI',
+                        child: Text('AI',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                                 fontSize: 10,
@@ -929,14 +932,14 @@ class _SeatView extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           Container(
-            constraints: const BoxConstraints(maxWidth: 96),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+            constraints: BoxConstraints(maxWidth: 96),
+            padding: EdgeInsets.symmetric(horizontal: 8, vertical: 1),
             decoration: BoxDecoration(
               color: mine
                   ? GameColors.gold.withAlpha(230)
-                  : const Color(0x73000000),
+                  : Color(0x73000000),
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(info.name,
@@ -946,10 +949,10 @@ class _SeatView extends StatelessWidget {
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
                     height: 1.5,
-                    color: mine ? const Color(0xFF2A1D00) : Colors.white)),
+                    color: mine ? Color(0xFF2A1D00) : Colors.white)),
           ),
           if (count > 0) ...[
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             SizedBox(
               height: 24,
               child: Row(
@@ -961,16 +964,16 @@ class _SeatView extends StatelessWidget {
                       offset: Offset(i == 0 ? 0 : -11, 0),
                       child: CardBack(w: 16, backId: info.cardBack),
                     ),
-                  const SizedBox(width: 4),
+                  SizedBox(width: 4),
                   Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                     decoration: BoxDecoration(
-                      color: const Color(0x99000000),
+                      color: Color(0x99000000),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(faNum(count),
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
                             color: Colors.white)),
@@ -990,18 +993,19 @@ class _CrownBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     return Container(
       width: 24,
       height: 24,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: GameColors.gold,
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(color: Color(0x40000000), blurRadius: 3, offset: Offset(0, 1)),
         ],
       ),
-      child: const Text('👑', style: TextStyle(fontSize: 13, height: 1)),
+      child: Text('👑', style: TextStyle(fontSize: 13, height: 1)),
     );
   }
 }
@@ -1012,9 +1016,10 @@ class _BubblePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 3200),
+      duration: Duration(milliseconds: 3200),
       curve: Curves.linear,
       builder: (_, t, child) {
         double scale, opacity;
@@ -1039,16 +1044,16 @@ class _BubblePill extends StatelessWidget {
         );
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          boxShadow: const [
+          boxShadow: [
             BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 4)),
           ],
         ),
         child: Text(text,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1B2B22))),
       ),
     );
@@ -1064,12 +1069,12 @@ class _TimerRingPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final r = size.width / 2 - 6 + 3; // size/2 + 3 in web coords
     final bg = Paint()
-      ..color = const Color(0x59000000)
+      ..color = Color(0x59000000)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 4;
     final danger = frac < 0.33;
     final fg = Paint()
-      ..color = danger ? const Color(0xFFFF6B5E) : const Color(0xFFE8C767)
+      ..color = danger ? Color(0xFFFF6B5E) : Color(0xFFE8C767)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 4
       ..strokeCap = StrokeCap.round;
@@ -1094,7 +1099,7 @@ class _TurnPulseRing extends StatefulWidget {
 class _TurnPulseRingState extends State<_TurnPulseRing>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1400))
+      vsync: this, duration: Duration(milliseconds: 1400))
     ..repeat();
 
   @override
@@ -1105,6 +1110,7 @@ class _TurnPulseRingState extends State<_TurnPulseRing>
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     return AnimatedBuilder(
       animation: _c,
       builder: (_, __) {
@@ -1118,7 +1124,7 @@ class _TurnPulseRingState extends State<_TurnPulseRing>
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFFE8C767)
+                color: Color(0xFFE8C767)
                     .withAlpha(((1 - phase) * 128).round()),
                 blurRadius: 0,
                 spreadRadius: phase * 7,
@@ -1161,10 +1167,10 @@ class _TrickCard extends StatefulWidget {
 class _TrickCardState extends State<_TrickCard>
     with TickerProviderStateMixin {
   late final AnimationController _enter = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 320))
+      vsync: this, duration: Duration(milliseconds: 320))
     ..forward();
   late final AnimationController _collect = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 500));
+      vsync: this, duration: Duration(milliseconds: 500));
 
   @override
   void didUpdateWidget(_TrickCard old) {
@@ -1182,7 +1188,8 @@ class _TrickCardState extends State<_TrickCard>
 
   @override
   Widget build(BuildContext context) {
-    final enterCurve = const Cubic(0.2, 0.8, 0.3, 1);
+    LangScope.of(context);
+    final enterCurve = Cubic(0.2, 0.8, 0.3, 1);
     return AnimatedBuilder(
       animation: Listenable.merge([_enter, _collect]),
       builder: (_, child) {
@@ -1237,18 +1244,19 @@ class _DealIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     final delay = Duration(milliseconds: math.min(index, 12) * 45);
     return TweenAnimationBuilder<double>(
       key: ValueKey('deal-${card.id}'),
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 450) + delay,
+      duration: Duration(milliseconds: 450) + delay,
       curve: Curves.easeOut,
       builder: (ctx, raw, child) {
         // delay phase: hold at start state
         final t = ((raw * (450 + delay.inMilliseconds) - delay.inMilliseconds) /
                 450)
             .clamp(0.0, 1.0);
-        final e = const Cubic(0.2, 0.8, 0.3, 1).transform(t);
+        final e = Cubic(0.2, 0.8, 0.3, 1).transform(t);
         return Opacity(
           opacity: e.clamp(0, 1),
           child: Transform.translate(
@@ -1290,7 +1298,7 @@ class _HakemRevealState extends State<_HakemReveal> {
     super.initState();
     GameAudio.deal();
     final len = _reveal.length;
-    _timer = Timer.periodic(const Duration(milliseconds: 150), (_) {
+    _timer = Timer.periodic(Duration(milliseconds: 150), (_) {
       if (!mounted) return;
       setState(() {
         if (_idx + 1 >= len) {
@@ -1316,6 +1324,7 @@ class _HakemRevealState extends State<_HakemReveal> {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     final mv = widget.mv;
     final g = mv.game;
     final done = _idx >= _reveal.length;
@@ -1348,7 +1357,7 @@ class _HakemRevealState extends State<_HakemReveal> {
                 child: TweenAnimationBuilder<double>(
                   key: ValueKey('${last6[i].card.id}-$i'),
                   tween: Tween(begin: 0, end: 1),
-                  duration: const Duration(milliseconds: 220),
+                  duration: Duration(milliseconds: 220),
                   curve: Curves.easeOut,
                   builder: (_, t, child) => Opacity(
                     opacity: t.clamp(0, 1),
@@ -1375,7 +1384,7 @@ class _HakemRevealState extends State<_HakemReveal> {
         final fh = c.maxHeight;
         return Stack(
           children: [
-            const Positioned.fill(
+            Positioned.fill(
               child: ColoredBox(color: Color(0x59000000)), // black/35
             ),
             PositionedDirectional(
@@ -1383,9 +1392,9 @@ class _HakemRevealState extends State<_HakemReveal> {
               start: 0,
               end: 0,
               child: Text(
-                done ? '${hk.name} حاکم شد' : 'پخش ورق برای تعیین حاکم…',
+                done ? sf('became_hakem', [hk.name]) : s('dealing'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
                     color: GameColors.gold),

@@ -11,6 +11,7 @@ import '../widgets/avatar_widget.dart';
 import '../widgets/game_background.dart';
 import '../widgets/game_cards.dart';
 import '../widgets/ui_kit.dart';
+import '../core/strings.dart';
 
 class _PublicProfile {
   final int publicId;
@@ -46,7 +47,7 @@ class _PublicProfile {
         winPct: (j['winPct'] as num?)?.toDouble() ?? 0,
         badges: j['badges'] is List
             ? List<String>.from((j['badges'] as List).map((e) => '$e'))
-            : const [],
+            : [],
       );
 }
 
@@ -59,7 +60,7 @@ class ProfileScreen extends StatefulWidget {
   final Me? me;
   final ValueChanged<Me>? onMeChanged;
 
-  const ProfileScreen({
+  ProfileScreen({
     super.key,
     required this.api,
     required this.publicId,
@@ -112,6 +113,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     final p = _profile;
     // Web ProfileModal: a centered popup floating over the page with a
     // dim barrier (tap outside to dismiss), panel hugging its content —
@@ -119,9 +121,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return GestureDetector(
       onTap: () => Navigator.of(context).pop(),
       child: Container(
-        color: const Color(0xB3000000), // black/70 barrier
+        color: Color(0xB3000000), // black/70 barrier
         alignment: Alignment.center,
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(16),
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxWidth: 448,
@@ -130,11 +132,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: GestureDetector(
             onTap: () {},
             child: Container(
-              padding: const EdgeInsets.all(20),
+              padding: EdgeInsets.all(20),
               decoration: panelDecoration(),
               child: SingleChildScrollView(
                 child: p == null
-                    ? const Padding(
+                    ? Padding(
                         padding: EdgeInsets.symmetric(vertical: 24),
                         child: Center(child: GameSpinner()),
                       )
@@ -154,18 +156,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
       children: [
         Row(
           children: [
-            const Spacer(),
+            Spacer(),
             GestureDetector(
               onTap: () => Navigator.of(context).pop(),
               child: Container(
                 width: 32,
                 height: 32,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: Color(0x1AFFFFFF),
                   shape: BoxShape.circle,
                 ),
-                child: const Text('✕',
+                child: Text('✕',
                     style: TextStyle(fontSize: 14, color: Colors.white70)),
               ),
             ),
@@ -178,28 +180,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: AvatarWidget(avatar: p.avatar, frame: p.frame, size: 96),
             ),
             if (isSelf) ...[
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               IntrinsicWidth(
                 child: GameButton.ghost(
                   onPressed: _openInventory,
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                   minHeight: 0,
                   fontSize: 12,
-                  child: const Text('✦ اقلام'),
+                  child: Text(s('items_btn')),
                 ),
               ),
             ],
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Text(p.username,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w900,
                     color: GameColors.textMain)),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             CopyIdChip(id: p.publicId),
             if (p.badges.isNotEmpty) ...[
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -209,28 +211,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       height: 36,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: const Color(0x59000000),
+                        color: Color(0x59000000),
                         shape: BoxShape.circle,
                         border: Border.all(color: GameColors.gold2),
                       ),
                       child: Text(shopItemById[b]?.emoji ?? '✦',
-                          style: const TextStyle(fontSize: 18, height: 1)),
+                          style: TextStyle(fontSize: 18, height: 1)),
                     ),
-                    if (b != p.badges.last) const SizedBox(width: 6),
+                    if (b != p.badges.last) SizedBox(width: 6),
                   ],
                 ],
               ),
             ],
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Row(
               children: [
-                _stat('سطح', faNum(p.level)),
-                _stat('برد', faNum(p.wins)),
-                _stat('بازی', faNum(p.matches)),
-                _stat('درصد برد', '${faNum(p.winPct.round())}٪'),
+                _stat(s('level'), faNum(p.level)),
+                _stat(s('wins'), faNum(p.wins)),
+                _stat(s('matches'), faNum(p.matches)),
+                _stat(s('winPct'), sf('percent', [faNum(p.winPct.round())])),
               ],
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             if (isSelf)
               _MatchHistory(api: widget.api)
             else
@@ -244,19 +246,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _stat(String label, String value) {
     return Expanded(
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 2),
-        padding: const EdgeInsets.all(8),
+        margin: EdgeInsets.symmetric(horizontal: 2),
+        padding: EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: const Color(0x4D000000),
+          color: Color(0x4D000000),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
           children: [
             Text(label,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 10, color: Color(0x8CFFFFFF))),
             Text(value,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w900,
                     color: GameColors.gold)),
@@ -277,7 +279,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     try {
                       await widget.api.friendAction('request', widget.publicId);
                       GameAudio.click();
-                      toastOk('درخواست ارسال شد');
+                      toastOk(s('friendSent'));
                       _load();
                     } on ApiException catch (e) {
                       toastErr(errorFa(e.code));
@@ -285,22 +287,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       toastErr(errorFa('network'));
                     }
                   },
-                  child: const Text('افزودن دوست'),
+                  child: Text(s('addFriend')),
                 )
               : GameButton.ghost(
                   fontSize: 14,
                   onPressed: null,
                   child: Text(_relation == 'friend'
-                      ? '✓ دوست'
-                      : 'در انتظار'),
+                      ? s('friend_mark')
+                      : s('pending')),
                 ),
         ),
-        const SizedBox(width: 8),
+        SizedBox(width: 8),
         Expanded(
           child: GameButton.ghost(
             fontSize: 14,
             onPressed: () => _report(),
-            child: const Text('🚩 گزارش'),
+            child: Text(s('report_btn')),
           ),
         ),
       ],
@@ -310,7 +312,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _report() async {
     await showGameModal<void>(
       context,
-      title: 'گزارش بازیکن',
+      title: s('reportTitle'),
       child: _ReportBody(api: widget.api, publicId: widget.publicId),
     );
   }
@@ -330,12 +332,12 @@ class _ReportBodyState extends State<_ReportBody> {
   final _note = NoComposingUnderlineController();
   bool _busy = false;
 
-  static const _cats = <(String, String)>[
-    ('cheating', 'تقلب یا دستکاری بازی'),
-    ('malicious', 'رفتار مخرب / خراب‌کردن بازی'),
-    ('username', 'نام کاربری نامناسب'),
-    ('bug_exploit', 'استفاده از باگ'),
-    ('other', 'سایر'),
+  List<(String, String)> get _cats => <(String, String)>[
+    ('cheating', s('reportCheating')),
+    ('malicious', s('reportMalicious')),
+    ('username', s('reportUsername')),
+    ('bug_exploit', s('report_bug')),
+    ('other', s('reportOther')),
   ];
 
   @override
@@ -346,6 +348,7 @@ class _ReportBodyState extends State<_ReportBody> {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -355,11 +358,11 @@ class _ReportBodyState extends State<_ReportBody> {
             onTap: () => setState(() => _cat = v),
             child: Container(
               padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: _cat == v
                     ? GameColors.gold.withAlpha(51)
-                    : const Color(0x40000000),
+                    : Color(0x40000000),
                 borderRadius: BorderRadius.circular(12),
                 border: _cat == v
                     ? Border.all(color: GameColors.gold)
@@ -373,27 +376,27 @@ class _ReportBodyState extends State<_ReportBody> {
                         : Icons.radio_button_off,
                     size: 18,
                     color:
-                        _cat == v ? GameColors.gold : const Color(0x80FFFFFF),
+                        _cat == v ? GameColors.gold : Color(0x80FFFFFF),
                   ),
-                  const SizedBox(width: 12),
+                  SizedBox(width: 12),
                   Text(label,
-                      style: const TextStyle(fontSize: 14)),
+                      style: TextStyle(fontSize: 14)),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
         ],
-        const SizedBox(height: 6),
-        TextField(spellCheckConfiguration: const SpellCheckConfiguration.disabled(), 
+        SizedBox(height: 6),
+        TextField(spellCheckConfiguration: SpellCheckConfiguration.disabled(), 
           controller: _note,
           maxLength: 300,
           maxLines: 2,
           enableSuggestions: false,
           autocorrect: false,
-          decoration: gameInputDecoration('توضیح کوتاه (اختیاری)'),
+          decoration: gameInputDecoration(s('reportNote')),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         GameButton.gold(
           expand: true,
           onPressed: _busy
@@ -403,7 +406,7 @@ class _ReportBodyState extends State<_ReportBody> {
                   try {
                     await widget.api
                         .reportUser(widget.publicId, _cat, _note.text);
-                    toastOk('گزارش برای ناظران ارسال شد');
+                    toastOk(s('reportSent'));
                     if (mounted) Navigator.of(context).pop();
                   } on ApiException catch (e) {
                     toastErr(errorFa(e.code));
@@ -412,7 +415,7 @@ class _ReportBodyState extends State<_ReportBody> {
                   }
                   if (mounted) setState(() => _busy = false);
                 },
-          child: const Text('گزارش'),
+          child: Text(s('report')),
         ),
       ],
     );
@@ -464,7 +467,7 @@ class _MatchHistoryState extends State<_MatchHistory> {
       final r = await widget.api.history();
       if (!mounted) return;
       final items = <_HistoryItem>[
-        for (final e in (r['items'] as List? ?? const []))
+        for (final e in (r['items'] as List? ?? []))
           if (e is Map)
             _HistoryItem(
               matchId: (e['matchId'] as num?)?.toInt() ?? 0,
@@ -488,103 +491,104 @@ class _MatchHistoryState extends State<_MatchHistory> {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     if (_err) {
-      return const Text('مشکلی پیش آمد',
+      return Text(s('errors'),
           style: TextStyle(fontSize: 12, color: Color(0x80FFFFFF)));
     }
     final items = _items;
-    if (items == null) return const GameSpinner();
+    if (items == null) return GameSpinner();
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('تاریخچه‌ی بازی‌ها',
+          Text(s('history'),
               style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
                   color: GameColors.gold)),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           if (items.isEmpty)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(12),
+              padding: EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0x40000000),
+                color: Color(0x40000000),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Text('هنوز بازی آنلاینی تمام نشده است.',
+              child: Text(s('historyEmpty'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12, color: Color(0x8CFFFFFF))),
             )
           else ...[
             Row(
               children: [
-                _tile('بیشترین برد پیاپی', faNum(_bestStreak)),
-                const SizedBox(width: 8),
+                _tile(s('bestStreak'), faNum(_bestStreak)),
+                SizedBox(width: 8),
                 _tile(
-                  'سود و زیان سکه (آنلاین)',
+                  s('netCoins'),
                   faSigned(_netCoins),
                   ltr: true,
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 224),
+              constraints: BoxConstraints(maxHeight: 224),
               child: ListView(
                 shrinkWrap: true,
                 children: [
                   for (final it in items) ...[
                     Container(
-                      padding: const EdgeInsets.symmetric(
+                      padding: EdgeInsets.symmetric(
                           horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
-                        color: const Color(0x40000000),
+                        color: Color(0x40000000),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Row(
                         children: [
                           Container(
                             constraints:
-                                const BoxConstraints(minWidth: 24),
+                                BoxConstraints(minWidth: 24),
                             padding:
-                                const EdgeInsets.symmetric(horizontal: 8),
+                                EdgeInsets.symmetric(horizontal: 8),
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: it.won
-                                  ? const Color(0xFF1B5E3F)
-                                  : const Color(0xFF5B1D1D),
+                                  ? Color(0xFF1B5E3F)
+                                  : Color(0xFF5B1D1D),
                               borderRadius: BorderRadius.circular(999),
                             ),
-                            child: Text(it.won ? 'بردید' : 'باختید',
+                            child: Text(it.won ? s('won') : s('lost'),
                                 style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w900,
                                     color: it.won
-                                        ? const Color(0xFF7BE0A8)
-                                        : const Color(0xFFFF9C9C))),
+                                        ? Color(0xFF7BE0A8)
+                                        : Color(0xFFFF9C9C))),
                           ),
-                          const SizedBox(width: 8),
+                          SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              '${faNum(it.length)} دست'
+                              sf('hands_n', [faNum(it.length)])
                               '${it.mine != null && it.theirs != null ? ' · ${faNum(it.mine!)}–${faNum(it.theirs!)}' : ''}'
                               '${it.left ? ' · ترک زودهنگام' : ''}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 12, color: Color(0xCCFFFFFF)),
                             ),
                           ),
                           Text(
                             faDateTime(parseServerDate(it.at) ??
                                 DateTime.now().toUtc()),
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 12, color: Color(0x73FFFFFF)),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    SizedBox(height: 6),
                   ],
                 ],
               ),
@@ -598,20 +602,20 @@ class _MatchHistoryState extends State<_MatchHistory> {
   Widget _tile(String label, String value, {bool ltr = false}) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.all(8),
+        padding: EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: const Color(0x4D000000),
+          color: Color(0x4D000000),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
           children: [
             Text(label,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 10, color: Color(0x8CFFFFFF))),
             Directionality(
               textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
               child: Text(value,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w900,
                       color: GameColors.gold)),
@@ -631,19 +635,19 @@ Future<Me?> showInventoryModal(
     BuildContext context, ApiClient api, Me me) async {
   return showGameModal<Me>(
     context,
-    title: 'کلکسیون من',
+    title: s('collection'),
     wide: true,
     sheet: true,
     child: _InventoryBody(api: api, me: me),
   );
 }
 
-const _slots = <(String, String, String)>[
-  ('avatar', 'آواتارها', '♟'),
-  ('frame', 'قاب‌ها', '◉'),
-  ('cardback', 'پشت کارت', '▤'),
-  ('badge', 'نشان‌ها', '✦'),
-  ('table', 'میزها', '▱'),
+List<(String, String, String)> get _slots => <(String, String, String)>[
+  ('avatar', s('avatars'), '♟'),
+  ('frame', s('frames'), '◉'),
+  ('cardback', s('cardBacks'), '▤'),
+  ('badge', s('badges'), '✦'),
+  ('table', s('tables'), '▱'),
 ];
 
 const _previewSize = <String, double>{
@@ -687,7 +691,7 @@ class _InventoryBodyState extends State<_InventoryBody> {
   Future<void> _load() async {
     try {
       final r = await widget.api.storeState();
-      final owned = (r['owned'] as List?) ?? const [];
+      final owned = (r['owned'] as List?) ?? [];
       if (!mounted) return;
       setState(() => _owned = owned.map((e) => '$e').toSet());
     } catch (e) {
@@ -721,7 +725,7 @@ class _InventoryBodyState extends State<_InventoryBody> {
       GameAudio.click();
       await _refreshMe();
       await _load();
-      toastOk('تجهیزات به‌روزرسانی شد');
+      toastOk(s('loadoutUpdated'));
     } on ApiException catch (e) {
       toastErr(errorFa(e.code));
       GameAudio.error();
@@ -734,6 +738,7 @@ class _InventoryBodyState extends State<_InventoryBody> {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     final equipped = _equipped;
     final items = catalog.where((i) => i.type == _slot).toList()
       ..sort((a, b) => _stateOf(a).compareTo(_stateOf(b)));
@@ -743,11 +748,11 @@ class _InventoryBodyState extends State<_InventoryBody> {
       children: [
         // owner row
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+          padding: EdgeInsets.fromLTRB(12, 4, 12, 12),
           child: Row(
             children: [
               AvatarWidget(avatar: _me.avatar, frame: _me.frame, size: 48),
-              const SizedBox(width: 14),
+              SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -755,12 +760,12 @@ class _InventoryBodyState extends State<_InventoryBody> {
                     Text(_me.username,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w800,
                             color: GameColors.textMain)),
-                    const SizedBox(height: 3),
-                    const Text('ظاهر تو در بازی',
+                    SizedBox(height: 3),
+                    Text(s('loadoutHint'),
                         style: TextStyle(
                             fontSize: 11, color: Color(0x8CFFFFFF))),
                   ],
@@ -771,7 +776,7 @@ class _InventoryBodyState extends State<_InventoryBody> {
         ),
         // slot tabs
         Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(color: Color(0xFFB8893F), width: 2),
             ),
@@ -786,7 +791,7 @@ class _InventoryBodyState extends State<_InventoryBody> {
         // scrollable grid
         Expanded(
           child: _owned == null
-              ? const Center(child: GameSpinner())
+              ? Center(child: GameSpinner())
               : LayoutBuilder(
                   builder: (context, c) {
                     final cols =
@@ -796,7 +801,7 @@ class _InventoryBodyState extends State<_InventoryBody> {
                       crossAxisCount: cols,
                       crossAxisSpacing: 8,
                       mainAxisSpacing: 8,
-                      padding: const EdgeInsets.only(top: 12),
+                      padding: EdgeInsets.only(top: 12),
                       childAspectRatio: 0.82,
                       children: [
                         for (final item in items)
@@ -807,14 +812,14 @@ class _InventoryBodyState extends State<_InventoryBody> {
                 ),
         ),
         Padding(
-          padding: const EdgeInsets.only(top: 12),
+          padding: EdgeInsets.only(top: 12),
           child: Text(
             (_slot == 'badge'
-                    ? 'حداکثر ۳ نشان را هم‌زمان می‌توانی بپوشی. '
+                    ? s('badge_limit')
                     : '') +
-                'آیتم‌های قفل‌شده پس از خرید یا دریافت از فروشگاه، جوایز روزانه یا بسته‌ها باز می‌شوند.',
+                s('collectionNote'),
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 10, color: Color(0x66FFFFFF), height: 1.6),
           ),
         ),
@@ -835,17 +840,17 @@ class _InventoryBodyState extends State<_InventoryBody> {
         setState(() => _slot = type);
       },
       child: Container(
-        padding: const EdgeInsets.fromLTRB(2, 6, 2, 6),
+        padding: EdgeInsets.fromLTRB(2, 6, 2, 6),
         decoration: BoxDecoration(
-          color: selected ? null : const Color(0x38000000),
+          color: selected ? null : Color(0x38000000),
           gradient: selected
-              ? const LinearGradient(
+              ? LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [Color(0xFFF6DC96), GameColors.gold],
                 )
               : null,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
         ),
         child: Column(
           children: [
@@ -854,7 +859,7 @@ class _InventoryBodyState extends State<_InventoryBody> {
               height: 40,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: const Color(0xBF140B06),
+                color: Color(0xBF140B06),
                 borderRadius: BorderRadius.circular(9.6),
               ),
               child: wornItem != null
@@ -863,10 +868,10 @@ class _InventoryBodyState extends State<_InventoryBody> {
                       child: ItemPreview(item: wornItem, size: size),
                     )
                   : Text(icon,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 16, color: Color(0xFFF2D48A))),
             ),
-            const SizedBox(height: 3),
+            SizedBox(height: 3),
             Text(label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -874,8 +879,8 @@ class _InventoryBodyState extends State<_InventoryBody> {
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                     color: selected
-                        ? const Color(0xFF2A1D00)
-                        : const Color(0xA6FFFFFF))),
+                        ? Color(0xFF2A1D00)
+                        : Color(0xA6FFFFFF))),
           ],
         ),
       ),
@@ -891,7 +896,7 @@ class _InventoryBodyState extends State<_InventoryBody> {
       stage = Opacity(
         opacity: 0.45,
         child: ColorFiltered(
-          colorFilter: const ColorFilter.matrix([
+          colorFilter: ColorFilter.matrix([
             0.33, 0.33, 0.33, 0, 0, //
             0.33, 0.33, 0.33, 0, 0, //
             0.33, 0.33, 0.33, 0, 0, //
@@ -904,44 +909,44 @@ class _InventoryBodyState extends State<_InventoryBody> {
     final String statusText;
     Widget? statusWidget;
     if (active) {
-      statusText = 'در حال استفاده';
+      statusText = s('equipped');
     } else if (state == 1) {
-      statusText = 'استفاده';
+      statusText = s('equip');
     } else if (item.price != null) {
       statusText = '';
       statusWidget = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(faNum(item.price!),
-              style: const TextStyle(fontSize: 10)),
-          const SizedBox(width: 3),
-          const Coin(size: 11),
+              style: TextStyle(fontSize: 10)),
+          SizedBox(width: 3),
+          Coin(size: 11),
         ],
       );
     } else {
-      statusText = 'قفل';
+      statusText = s('locked');
     }
 
     return GestureDetector(
       onTap: locked ? null : () => _pick(item, state),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(6, 8, 6, 7),
+        padding: EdgeInsets.fromLTRB(6, 8, 6, 7),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: active
-                ? const [Color(0x33ECBF62), Color(0x99602414)]
-                : const [Color(0x8C3C2414), Color(0xB3140B06)],
+                ? [Color(0x33ECBF62), Color(0x99602414)]
+                : [Color(0x8C3C2414), Color(0xB3140B06)],
           ),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: active
                 ? GameColors.gold
-                : const Color(0x17FFFFFF),
+                : Color(0x17FFFFFF),
           ),
           boxShadow: active
-              ? const [
+              ? [
                   BoxShadow(
                       color: Color(0x26ECBF62),
                       blurRadius: 9,
@@ -958,17 +963,17 @@ class _InventoryBodyState extends State<_InventoryBody> {
                   height: 72,
                   child: Center(child: stage),
                 ),
-                const SizedBox(height: 3),
-                Text(item.fa,
+                SizedBox(height: 3),
+                Text(item.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         color: locked
-                            ? const Color(0x99FFFFFF)
+                            ? Color(0x99FFFFFF)
                             : Colors.white)),
-                const SizedBox(height: 3),
+                SizedBox(height: 3),
                 if (statusWidget != null)
                   statusWidget
                 else
@@ -977,25 +982,25 @@ class _InventoryBodyState extends State<_InventoryBody> {
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
                           color: active
-                              ? const Color(0xFF8CE0A7)
-                              : const Color(0x80FFFFFF))),
+                              ? Color(0xFF8CE0A7)
+                              : Color(0x80FFFFFF))),
               ],
             ),
             PositionedDirectional(
               top: -2,
               end: 0,
               child: Text(active ? '✓' : (locked ? '🔒' : ''),
-                  style: const TextStyle(fontSize: 10)),
+                  style: TextStyle(fontSize: 10)),
             ),
             if (busy)
               Positioned.fill(
                 child: Container(
                   decoration: BoxDecoration(
-                    color: const Color(0xA6000000),
+                    color: Color(0xA6000000),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   alignment: Alignment.center,
-                  child: const Text('…',
+                  child: Text('…',
                       style: TextStyle(color: Colors.white70)),
                 ),
               ),

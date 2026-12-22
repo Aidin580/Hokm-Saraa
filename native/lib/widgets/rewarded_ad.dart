@@ -7,6 +7,7 @@ import '../core/game_audio.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import 'ui_kit.dart';
+import '../core/strings.dart';
 
 /// Rewarded ad flow (web RewardedAd): POST /api/ads {placement,action:start}
 /// → if mode != sandbox, toast `adUnavailable`; sandbox shows a full-screen
@@ -31,7 +32,7 @@ Future<bool> showRewardedAd(
   final mode = '${session['mode'] ?? 'sandbox'}';
   if (mode != 'sandbox') {
     GameAudio.error();
-    toastAd('تبلیغ در دسترس نیست');
+    toastAd(s('no_ad'));
     return false;
   }
   final nonce = '${session['nonce'] ?? ''}';
@@ -45,7 +46,7 @@ Future<bool> showRewardedAd(
   await showDialog<void>(
     context: context,
     barrierDismissible: false,
-    barrierColor: const Color(0xE6000000), // black/90
+    barrierColor: Color(0xE6000000), // black/90
     builder: (ctx) => _AdOverlay(
       seconds: minSeconds + 1, // web counts minSeconds+1 total
       reward: reward,
@@ -68,7 +69,7 @@ class RewardedAdButton extends StatelessWidget {
   final VoidCallback? onRewarded;
   final bool compact;
 
-  const RewardedAdButton({
+  RewardedAdButton({
     super.key,
     required this.api,
     required this.placement,
@@ -79,6 +80,7 @@ class RewardedAdButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     final run = () async {
       final ok = await showRewardedAd(context, api, placement: placement, cfg: cfg);
       if (ok) onRewarded?.call();
@@ -86,13 +88,13 @@ class RewardedAdButton extends StatelessWidget {
     if (compact) {
       return CircleIconButton(
         onPressed: run,
-        child: const Text('🎬', style: TextStyle(fontSize: 20, height: 1)),
+        child: Text('🎬', style: TextStyle(fontSize: 20, height: 1)),
       );
     }
     return GameButton.gold(
       onPressed: run,
       expand: true,
-      child: const Text('🎬 تماشای تبلیغ و گرفتن جایزه'),
+      child: Text(s('watch_ad_reward')),
     );
   }
 }
@@ -104,7 +106,7 @@ class RewardedAdGoldButton extends StatelessWidget {
   final AppConfig? cfg;
   final VoidCallback? onRewarded;
 
-  const RewardedAdGoldButton({
+  RewardedAdGoldButton({
     super.key,
     required this.api,
     required this.placement,
@@ -114,13 +116,14 @@ class RewardedAdGoldButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     return GameButton.gold(
       expand: true,
       onPressed: () async {
         final ok = await showRewardedAd(context, api, placement: placement, cfg: cfg);
         if (ok) onRewarded?.call();
       },
-      child: const Text('🎬 تماشای تبلیغ و گرفتن جایزه'),
+      child: Text(s('watch_ad_reward')),
     );
   }
 }
@@ -150,7 +153,7 @@ class _AdOverlayState extends State<_AdOverlay> {
     super.initState();
     _left = widget.seconds;
     GameAudio.coin();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) async {
+    _timer = Timer.periodic(Duration(seconds: 1), (_) async {
       if (!mounted) return;
       if (_left > 1) {
         setState(() => _left--);
@@ -163,7 +166,7 @@ class _AdOverlayState extends State<_AdOverlay> {
         await widget.onComplete();
         if (!mounted) return;
         GameAudio.coin();
-        toastOk('+${faNum(widget.reward)} سکه!');
+        toastOk(sf('plus_coins', [faNum(widget.reward)]));
         Navigator.of(context).pop();
       }
     });
@@ -177,21 +180,22 @@ class _AdOverlayState extends State<_AdOverlay> {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     return Stack(
       fit: StackFit.expand,
       children: [
-        const ColoredBox(color: Color(0xE6000000)),
+        ColoredBox(color: Color(0xE6000000)),
         Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('📺', style: TextStyle(fontSize: 56)),
-              const SizedBox(height: 12),
-              Text('جایزه بعد از ${faNum(widget.seconds)} ثانیه…',
-                  style: const TextStyle(fontSize: 14, color: Colors.white70)),
-              const SizedBox(height: 8),
+              Text('📺', style: TextStyle(fontSize: 56)),
+              SizedBox(height: 12),
+              Text(sf('reward_in', [faNum(widget.seconds)]),
+                  style: TextStyle(fontSize: 14, color: Colors.white70)),
+              SizedBox(height: 8),
               Text(faNum(_left),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
                       color: GameColors.gold)),

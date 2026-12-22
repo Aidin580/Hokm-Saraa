@@ -22,6 +22,7 @@ import 'profile_screen.dart';
 import 'settings_screen.dart';
 import 'social_screen.dart';
 import 'store_screen.dart';
+import '../core/strings.dart';
 
 bool _dailyShownThisSession = false;
 
@@ -35,7 +36,7 @@ class HomeScreen extends StatefulWidget {
   final AppConfig? cfg;
   final bool online;
 
-  const HomeScreen({
+  HomeScreen({
     super.key,
     required this.api,
     required this.me,
@@ -59,7 +60,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   late final AnimationController _floatCtrl = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2000),
+    duration: Duration(milliseconds: 2000),
   )..repeat(reverse: true);
 
   @override
@@ -73,7 +74,7 @@ class _HomeScreenState extends State<HomeScreen>
       _loadDaily(autoShow: true);
       _flushPendingOffline();
       _onlineTimer = Timer.periodic(
-          const Duration(seconds: 15), (_) => _loadOnlineCount());
+          Duration(seconds: 15), (_) => _loadOnlineCount());
     }
   }
 
@@ -238,6 +239,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     final pct = _me.levelProgress.need > 0
         ? ((_me.levelProgress.into / _me.levelProgress.need) * 100)
             .clamp(0, 100)
@@ -253,11 +255,11 @@ class _HomeScreenState extends State<HomeScreen>
         final now = DateTime.now();
         if (_lastBackPress != null &&
             now.difference(_lastBackPress!) <
-                const Duration(seconds: 2)) {
+                Duration(seconds: 2)) {
           Navigator.of(context).pop();
         } else {
           _lastBackPress = now;
-          toastOk('برای خروج، دکمه برگشت را دوباره بزنید');
+          toastOk(s('press_back_exit'));
         }
       },
       child: GameBackground(
@@ -265,32 +267,32 @@ class _HomeScreenState extends State<HomeScreen>
           child: FadeIn(
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 512),
+                constraints: BoxConstraints(maxWidth: 512),
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: EdgeInsets.all(16),
                   child: Column(
                     children: [
                       _header(),
                       Expanded(
                         child: SingleChildScrollView(
-                          padding: const EdgeInsets.only(top: 0),
+                          padding: EdgeInsets.only(top: 0),
                           child: Transform.translate(
-                            offset: const Offset(0, -12),
+                            offset: Offset(0, -12),
                             child: Column(
                               children: [
                                 _floatingLogo(),
                                 if (_me.activeMatchId != null) ...[
-                                  const SizedBox(height: 16),
+                                  SizedBox(height: 16),
                                   _activeMatchBanner(_me.activeMatchId!),
                                 ],
-                                const SizedBox(height: 16),
+                                SizedBox(height: 16),
                                 SizedBox(
                                   width: 258,
                                   child: Column(
                                     children: [
                                       PlayButton(
-                                        title: 'بازی آنلاین',
-                                        sub: 'با بازیکنان واقعی',
+                                        title: s('playOnline'),
+                                        sub: s('playOnlineSub'),
                                         onlineVariant: true,
                                         onPressed: widget.online
                                             ? () {
@@ -318,10 +320,10 @@ class _HomeScreenState extends State<HomeScreen>
                                               }
                                             : null,
                                       ),
-                                      const SizedBox(height: 14),
+                                      SizedBox(height: 14),
                                       PlayButton(
-                                        title: 'بازی آفلاین',
-                                        sub: 'مقابل هوش مصنوعی',
+                                        title: s('playOffline'),
+                                        sub: s('playOfflineSub'),
                                         onlineVariant: false,
                                         onPressed: () {
                                           GameAudio.click();
@@ -352,29 +354,29 @@ class _HomeScreenState extends State<HomeScreen>
                                   ),
                                 ),
                                 if (ann != null) ...[
-                                  const SizedBox(height: 16),
+                                  SizedBox(height: 16),
                                   Container(
                                     width: double.infinity,
-                                    padding: const EdgeInsets.symmetric(
+                                    padding: EdgeInsets.symmetric(
                                         horizontal: 16, vertical: 8),
                                     decoration: BoxDecoration(
-                                      color: const Color(0x4D000000),
+                                      color: Color(0x4D000000),
                                       borderRadius: BorderRadius.circular(16),
                                     ),
                                     child: Text.rich(
                                       TextSpan(children: [
                                         TextSpan(
                                           text: ann.titleFa,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                               fontWeight: FontWeight.bold,
                                               color: GameColors.gold),
                                         ),
                                         TextSpan(
                                             text: ' — ${ann.bodyFa}',
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                                 color: Color(0xCCFFFFFF))),
                                       ]),
-                                      style: const TextStyle(fontSize: 12),
+                                      style: TextStyle(fontSize: 12),
                                     ),
                                   ),
                                 ],
@@ -414,7 +416,7 @@ class _HomeScreenState extends State<HomeScreen>
         'assets/art/logo.webp',
         width: 270,
         filterQuality: FilterQuality.medium,
-        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        errorBuilder: (_, __, ___) => SizedBox.shrink(),
       ),
     );
   }
@@ -433,15 +435,15 @@ class _HomeScreenState extends State<HomeScreen>
             GestureDetector(
               onTap: () => _openProfile(_me.publicId),
               child: Padding(
-                padding: const EdgeInsets.only(top: 8),
+                padding: EdgeInsets.only(top: 8),
                 child: AvatarWidget(
                     avatar: _me.avatar, frame: _me.frame, size: 76),
               ),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
+                padding: EdgeInsets.symmetric(vertical: 6),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -453,7 +455,7 @@ class _HomeScreenState extends State<HomeScreen>
                             child: Text(_me.username,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,
                                     color: GameColors.textMain)),
@@ -464,19 +466,19 @@ class _HomeScreenState extends State<HomeScreen>
                           coinSize: 18,
                           fontSize: 14,
                           fontWeight: FontWeight.w900,
-                          padding: const EdgeInsets.symmetric(
+                          padding: EdgeInsets.symmetric(
                               horizontal: 10, vertical: 4),
                         ),
                       ],
                     ),
                     if (widget.online && _onlineCount != null) ...[
-                      const SizedBox(height: 6),
+                      SizedBox(height: 6),
                       Row(
                         children: [
                           Container(
                             width: 6,
                             height: 6,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               color: Color(0xFF4ADE80),
                               shape: BoxShape.circle,
                               boxShadow: [
@@ -485,41 +487,41 @@ class _HomeScreenState extends State<HomeScreen>
                               ],
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          Text('${faNum(_onlineCount!)} بازیکن آنلاین',
-                              style: const TextStyle(
+                          SizedBox(width: 6),
+                          Text(sf('players_online', [faNum(_onlineCount!)]),
+                              style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
                                   color: Color(0x8CFFFFFF))),
                         ],
                       ),
                     ],
-                    const SizedBox(height: 6),
+                    SizedBox(height: 6),
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(
+                          padding: EdgeInsets.symmetric(
                               horizontal: 10, vertical: 2),
                           decoration: BoxDecoration(
-                            color: const Color(0x59000000),
+                            color: Color(0x59000000),
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(color: GameColors.line),
                           ),
-                          child: Text('سطح ${faNum(_me.level)}',
-                              style: const TextStyle(
+                          child: Text(sf('level_n', [faNum(_me.level)]),
+                              style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
                                   color: GameColors.gold)),
                         ),
-                        const SizedBox(width: 8),
+                        SizedBox(width: 8),
                         Expanded(
                           child: Container(
                             height: 8,
                             decoration: BoxDecoration(
-                              color: const Color(0x33FFFFFF),
+                              color: Color(0x33FFFFFF),
                               borderRadius: BorderRadius.circular(999),
                               border: Border.all(
-                                  color: const Color(0x40FFFFFF)),
+                                  color: Color(0x40FFFFFF)),
                             ),
                             child: Align(
                               alignment: AlignmentDirectional.centerStart,
@@ -527,7 +529,7 @@ class _HomeScreenState extends State<HomeScreen>
                                 widthFactor: pct / 100,
                                 child: Container(
                                   decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
+                                    gradient: LinearGradient(
                                       begin: Alignment.centerLeft,
                                       end: Alignment.centerRight,
                                       colors: [
@@ -550,7 +552,7 @@ class _HomeScreenState extends State<HomeScreen>
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         Row(
           children: [
             // gift + ad column (under avatar side)
@@ -561,10 +563,10 @@ class _HomeScreenState extends State<HomeScreen>
                   CircleIconButton(
                     onPressed: widget.online ? _openDaily : null,
                     ping: _dailyAvail,
-                    child: const Text('🎁',
+                    child: Text('🎁',
                         style: TextStyle(fontSize: 20, height: 1)),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   RewardedAdButton(
                     api: widget.api,
                     placement: 'home',
@@ -575,7 +577,7 @@ class _HomeScreenState extends State<HomeScreen>
                 ],
               ),
             ),
-            const Spacer(),
+            Spacer(),
             // bell + gear column (end side)
             Column(
               children: [
@@ -586,10 +588,10 @@ class _HomeScreenState extends State<HomeScreen>
                     onOpenProfile: _openProfile,
                   )),
                   badge: _unread,
-                  child: const Text('🔔',
+                  child: Text('🔔',
                       style: TextStyle(fontSize: 20, height: 1)),
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 CircleIconButton(
                   onPressed: () => _open(SettingsScreen(
                     api: widget.api,
@@ -600,7 +602,7 @@ class _HomeScreenState extends State<HomeScreen>
                     },
                     onLoggedOut: _handleLoggedOut,
                   )),
-                  child: const Text('⚙️',
+                  child: Text('⚙️',
                       style: TextStyle(fontSize: 20, height: 1)),
                 ),
               ],
@@ -616,29 +618,29 @@ class _HomeScreenState extends State<HomeScreen>
       onTap: () => _openOnlineMatch(matchId),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: panelDecoration(highlighted: true),
         child: Row(
           children: [
             Container(
               width: 10,
               height: 10,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: Color(0xFF5FE39B),
                 shape: BoxShape.circle,
               ),
             ),
-            const SizedBox(width: 8),
-            const Expanded(
-              child: Text('یک بازی در جریان دارید',
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(s('activeMatch'),
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
             ),
             GameButton.gold(
               onPressed: () => _openOnlineMatch(matchId),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               minHeight: 0,
               fontSize: 14,
-              child: const Text('بازگشت به بازی'),
+              child: Text(s('rejoin')),
             ),
           ],
         ),
@@ -648,7 +650,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   Widget _bottomNav() {
     final items = [
-      ('🛍️', 'فروشگاه', () {
+      ('🛍️', s('store'), () {
         _open(StoreScreen(
           api: widget.api,
           me: _me,
@@ -658,14 +660,14 @@ class _HomeScreenState extends State<HomeScreen>
           },
         ));
       }),
-      ('👥', 'دوستان', () {
+      ('👥', s('friends'), () {
         _open(FriendsScreen(
           api: widget.api,
           onOpenProfile: _openProfile,
           onJoinLobby: _joinLobbyById,
         ));
       }),
-      ('🏆', 'رتبه‌بندی', () {
+      ('🏆', s('leaderboard'), () {
         _open(LeaderboardScreen(
           api: widget.api,
           me: _me,
@@ -677,7 +679,7 @@ class _HomeScreenState extends State<HomeScreen>
       clipBehavior: Clip.none,
       children: [
         Padding(
-          padding: const EdgeInsets.only(bottom: 4),
+          padding: EdgeInsets.only(bottom: 4),
           child: Row(
             children: [
               for (final (icon, label, onTap) in items) ...[
@@ -689,7 +691,7 @@ class _HomeScreenState extends State<HomeScreen>
                     onTap: onTap,
                   ),
                 ),
-                if (label != 'رتبه‌بندی') const SizedBox(width: 8),
+                if (label != s('leaderboard')) SizedBox(width: 8),
               ],
             ],
           ),
@@ -707,11 +709,11 @@ class _HomeScreenState extends State<HomeScreen>
               height: 40,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: const Color(0x99000000),
+                color: Color(0x99000000),
                 shape: BoxShape.circle,
                 border: Border.all(color: GameColors.gold, width: 2),
               ),
-              child: const Text('؟',
+              child: Text(s('ui_qmark'),
                   style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
@@ -747,12 +749,13 @@ class _TabButtonState extends State<_TabButton> {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     final content = AnimatedContainer(
-      duration: const Duration(milliseconds: 120),
+      duration: Duration(milliseconds: 120),
       transform: Matrix4.translationValues(0, _pressed ? 3 : 0, 0),
-      padding: const EdgeInsets.fromLTRB(6, 9, 6, 8),
+      padding: EdgeInsets.fromLTRB(6, 9, 6, 8),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [Color(0xF74A2B18), Color(0xFA1C0F08)],
@@ -761,10 +764,10 @@ class _TabButtonState extends State<_TabButton> {
         border: Border.all(color: GameColors.line),
         boxShadow: [
           BoxShadow(
-              color: const Color(0xFF170B04),
+              color: Color(0xFF170B04),
               offset: Offset(0, _pressed ? 1 : 4),
               blurRadius: 0),
-          const BoxShadow(
+          BoxShadow(
               color: Color(0x6B000000),
               blurRadius: 8,
               offset: Offset(0, 9)),
@@ -779,7 +782,7 @@ class _TabButtonState extends State<_TabButton> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: const RadialGradient(
+              gradient: RadialGradient(
                 center: Alignment(0, -0.44),
                 radius: 1.1,
                 colors: [Color(0x6BF7D27C), Color(0x477A4E1A)],
@@ -789,11 +792,11 @@ class _TabButtonState extends State<_TabButton> {
                   color: GameColors.gold.withAlpha(153), width: 1.5),
             ),
             child: Text(widget.icon,
-                style: const TextStyle(fontSize: 20, height: 1)),
+                style: TextStyle(fontSize: 20, height: 1)),
           ),
-          const SizedBox(height: 5),
+          SizedBox(height: 5),
           Text(widget.label,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.2,

@@ -9,6 +9,7 @@ import '../core/theme.dart';
 import '../widgets/avatar_widget.dart';
 import '../widgets/game_background.dart';
 import '../widgets/ui_kit.dart';
+import '../core/strings.dart';
 
 class _Member {
   final int seat;
@@ -76,7 +77,7 @@ class LobbyScreen extends StatefulWidget {
   final void Function(int matchId)? onJoinMatch;
   final void Function(int publicId)? onOpenProfile;
 
-  const LobbyScreen({
+  LobbyScreen({
     super.key,
     required this.api,
     this.me,
@@ -91,7 +92,7 @@ class LobbyScreen extends StatefulWidget {
 
 class _LobbyScreenState extends State<LobbyScreen> {
   Map<String, dynamic>? _lobby;
-  List<_Member> _members = const [];
+  List<_Member> _members = [];
   int _length = 3;
   bool _isPublic = true;
   bool _isHost = false;
@@ -109,8 +110,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
   void initState() {
     super.initState();
     _load();
-    _poll = Timer.periodic(const Duration(milliseconds: 1200), (_) => _load());
-    _tick = Timer.periodic(const Duration(milliseconds: 500), (_) {
+    _poll = Timer.periodic(Duration(milliseconds: 1200), (_) => _load());
+    _tick = Timer.periodic(Duration(milliseconds: 500), (_) {
       if (mounted) {
         setState(() => _nowMs = DateTime.now().millisecondsSinceEpoch);
       }
@@ -156,7 +157,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
           _skew = serverNow - DateTime.now().millisecondsSinceEpoch;
         }
         _members = [
-          for (final e in (m['members'] as List? ?? const []))
+          for (final e in (m['members'] as List? ?? []))
             if (e is Map) _Member.fromJson(Map<String, dynamic>.from(e)),
         ];
       });
@@ -193,11 +194,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
   }
 
   Future<void> _invite() async {
-    List<_Friend> friends = const [];
+    List<_Friend> friends = [];
     try {
       final r = await widget.api.friendsState();
       friends = [
-        for (final e in (r['friends'] as List? ?? const []))
+        for (final e in (r['friends'] as List? ?? []))
           if (e is Map) _Friend.fromJson(Map<String, dynamic>.from(e)),
       ];
     } on ApiException catch (e) {
@@ -210,25 +211,25 @@ class _LobbyScreenState extends State<LobbyScreen> {
     if (!mounted) return;
     await showGameModal<void>(
       context,
-      title: 'دعوت دوست',
+      title: s('inviteById'),
       child: friends.isEmpty
-          ? const Text('هنوز دوستی ندارید — با شناسه عددی اضافه کنید.',
+          ? Text(s('noFriends'),
               style: TextStyle(fontSize: 14, color: Color(0x99FFFFFF)))
           : Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (final f in friends) ...[
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0x40000000),
+                      color: Color(0x40000000),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
                       children: [
                         AvatarWidget(
                             avatar: f.avatar, frame: f.frame, size: 40),
-                        const SizedBox(width: 12),
+                        SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -236,20 +237,20 @@ class _LobbyScreenState extends State<LobbyScreen> {
                               Text(f.username,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.bold)),
                               Text(
                                 f.inMatch
-                                    ? 'در بازی'
+                                    ? s('inMatch')
                                     : f.online
-                                        ? 'آنلاین'
-                                        : 'آفلاین',
+                                        ? s('online')
+                                        : s('offline'),
                                 style: TextStyle(
                                     fontSize: 11,
                                     color: f.online
-                                        ? const Color(0xFF7BE0A8)
-                                        : const Color(0x66FFFFFF)),
+                                        ? Color(0xFF7BE0A8)
+                                        : Color(0x66FFFFFF)),
                               ),
                             ],
                           ),
@@ -263,21 +264,21 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                       'action': 'invite',
                                       'publicId': f.publicId,
                                     });
-                                    toastOk('دعوت ارسال شد');
+                                    toastOk(s('invited'));
                                   } on ApiException catch (e) {
                                     toastErr(errorFa(e.code));
                                   }
                                 },
-                          padding: const EdgeInsets.symmetric(
+                          padding: EdgeInsets.symmetric(
                               horizontal: 12, vertical: 6),
                           minHeight: 0,
                           fontSize: 12,
-                          child: const Text('دعوت'),
+                          child: Text(s('invite')),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                 ],
               ],
             ),
@@ -286,8 +287,9 @@ class _LobbyScreenState extends State<LobbyScreen> {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     if (_lobby == null) {
-      return const GameBackground(
+      return GameBackground(
         child: Center(child: GameSpinner()),
       );
     }
@@ -302,20 +304,20 @@ class _LobbyScreenState extends State<LobbyScreen> {
     return GameBackground(
       child: SafeArea(
         child: ScreenScaffold(
-          title: 'لابی · ${faNum(_length)} دست',
+          title: sf('lobby_hands', [faNum(_length)]),
           onBack: _back,
           right: CoinsChip(coins: _fee),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('صندلی را انتخاب کنید — صندلی‌های روبه‌رو هم‌تیمی‌اند.',
+              Text(s('activeSeatsHint'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12, color: Color(0x99FFFFFF))),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               GridView.count(
                 crossAxisCount: 2,
                 shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
+                physics: NeverScrollableScrollPhysics(),
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
                 childAspectRatio: 1.05,
@@ -324,20 +326,20 @@ class _LobbyScreenState extends State<LobbyScreen> {
                 ],
               ),
               if (secs != null) ...[
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
                 Container(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  padding: EdgeInsets.symmetric(vertical: 12),
                   decoration: BoxDecoration(
-                    color: const Color(0x4D000000),
+                    color: Color(0x4D000000),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const GameSpinner(size: 20),
-                      const SizedBox(width: 12),
-                      Text('در جستجوی بازیکن… ${faNum(secs)}s',
-                          style: const TextStyle(
+                      GameSpinner(size: 20),
+                      SizedBox(width: 12),
+                      Text(sf('finding_players', [faNum(secs)]),
+                          style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
                               color: GameColors.gold)),
@@ -345,30 +347,30 @@ class _LobbyScreenState extends State<LobbyScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               if (!_isPublic && myMember != null)
                 GameButton.green(
                   expand: true,
                   onPressed: () =>
                       _act({'action': 'ready', 'ready': !myMember.ready}),
-                  child: Text(myMember.ready ? 'آماده نیست' : 'آماده'),
+                  child: Text(myMember.ready ? s('notReady') : s('readyMsg')),
                 ),
               if (_isHost && _searchUntil == null) ...[
                 if (!_isPublic && myMember != null)
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                 GameButton.gold(
                   expand: true,
                   onPressed: allReady ? () => _act({'action': 'start'}) : null,
                   child: Text(_members.length == 4
-                      ? 'شروع بازی'
-                      : 'شروع بازی (صندلی‌های خالی توسط مچ‌میکینگ پر می‌شود)'),
+                      ? s('start')
+                      : s('start_fill')),
                 ),
               ],
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               GameButton.ghost(
                 expand: true,
                 onPressed: _invite,
-                child: const Text('✉️ دعوت دوست'),
+                child: Text(s('invite_friend')),
               ),
             ],
           ),
@@ -385,16 +387,16 @@ class _LobbyScreenState extends State<LobbyScreen> {
       top: 8,
       start: 8,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(
-          color: myTeam ? GameColors.gold : const Color(0x26FFFFFF),
+          color: myTeam ? GameColors.gold : Color(0x26FFFFFF),
           borderRadius: BorderRadius.circular(999),
         ),
-        child: Text(myTeam ? 'تیم شما' : 'حریف',
+        child: Text(myTeam ? s('yourTeam') : s('theirTeam'),
             style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.bold,
-                color: myTeam ? const Color(0xFF2A1D00) : Colors.white)),
+                color: myTeam ? Color(0xFF2A1D00) : Colors.white)),
       ),
     );
 
@@ -404,20 +406,20 @@ class _LobbyScreenState extends State<LobbyScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           AvatarWidget(avatar: m.avatar, frame: m.frame, size: 56),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           Text('${m.publicId == _hostPublicId ? '👑 ' : ''}${m.username}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 14, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
-          Text(m.ready ? '✓ آماده' : 'آماده نیست',
+          SizedBox(height: 4),
+          Text(m.ready ? s('ready_mark') : s('notReady'),
               style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
                   color: m.ready
-                      ? const Color(0xFF7BE0A8)
-                      : const Color(0x80FFFFFF))),
+                      ? Color(0xFF7BE0A8)
+                      : Color(0x80FFFFFF))),
         ],
       );
       return GestureDetector(
@@ -425,8 +427,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
           if (m.publicId > 0) widget.onOpenProfile?.call(m.publicId);
         },
         child: Container(
-          constraints: const BoxConstraints(minHeight: 132),
-          padding: const EdgeInsets.all(12),
+          constraints: BoxConstraints(minHeight: 132),
+          padding: EdgeInsets.all(12),
           decoration: panelDecoration(highlighted: m.seat == _mySeat),
           child: Stack(
             clipBehavior: Clip.none,
@@ -448,13 +450,13 @@ class _LobbyScreenState extends State<LobbyScreen> {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(
-                color: const Color(0x4DFFFFFF), width: 2),
+                color: Color(0x4DFFFFFF), width: 2),
           ),
-          child: const Text('+',
+          child: Text('+',
               style: TextStyle(fontSize: 24, color: Color(0x66FFFFFF))),
         ),
-        const SizedBox(height: 8),
-        const Text('صندلی خالی',
+        SizedBox(height: 8),
+        Text(s('empty'),
             style: TextStyle(fontSize: 12, color: Color(0x99FFFFFF))),
       ],
     );
@@ -465,8 +467,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
         child: DashedFrame(
           radius: 18,
           child: Container(
-            constraints: const BoxConstraints(minHeight: 132),
-            padding: const EdgeInsets.all(12),
+            constraints: BoxConstraints(minHeight: 132),
+            padding: EdgeInsets.all(12),
             child: Stack(
               clipBehavior: Clip.none,
               children: [

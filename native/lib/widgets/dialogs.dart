@@ -9,6 +9,7 @@ import '../core/shop_catalog.dart';
 import '../core/theme.dart';
 import 'game_cards.dart';
 import 'ui_kit.dart';
+import '../core/strings.dart';
 
 /// Daily 7-day reward modal (web DailyModal): wide modal, 4-col grid,
 /// day 7 spans 2, current day gold ring, check on done cells.
@@ -16,7 +17,7 @@ Future<bool?> showDailyDialog(BuildContext context, ApiClient api,
     {List<DailyReward>? fallbackRewards}) async {
   return showGameModal<bool>(
     context,
-    title: 'جایزه روزانه',
+    title: s('dailyTitle'),
     wide: true,
     child: _DailyBody(api: api, fallbackRewards: fallbackRewards),
   );
@@ -57,14 +58,14 @@ class _DailyBodyState extends State<_DailyBody> {
     try {
       await widget.api.claimDaily();
       GameAudio.coin();
-      toastOk('دریافت شد!');
+      toastOk(s('claimed'));
       final status = await widget.api.dailyStatus();
       if (!mounted) return;
       setState(() {
         _status = status;
         _busy = false;
       });
-      await Future<void>.delayed(const Duration(milliseconds: 900));
+      await Future<void>.delayed(Duration(milliseconds: 900));
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } on ApiException catch (e) {
@@ -86,9 +87,9 @@ class _DailyBodyState extends State<_DailyBody> {
     return Expanded(
       flex: span,
       child: Container(
-        padding: const EdgeInsets.all(8),
+        padding: EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: cur ? const Color(0x40ECBF62) : const Color(0x4D000000),
+          color: cur ? Color(0x40ECBF62) : Color(0x4D000000),
           borderRadius: BorderRadius.circular(16),
           border: cur ? Border.all(color: GameColors.gold, width: 2) : null,
         ),
@@ -99,30 +100,30 @@ class _DailyBodyState extends State<_DailyBody> {
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('روز ${faNum(i + 1)}',
-                      style: const TextStyle(
+                  Text(sf('day_n', [faNum(i + 1)]),
+                      style: TextStyle(
                           fontSize: 11, color: Color(0xB3FFFFFF))),
                   Container(
-                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    margin: EdgeInsets.symmetric(vertical: 4),
                     height: 36,
                     alignment: Alignment.center,
                     child: item != null
                         ? ItemPreview(item: item, size: 34)
-                        : const Text('🪙', style: TextStyle(fontSize: 24)),
+                        : Text('🪙', style: TextStyle(fontSize: 24)),
                   ),
                   Text(faNum(r.coins),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w900,
                           color: GameColors.gold)),
                   if (r.item != null)
-                    const Text('+ قاب ویژه',
+                    Text(s('dayItem'),
                         style: TextStyle(
                             fontSize: 10, color: Color(0xFFC4B5FD))),
                 ],
               ),
               if (done)
-                const PositionedDirectional(
+                PositionedDirectional(
                   top: 0,
                   end: 2,
                   child: Text('✓',
@@ -139,12 +140,13 @@ class _DailyBodyState extends State<_DailyBody> {
 
   @override
   Widget build(BuildContext context) {
-    final rewards = _status?.rewards ?? widget.fallbackRewards ?? const <DailyReward>[];
+    LangScope.of(context);
+    final rewards = _status?.rewards ?? widget.fallbackRewards ?? <DailyReward>[];
     final available = _status?.available ?? false;
     if (rewards.isEmpty) {
       // Fixed height = loaded grid height, so the panel never jumps
       // between the spinner state and the loaded state.
-      return const AnimatedSize(
+      return AnimatedSize(
         duration: Duration(milliseconds: 220),
         curve: Curves.easeInOut,
         child: SizedBox(
@@ -161,7 +163,7 @@ class _DailyBodyState extends State<_DailyBody> {
       while (i < rewards.length && cols < 4) {
         final span = i == 6 ? 2 : 1;
         if (cols + span > 4) break;
-        if (rowCells.isNotEmpty) rowCells.add(const SizedBox(width: 8));
+        if (rowCells.isNotEmpty) rowCells.add(SizedBox(width: 8));
         rowCells.add(_cell(i, rewards[i], span: span));
         cols += span;
         i++;
@@ -174,21 +176,21 @@ class _DailyBodyState extends State<_DailyBody> {
           children: rowCells,
         ),
       ));
-      if (i < rewards.length) rows.add(const SizedBox(height: 8));
+      if (i < rewards.length) rows.add(SizedBox(height: 8));
     }
     return AnimatedSize(
-      duration: const Duration(milliseconds: 220),
+      duration: Duration(milliseconds: 220),
       curve: Curves.easeInOut,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final r in rows) r,
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           GameButton.gold(
             expand: true,
             onPressed: (available && !_busy) ? _claim : null,
-            child: Text(available ? 'دریافت' : 'دریافت شد!'),
+            child: Text(available ? s('claim') : s('claimed')),
           ),
         ],
       ),
@@ -200,17 +202,17 @@ class _DailyBodyState extends State<_DailyBody> {
 /// «آموزش بازی حکم», body = fa `rulesBody` verbatim (src/lib/i18n.tsx),
 /// text-sm/leading-7/white-85 with 10px paragraph gaps.
 Future<void> showRulesDialog(BuildContext context) {
-  const paragraphs = [
-    'چهار بازیکن در دو تیم بازی می‌کنند: شما و بازیکن روبه‌رویتان در برابر دو بازیکن دیگر.',
-    'حاکم اولین کسی است که هنگام پخش تک‌به‌تک کارت‌ها آس می‌گیرد. حاکم ۵ کارت می‌گیرد و خال حکم را انتخاب می‌کند؛ سپس بقیه کارت‌ها پخش می‌شود و هر نفر ۱۳ کارت دارد.',
-    'حاکم دست اول را شروع می‌کند. اگر خال بازی‌شده را دارید، باید همان خال را بازی کنید. اگر ندارید، می‌توانید هر کارتی از جمله حکم بزنید.',
-    'برنده‌ی هر دست، بالاترین حکم است؛ اگر حکمی بازی نشده باشد، بالاترین کارتِ همان خالِ شروع. برنده دست بعد را شروع می‌کند.',
-    'تیمی که اول به ۷ دست برسد، آن دور را می‌برد. اگر تیم حاکم ببرد، حاکم همان می‌ماند؛ در غیر این صورت حاکمیت به بازیکن سمت راست حاکم می‌رسد.',
-    'یک بازی چند دور دارد (۳، ۵ یا ۷ دور) و تیمی که اکثریت دورها را ببرد، برنده‌ی بازی است.',
+  final paragraphs = [
+    s('rule_p1'),
+    s('rule_p2'),
+    s('rule_p3'),
+    s('rule_p4'),
+    s('rule_p5'),
+    s('rule_p6'),
   ];
   return showGameModal<void>(
     context,
-    title: 'آموزش بازی حکم',
+    title: s('rulesTitle'),
     wide: true,
     child: SingleChildScrollView(
       child: Column(
@@ -218,9 +220,9 @@ Future<void> showRulesDialog(BuildContext context) {
         children: [
           for (final p in paragraphs) ...[
             Text(p,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 14, height: 2.0, color: Color(0xD9FFFFFF))),
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
           ],
         ],
       ),
@@ -243,24 +245,24 @@ Future<bool> showLeaveConfirm(
       children: [
         Text(
           online
-              ? 'با خروج از بازی، این دست را واگذار می‌کنید و بازی برای شما تمام می‌شود.'
-              : 'با خروج از بازی آفلاین، پیشرفت این بازی از دست می‌رود.',
-          style: const TextStyle(fontSize: 14, height: 1.8, color: Colors.white),
+              ? s('leave_hand_warn')
+              : s('leave_offline_warn'),
+          style: TextStyle(fontSize: 14, height: 1.8, color: Colors.white),
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: 16),
         Row(
           children: [
             Expanded(
               child: GameButton.gold(
                 onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('ادامه بازی'),
+                child: Text(s('continuePlaying')),
               ),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             Expanded(
               child: GameButton.red(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('خروج'),
+                child: Text(s('leave_btn')),
               ),
             ),
           ],

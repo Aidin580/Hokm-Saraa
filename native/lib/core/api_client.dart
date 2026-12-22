@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'error_store.dart';
 import 'models.dart';
+import 'strings.dart';
 
 /// Mirrors web APP_VERSION (src/lib/client.ts). Bump together with store releases.
 const appVersion = '1.0.0';
@@ -17,7 +18,7 @@ class ApiException implements Exception {
   final int status;
   final String code;
   final Map<String, dynamic> data;
-  const ApiException(this.status, this.code, [this.data = const {}]);
+  ApiException(this.status, this.code, [this.data = const {}]);
 
   bool get isNetwork => status == 0;
 
@@ -28,7 +29,7 @@ class ApiException implements Exception {
 class MeResult {
   final Me me;
   final int unread;
-  const MeResult(this.me, this.unread);
+  MeResult(this.me, this.unread);
 }
 
 /// HTTP client for the same backend the web app uses.
@@ -41,7 +42,7 @@ class ApiClient {
 
   ApiClient({required this.prefs, String? baseUrl, http.Client? httpClient})
       : baseUrl = _trimSlash(
-            baseUrl ?? const String.fromEnvironment('API_URL',
+            baseUrl ?? String.fromEnvironment('API_URL',
                 defaultValue: 'https://hokm-saraa.vercel.app')),
         _clients =
             httpClient != null ? [httpClient] : _createClients();
@@ -73,7 +74,7 @@ class ApiClient {
       ErrorStore.report('cronet init failed, io only: $e');
     }
     clients.add(IOClient(HttpClient()
-      ..connectionTimeout = const Duration(seconds: 15)));
+      ..connectionTimeout = Duration(seconds: 15)));
     return clients;
   }
 
@@ -86,8 +87,8 @@ class ApiClient {
       Future<http.Response> Function(http.Client client) op,
       String label,
       Duration timeout) async {
-    final perTry = timeout > const Duration(seconds: 25)
-        ? const Duration(seconds: 25)
+    final perTry = timeout > Duration(seconds: 25)
+        ? Duration(seconds: 25)
         : timeout;
     Object? lastError;
     for (final client in _clients) {
@@ -147,7 +148,7 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>> getJson(String path,
-      {Duration timeout = const Duration(seconds: 30)}) async {
+      {Duration timeout = Duration(seconds: 30)}) async {
     final res = await _send(
         (client) =>
             client.get(Uri.parse('$baseUrl$path'), headers: _headers()),
@@ -157,7 +158,7 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>> postJson(String path, Map<String, dynamic> body,
-      {Duration timeout = const Duration(seconds: 30)}) async {
+      {Duration timeout = Duration(seconds: 30)}) async {
     final res = await _send(
         (client) => client.post(Uri.parse('$baseUrl$path'),
             headers: _headers(), body: jsonEncode(body)),
@@ -168,7 +169,7 @@ class ApiClient {
 
   Future<Map<String, dynamic>> patchJson(
       String path, Map<String, dynamic> body,
-      {Duration timeout = const Duration(seconds: 30)}) async {
+      {Duration timeout = Duration(seconds: 30)}) async {
     final res = await _send(
         (client) => client.patch(Uri.parse('$baseUrl$path'),
             headers: _headers(), body: jsonEncode(body)),
@@ -251,20 +252,21 @@ class ApiClient {
     for (var attempt = 0; attempt < 3; attempt++) {
       try {
         final data = await getJson('/api/config',
-            timeout: const Duration(seconds: 60));
+            timeout: Duration(seconds: 60));
         return AppConfig.fromJson(data);
       } catch (e) {
         lastError = e;
         ErrorStore.report('config attempt ${attempt + 1}: $e');
-        if (attempt < 2) await Future<void>.delayed(const Duration(seconds: 3));
+        if (attempt < 2) await Future<void>.delayed(Duration(seconds: 3));
       }
     }
-    throw lastError ?? const ApiException(0, 'network');
+    throw lastError ?? ApiException(0, 'network');
   }
 
   Future<MeResult> fetchMe() async {
     final data = await getJson('/api/me');
     final me = Me.fromJson(Map<String, dynamic>.from(data['me'] as Map));
+    AppLang.syncFromServer(me.lang);
     await cacheMe(me);
     return MeResult(me, (data['unread'] as num?)?.toInt() ?? 0);
   }
@@ -277,9 +279,10 @@ class ApiClient {
 
   Future<(String, Me)> createGuest(String username, String avatar) async {
     final data = await postJson(
-        '/api/auth/guest', {'username': username, 'avatar': avatar, 'lang': 'fa'});
+        '/api/auth/guest', {'username': username, 'avatar': avatar, 'lang': AppLang.code});
     final token = (data['token'] ?? '').toString();
     final me = Me.fromJson(Map<String, dynamic>.from(data['me'] as Map));
+    AppLang.syncFromServer(me.lang);
     await setToken(token);
     await cacheMe(me);
     return (token, me);
@@ -290,6 +293,7 @@ class ApiClient {
         '/api/auth/account', {'action': 'login', 'email': email, 'password': password});
     final token = (data['token'] ?? '').toString();
     final me = Me.fromJson(Map<String, dynamic>.from(data['me'] as Map));
+    AppLang.syncFromServer(me.lang);
     await setToken(token);
     await cacheMe(me);
     return (token, me);
@@ -334,83 +338,83 @@ class ApiClient {
 
 /// Persian messages for server error codes (mirrors web i18n fa strings).
 String errorFa(String code) {
-  if (code.startsWith('network')) return 'اتصال اینترنت برقرار نیست';
+  if (code.startsWith('network')) return s('err_network');
   switch (code) {
     case 'name_taken':
-      return 'این نام کاربری گرفته شده است';
+      return s('err_name_taken');
     case 'name_length':
-      return 'بین ۳ تا ۱۶ نویسه باشد';
+      return s('err_name_length');
     case 'name_chars':
-      return 'فقط حرف، عدد و _ مجاز است';
+      return s('err_name_chars');
     case 'name_offensive':
-      return 'این نام مجاز نیست';
+      return s('err_name_offensive');
     case 'bad_avatar':
-      return 'آواتار انتخاب‌شده معتبر نیست';
+      return s('err_bad_avatar');
     case 'bad_credentials':
-      return 'ایمیل یا رمز عبور اشتباه است';
+      return s('err_bad_credentials');
     case 'email_taken':
-      return 'این ایمیل قبلاً ثبت شده است';
+      return s('err_email_taken');
     case 'already_claimed':
-      return 'امروز جایزه‌ات رو گرفتی';
+      return s('err_already_claimed');
     case 'unauthorized':
-      return 'نشست شما تمام شده است؛ دوباره وارد شوید';
+      return s('err_unauthorized');
     case 'insufficient_coins':
-      return 'سکه کافی نیست';
+      return s('err_insufficient_coins');
     case 'already_owned':
-      return 'این آیتم را دارید';
+      return s('err_already_owned');
     case 'not_owned':
-      return 'این آیتم را ندارید';
+      return s('err_not_owned');
     case 'not_for_sale':
-      return 'این آیتم فروشی نیست';
+      return s('err_not_for_sale');
     case 'payments_disabled':
-      return 'پرداخت آنلاین فعلاً فعال نیست';
+      return s('err_payments_disabled');
     case 'in_lobby':
-      return 'شما داخل یک لابی هستید';
+      return s('err_in_lobby');
     case 'in_match':
-      return 'شما داخل یک بازی هستید';
+      return s('err_in_match');
     case 'lobby_full':
-      return 'لابی پر است';
+      return s('err_lobby_full');
     case 'no_lobby':
-      return 'لابی پیدا نشد';
+      return s('err_no_lobby');
     case 'not_invited':
-      return 'دعوت نشده‌اید';
+      return s('err_not_invited');
     case 'seat_taken':
-      return 'این صندلی پر است';
+      return s('err_seat_taken');
     case 'not_ready':
-      return 'همه آماده نیستند';
+      return s('err_not_ready');
     case 'not_host':
-      return 'فقط میزبان می‌تواند شروع کند';
+      return s('err_not_host');
     case 'no_user':
-      return 'کاربری پیدا نشد';
+      return s('err_no_user');
     case 'already_friends':
-      return 'قبلاً دوست هستید';
+      return s('err_already_friends');
     case 'no_request':
-      return 'درخواستی وجود ندارد';
+      return s('err_no_request');
     case 'self':
-      return 'این خود شما هستید';
+      return s('err_self');
     case 'bad_email':
-      return 'ایمیل نامعتبر است';
+      return s('err_bad_email');
     case 'weak_password':
-      return 'گذرواژه باید حداقل ۸ نویسه باشد';
+      return s('err_weak_password');
     case 'already_linked':
-      return 'حساب قبلاً متصل شده است';
+      return s('err_already_linked');
     case 'not_your_turn':
-      return 'نوبت شما نیست';
+      return s('err_not_your_turn');
     case 'must_follow_suit':
-      return 'باید از همان خال بازی کنید';
+      return s('err_must_follow_suit');
     case 'ai_control':
-      return 'فعلاً هوش مصنوعی جای شما بازی می‌کند';
+      return s('err_ai_control');
     case 'too_early':
-      return 'کمی صبر کنید';
+      return s('err_too_early');
     case 'cannot_resume':
-      return 'امکان ادامه نیست';
+      return s('err_cannot_resume');
     case 'unstable_connection':
-      return 'اتصال پایدار نیست؛ کمی صبر کنید';
+      return s('err_unstable_connection');
     case 'ad_daily_limit':
-      return 'سقف روزانه تبلیغ پر شده است';
+      return s('err_ad_daily_limit');
     case 'server_verification_required':
-      return 'تبلیغ واقعی فعلاً در دسترس نیست';
+      return s('err_server_verification_required');
     default:
-      return 'خطایی رخ داد؛ دوباره تلاش کنید';
+      return s('err_default');
   }
 }

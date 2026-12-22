@@ -10,6 +10,7 @@ import '../core/theme.dart';
 import '../widgets/avatar_widget.dart';
 import '../widgets/game_background.dart';
 import '../widgets/ui_kit.dart';
+import '../core/strings.dart';
 
 class _FriendRow {
   final int publicId;
@@ -48,7 +49,7 @@ class FriendsScreen extends StatefulWidget {
   final void Function(int publicId) onOpenProfile;
   final Future<void> Function(int lobbyId) onJoinLobby;
 
-  const FriendsScreen({
+  FriendsScreen({
     super.key,
     required this.api,
     required this.onOpenProfile,
@@ -62,15 +63,15 @@ class FriendsScreen extends StatefulWidget {
 class _FriendsScreenState extends State<FriendsScreen> {
   final _pidCtrl = NoComposingUnderlineController();
   List<_FriendRow>? _friends;
-  List<_FriendRow> _incoming = const [];
-  List<_FriendRow> _outgoing = const [];
+  List<_FriendRow> _incoming = [];
+  List<_FriendRow> _outgoing = [];
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
     _load();
-    _timer = Timer.periodic(const Duration(seconds: 8), (_) => _load());
+    _timer = Timer.periodic(Duration(seconds: 8), (_) => _load());
   }
 
   @override
@@ -85,7 +86,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
       final r = await widget.api.friendsState();
       if (!mounted) return;
       List<_FriendRow> parse(dynamic v) => [
-            for (final e in (v as List? ?? const []))
+            for (final e in (v as List? ?? []))
               if (e is Map) _FriendRow.fromJson(Map<String, dynamic>.from(e)),
           ];
       setState(() {
@@ -112,7 +113,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
     final pid = int.tryParse(_pidCtrl.text) ?? 0;
     try {
       await widget.api.friendAction('request', pid);
-      toastOk('درخواست ارسال شد');
+      toastOk(s('friendSent'));
       _pidCtrl.clear();
       _load();
     } on ApiException catch (e) {
@@ -124,86 +125,87 @@ class _FriendsScreenState extends State<FriendsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     final friends = _friends;
     return GameBackground(
       child: SafeArea(
         child: ScreenScaffold(
-          title: 'دوستان',
+          title: s('friends'),
           onBack: () => Navigator.of(context).pop(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: EdgeInsets.all(12),
                 decoration: panelDecoration(),
                 child: Row(
                   children: [
                     Expanded(
                       child: Directionality(
                         textDirection: TextDirection.ltr,
-                        child: TextField(spellCheckConfiguration: const SpellCheckConfiguration.disabled(), 
+                        child: TextField(spellCheckConfiguration: SpellCheckConfiguration.disabled(), 
                           controller: _pidCtrl,
                           enableSuggestions: false,
                           autocorrect: false,
                           keyboardType: TextInputType.number,
                           onChanged: (_) => setState(() {}),
-                          decoration: gameInputDecoration('شناسه عددی دوست',
-                              padding: const EdgeInsets.symmetric(
+                          decoration: gameInputDecoration(s('friendId'),
+                              padding: EdgeInsets.symmetric(
                                   horizontal: 12, vertical: 8)),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    SizedBox(width: 8),
                     GameButton.gold(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: EdgeInsets.symmetric(horizontal: 16),
                       onPressed:
                           _pidCtrl.text.length >= 4 ? _sendRequest : null,
-                      child: const Text('ارسال درخواست'),
+                      child: Text(s('sendRequest')),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              SizedBox(height: 20),
               if (friends == null)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 24),
                   child: Center(child: GameSpinner()),
                 )
               else ...[
                 if (_incoming.isNotEmpty) ...[
-                  _sectionTitle('درخواست‌ها'),
+                  _sectionTitle(s('requests')),
                   for (final f in _incoming)
                     _row(f, [
                       GameButton.green(
                         onPressed: () => _act('accept', f.publicId),
-                        padding: const EdgeInsets.symmetric(
+                        padding: EdgeInsets.symmetric(
                             horizontal: 12, vertical: 6),
                         minHeight: 0,
                         fontSize: 12,
-                        child: const Text('پذیرش'),
+                        child: Text(s('accept')),
                       ),
-                      const SizedBox(width: 6),
+                      SizedBox(width: 6),
                       GameButton.ghost(
                         onPressed: () => _act('reject', f.publicId),
-                        padding: const EdgeInsets.symmetric(
+                        padding: EdgeInsets.symmetric(
                             horizontal: 12, vertical: 6),
                         minHeight: 0,
                         fontSize: 12,
-                        child: const Text('رد'),
+                        child: Text(s('reject')),
                       ),
                     ]),
-                  const SizedBox(height: 20),
+                  SizedBox(height: 20),
                 ],
-                _sectionTitle('دوستان'),
+                _sectionTitle(s('friends')),
                 if (friends.isEmpty)
                   Container(
-                    padding: const EdgeInsets.all(20),
+                    padding: EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: const Color(0x33000000),
+                      color: Color(0x33000000),
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: const Text(
-                        'هنوز دوستی ندارید — با شناسه عددی اضافه کنید.',
+                    child: Text(
+                        s('noFriends'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             fontSize: 14, color: Color(0x8CFFFFFF))),
@@ -213,25 +215,25 @@ class _FriendsScreenState extends State<FriendsScreen> {
                     _row(f, [
                       GameButton.ghost(
                         onPressed: () => _act('remove', f.publicId),
-                        padding: const EdgeInsets.symmetric(
+                        padding: EdgeInsets.symmetric(
                             horizontal: 10, vertical: 6),
                         minHeight: 0,
                         fontSize: 12,
-                        child: const Text('✕'),
+                        child: Text('✕'),
                       ),
                     ]),
                 if (_outgoing.isNotEmpty) ...[
-                  const SizedBox(height: 20),
-                  _sectionTitle('ارسال‌شده'),
+                  SizedBox(height: 20),
+                  _sectionTitle(s('sent')),
                   for (final f in _outgoing)
                     _row(f, [
                       GameButton.ghost(
                         onPressed: () => _act('cancel', f.publicId),
-                        padding: const EdgeInsets.symmetric(
+                        padding: EdgeInsets.symmetric(
                             horizontal: 12, vertical: 6),
                         minHeight: 0,
                         fontSize: 12,
-                        child: const Text('لغو'),
+                        child: Text(s('cancelRequest')),
                       ),
                     ]),
                 ],
@@ -244,9 +246,9 @@ class _FriendsScreenState extends State<FriendsScreen> {
   }
 
   Widget _sectionTitle(String t) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
+        padding: EdgeInsets.only(bottom: 8),
         child: Text(t,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
                 color: GameColors.gold)),
@@ -254,11 +256,11 @@ class _FriendsScreenState extends State<FriendsScreen> {
 
   Widget _row(_FriendRow f, List<Widget> actions) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.only(bottom: 8),
       child: Container(
-        padding: const EdgeInsets.all(10),
+        padding: EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: const Color(0x40000000),
+          color: Color(0x40000000),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -281,17 +283,17 @@ class _FriendsScreenState extends State<FriendsScreen> {
                             height: 14,
                             decoration: BoxDecoration(
                               color: f.online
-                                  ? const Color(0xFF5FE39B)
-                                  : const Color(0x40FFFFFF),
+                                  ? Color(0xFF5FE39B)
+                                  : Color(0x40FFFFFF),
                               shape: BoxShape.circle,
                               border: Border.all(
-                                  color: const Color(0xFF0E2A1F), width: 2),
+                                  color: Color(0xFF0E2A1F), width: 2),
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(width: 12),
+                    SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -299,12 +301,19 @@ class _FriendsScreenState extends State<FriendsScreen> {
                           Text(f.username,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.bold)),
                           Text(
-                            '${f.inMatch ? 'در بازی' : f.online ? 'آنلاین' : 'آفلاین'} · سطح ${faNum(f.level)}',
-                            style: const TextStyle(
+                            sf('social_friend_status', [
+                              f.inMatch
+                                  ? s('in_match_short')
+                                  : f.online
+                                      ? s('online_short')
+                                      : s('offline_short'),
+                              faNum(f.level),
+                            ]),
+                            style: TextStyle(
                                 fontSize: 11, color: Color(0x8CFFFFFF)),
                           ),
                         ],
@@ -349,7 +358,7 @@ class NotificationsScreen extends StatefulWidget {
   final Future<void> Function(int lobbyId) onJoinLobby;
   final void Function(int publicId) onOpenProfile;
 
-  const NotificationsScreen({
+  NotificationsScreen({
     super.key,
     required this.api,
     required this.onJoinLobby,
@@ -385,7 +394,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (!mounted) return;
       setState(() {
         _items = [
-          for (final e in (r['items'] as List? ?? const []))
+          for (final e in (r['items'] as List? ?? []))
             if (e is Map)
               _Notif(
                 id: (e['id'] as num?)?.toInt() ?? 0,
@@ -399,7 +408,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         ];
       });
     } catch (_) {
-      if (mounted) setState(() => _items = const []);
+      if (mounted) setState(() => _items = []);
     }
   }
 
@@ -408,18 +417,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final username = '${d['username'] ?? ''}';
     final from = '${d['from'] ?? ''}';
     final length = faNum((d['length'] as num?)?.toInt() ?? 0);
-    final res = d['won'] == true ? 'بردید' : 'باختید';
+    final res = d['won'] == true ? s('won') : s('lost');
     final period = '${d['period'] ?? ''}';
     final rank = faNum((d['rank'] as num?)?.toInt() ?? 0);
     return switch (x.category) {
-      'friend_request' => '$username برای شما درخواست دوستی فرستاد',
-      'friend_online' => '$username آنلاین شد',
-      'invite' => '$from شما را به میز $length دستی دعوت کرد',
-      'result' => 'بازی تمام شد: $res',
-      'leaderboard' => 'جایزه رتبه‌بندی ($period): رتبه $rank',
-      'system' => 'پیام ناظران',
-      'announcement' => 'اطلاعیه',
-      _ => 'اعلان',
+      'friend_request' => sf('friend_request_from', [username]),
+      'friend_online' => sf('now_online', [username]),
+      'invite' => sf('invite_to_table', [from, length]),
+      'result' => sf('game_finished', [res]),
+      'leaderboard' => sf('leaderboard_reward', [period, rank]),
+      'system' => s('n_system'),
+      'announcement' => s('n_announcement'),
+      _ => s('notif_singular'),
     };
   }
 
@@ -439,25 +448,26 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     final items = _items;
     return GameBackground(
       child: SafeArea(
         child: ScreenScaffold(
-          title: 'اعلان‌ها',
+          title: s('notifications'),
           onBack: () => Navigator.of(context).pop(),
           right: GameButton.ghost(
             onPressed: _readAll,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             minHeight: 0,
             fontSize: 12,
-            child: const Text('علامت‌گذاری همه'),
+            child: Text(s('markAll')),
           ),
           child: items == null
-              ? const Center(child: GameSpinner())
+              ? Center(child: GameSpinner())
               : items.isEmpty
-                  ? const Padding(
+                  ? Padding(
                       padding: EdgeInsets.only(top: 40),
-                      child: Text('اعلانی وجود ندارد',
+                      child: Text(s('noNotifs'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                               fontSize: 14, color: Color(0x80FFFFFF))),
@@ -466,7 +476,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       children: [
                         for (final x in items) ...[
                           FadeIn(child: _row(x)),
-                          const SizedBox(height: 8),
+                          SizedBox(height: 8),
                         ],
                       ],
                     ),
@@ -479,10 +489,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return GestureDetector(
       onTap: () => _read(x),
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: x.read
-              ? const Color(0x33000000)
+              ? Color(0x33000000)
               : GameColors.gold.withAlpha(31), // gold/12
           borderRadius: BorderRadius.circular(16),
           border: x.read ? null : Border.all(color: GameColors.gold.withAlpha(102)),
@@ -490,20 +500,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         child: Row(
           children: [
             Text(_notifIcons[x.category] ?? '🔔',
-                style: const TextStyle(fontSize: 24)),
-            const SizedBox(width: 12),
+                style: TextStyle(fontSize: 24)),
+            SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(_text(x),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 14, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 2),
+                  SizedBox(height: 2),
                   Text(
                     faDateTime(parseServerDate(x.at) ??
                         DateTime.now().toUtc()),
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11, color: Color(0x73FFFFFF)),
                   ),
                 ],
@@ -516,11 +526,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       (x.data['lobbyId'] as num?)?.toInt();
                   if (lobbyId != null) await widget.onJoinLobby(lobbyId);
                 },
-                padding: const EdgeInsets.symmetric(
+                padding: EdgeInsets.symmetric(
                     horizontal: 12, vertical: 6),
                 minHeight: 0,
                 fontSize: 12,
-                child: const Text('پیوستن'),
+                child: Text(s('join')),
               ),
           ],
         ),
@@ -579,7 +589,7 @@ class LeaderboardScreen extends StatefulWidget {
   final Me? me;
   final void Function(int publicId)? onOpenProfile;
 
-  const LeaderboardScreen({
+  LeaderboardScreen({
     super.key,
     required this.api,
     this.me,
@@ -611,7 +621,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
       final r = await widget.api.leaderboard(_cat, _kind);
       if (!mounted || key != _key) return;
       List<_BoardRow> parse(dynamic v) => [
-            for (final e in (v as List? ?? const []))
+            for (final e in (v as List? ?? []))
               if (e is Map) _BoardRow.fromJson(Map<String, dynamic>.from(e)),
           ];
       setState(() {
@@ -624,27 +634,28 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     } catch (_) {
       if (!mounted || key != _key) return;
       setState(() {
-        _top = const [];
+        _top = [];
         _meRow = null;
       });
     }
   }
 
   String _val(_BoardRow r) =>
-      _cat == 'winpct' ? '${faNum(r.score)}٪' : faNum(r.score);
+      _cat == 'winpct' ? sf('percent', [faNum(r.score)]) : faNum(r.score);
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     final top = _top;
     return GameBackground(
       child: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 512),
+            constraints: BoxConstraints(maxWidth: 512),
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: Column(
                     children: [
                       Row(
@@ -652,21 +663,21 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                           BackButton(
                               onPressed: () =>
                                   Navigator.of(context).pop()),
-                          const SizedBox(width: 12),
-                          const Text('رتبه‌بندی',
+                          SizedBox(width: 12),
+                          Text(s('leaderboard'),
                               style: TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w800,
                                   color: GameColors.textMain)),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      SizedBox(height: 12),
                       Segmented<String>(
                         value: _cat,
-                        options: const [
-                          ('wins', 'بیشترین برد'),
-                          ('winpct', 'درصد برد'),
-                          ('wealth', 'ثروتمندترین‌ها'),
+                        options: [
+                          ('wins', s('mostWins')),
+                          ('winpct', s('winPct')),
+                          ('wealth', s('wealth')),
                         ],
                         onChange: (v) {
                           setState(() {
@@ -677,13 +688,13 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                           _load();
                         },
                       ),
-                      const SizedBox(height: 8),
+                      SizedBox(height: 8),
                       Segmented<String>(
                         value: _kind,
-                        options: const [
-                          ('daily', 'روزانه'),
-                          ('weekly', 'هفتگی'),
-                          ('lifetime', 'تمام دوران'),
+                        options: [
+                          ('daily', s('daily')),
+                          ('weekly', s('weekly')),
+                          ('lifetime', s('lifetime')),
                         ],
                         onChange: (v) {
                           setState(() {
@@ -694,13 +705,13 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                           _load();
                         },
                       ),
-                      const SizedBox(height: 8),
+                      SizedBox(height: 8),
                       Text(
                         _cat == 'winpct'
-                            ? 'حداقل ${faNum(_minMatches)} بازی آنلاین لازم است'
-                            : 'سه نفر برتر جایزه می‌گیرند. دوره‌ها به وقت تهران است.',
+                            ? sf('min_matches', [faNum(_minMatches)])
+                            : s('rewardsInfo'),
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11, color: Color(0x80FFFFFF)),
                       ),
                     ],
@@ -708,39 +719,39 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 ),
                 Expanded(
                   child: top == null
-                      ? const Center(child: GameSpinner())
+                      ? Center(child: GameSpinner())
                       : top.isEmpty
-                          ? const Padding(
+                          ? Padding(
                               padding: EdgeInsets.only(top: 32),
-                              child: Text('هنوز موردی نیست',
+                              child: Text(s('noEntries'),
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                       fontSize: 14,
                                       color: Color(0x80FFFFFF))),
                             )
                           : ListView(
-                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                              padding: EdgeInsets.fromLTRB(16, 12, 16, 12),
                               children: [
                                 for (final r in top) ...[
                                   _boardRow(r, _val(r),
                                       showCoin: _cat == 'wealth'),
-                                  const SizedBox(height: 8),
+                                  SizedBox(height: 8),
                                 ],
                               ],
                             ),
                 ),
                 if (_meRow != null)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                    padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('رتبه شما',
+                        Text(s('yourRank'),
                             style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
                                 color: Color(0x99FFFFFF))),
-                        const SizedBox(height: 4),
+                        SizedBox(height: 4),
                         _boardRow(_meRow!, _val(_meRow!),
                             pinned: true, showCoin: _cat == 'wealth'),
                       ],
@@ -765,15 +776,15 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         }
       },
       child: Container(
-        padding: const EdgeInsets.all(10),
+        padding: EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: r.isMe
               ? GameColors.gold.withAlpha(51)
-              : const Color(0x40000000),
+              : Color(0x40000000),
           borderRadius: BorderRadius.circular(16),
           border: r.isMe ? Border.all(color: GameColors.gold) : null,
           boxShadow: pinned
-              ? const [
+              ? [
                   BoxShadow(
                       color: Color(0x80000000),
                       blurRadius: 16,
@@ -790,7 +801,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               decoration: BoxDecoration(
                 color: r.rank <= 3 && r.rank >= 1
                     ? GameColors.gold
-                    : const Color(0x1AFFFFFF),
+                    : Color(0x1AFFFFFF),
                 shape: BoxShape.circle,
               ),
               child: Text(
@@ -801,14 +812,14 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   fontSize: 14,
                   fontWeight: FontWeight.w900,
                   color: r.rank <= 3
-                      ? const Color(0xFF2A1D00)
+                      ? Color(0xFF2A1D00)
                       : Colors.white,
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             AvatarWidget(avatar: r.avatar, frame: r.frame, size: 40),
-            const SizedBox(width: 12),
+            SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -816,10 +827,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   Text(r.username,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 14, fontWeight: FontWeight.bold)),
-                  Text('سطح ${faNum(r.level)}',
-                      style: const TextStyle(
+                  Text(sf('level_n', [faNum(r.level)]),
+                      style: TextStyle(
                           fontSize: 11, color: Color(0x80FFFFFF))),
                 ],
               ),
@@ -831,31 +842,31 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
                   color: r.move! > 0
-                      ? const Color(0xFF7BE0A8)
-                      : const Color(0xFFFF8F86),
+                      ? Color(0xFF7BE0A8)
+                      : Color(0xFFFF8F86),
                 ),
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: 8),
             ],
             if (r.isNew) ...[
-              const Text('NEW',
+              Text('NEW',
                   style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
                       color: GameColors.linkBlue)),
-              const SizedBox(width: 8),
+              SizedBox(width: 8),
             ],
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(val,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w900,
                         color: GameColors.gold)),
                 if (showCoin) ...[
-                  const SizedBox(width: 4),
-                  const Coin(size: 14),
+                  SizedBox(width: 4),
+                  Coin(size: 14),
                 ],
               ],
             ),

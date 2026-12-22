@@ -11,6 +11,7 @@ import '../widgets/avatar_widget.dart';
 import '../widgets/game_background.dart';
 import '../widgets/game_cards.dart';
 import '../widgets/ui_kit.dart';
+import '../core/strings.dart';
 
 /// Store (web Store.tsx): bazaar heading + balance, items/packs/bundles
 /// tabs, type chips, item cards with rarity pills, preview modal.
@@ -20,7 +21,7 @@ class StoreScreen extends StatefulWidget {
   final AppConfig? cfg;
   final ValueChanged<Me> onMeChanged;
 
-  const StoreScreen({
+  StoreScreen({
     super.key,
     required this.api,
     required this.me,
@@ -32,19 +33,19 @@ class StoreScreen extends StatefulWidget {
   State<StoreScreen> createState() => _StoreScreenState();
 }
 
-const _typeLabels = <String, String>{
-  'avatar': 'آواتارها',
-  'frame': 'قاب‌ها',
-  'cardback': 'پشت کارت',
-  'badge': 'نشان‌ها',
-  'table': 'میزها',
+Map<String, String> get _typeLabels => <String, String>{
+  'avatar': s('avatars'),
+  'frame': s('frames'),
+  'cardback': s('cardBacks'),
+  'badge': s('badges'),
+  'table': s('tables'),
 };
 
-const _rarityFa = <String, String>{
-  'common': 'معمولی',
-  'rare': 'کمیاب',
-  'epic': 'حماسی',
-  'legendary': 'افسانه‌ای',
+Map<String, String> get _rarityFa => <String, String>{
+  'common': s('rarity_common'),
+  'rare': s('rarity_rare'),
+  'epic': s('rarity_epic'),
+  'legendary': s('rarity_legendary'),
 };
 
 class _StoreScreenState extends State<StoreScreen> {
@@ -72,7 +73,7 @@ class _StoreScreenState extends State<StoreScreen> {
   Future<void> _load() async {
     try {
       final r = await widget.api.storeState();
-      final owned = (r['owned'] as List?) ?? const [];
+      final owned = (r['owned'] as List?) ?? [];
       if (!mounted) return;
       setState(() => _owned = owned.map((e) => '$e').toSet());
     } catch (_) {}
@@ -96,7 +97,7 @@ class _StoreScreenState extends State<StoreScreen> {
         GameAudio.click();
       }
       await Future.wait([_refreshMe(), _load()]);
-      if (action == 'buy' && mounted) toastOk('دارید');
+      if (action == 'buy' && mounted) toastOk(s('owned'));
       if (mounted) setState(() => _sel = null);
     } on ApiException catch (e) {
       GameAudio.error();
@@ -122,30 +123,31 @@ class _StoreScreenState extends State<StoreScreen> {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     return GameBackground(
       child: SafeArea(
         child: ScreenScaffold(
-          title: 'فروشگاه',
+          title: s('store'),
           onBack: () => Navigator.of(context).pop(),
           right: CoinsChip(coins: _me.coins),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _heading(),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               StoreTabsShell(
                 child: Segmented<String>(
                   value: _tab,
-                  options: const [
-                    ('items', 'اقلام'),
-                    ('packs', 'بسته‌های سکه'),
-                    ('bundles', 'بسته‌های ویژه'),
+                  options: [
+                    ('items', s('items')),
+                    ('packs', s('coinPacks')),
+                    ('bundles', s('bundles')),
                   ],
                   onChange: (v) => setState(() => _tab = v),
                 ),
               ),
               if (_tab == 'items') ...[
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 SizedBox(
                   height: 36,
                   child: ListView(
@@ -158,12 +160,12 @@ class _StoreScreenState extends State<StoreScreen> {
                             setState(() => _type = t.key);
                           },
                           child: Container(
-                            padding: const EdgeInsets.symmetric(
+                            padding: EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 6),
                             decoration: BoxDecoration(
                               color: _type == t.key
                                   ? GameColors.gold
-                                  : const Color(0x59000000),
+                                  : Color(0x59000000),
                               borderRadius: BorderRadius.circular(999),
                               border: Border.all(color: GameColors.line),
                             ),
@@ -172,28 +174,28 @@ class _StoreScreenState extends State<StoreScreen> {
                                     fontSize: 14,
                                     fontWeight: FontWeight.bold,
                                     color: _type == t.key
-                                        ? const Color(0xFF2A1D00)
+                                        ? Color(0xFF2A1D00)
                                         : GameColors.textMain)),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        SizedBox(width: 8),
                       ],
                     ],
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(2, 15, 2, 10),
+                  padding: EdgeInsets.fromLTRB(2, 15, 2, 10),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('مجموعه‌ی انتخاب‌شده',
+                      Text(s('selected_bundle'),
                           style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w900,
                               letterSpacing: 0.44,
                               color: Color(0xFFE7C982))),
-                      Text('${faNum(_items.length)} آیتم',
-                          style: const TextStyle(
+                      Text(sf('items_n', [faNum(_items.length)]),
+                          style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
                               color: Color(0x66FFFFFF))),
@@ -203,7 +205,7 @@ class _StoreScreenState extends State<StoreScreen> {
                 GridView.count(
                   crossAxisCount: 2,
                   shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
+                  physics: NeverScrollableScrollPhysics(),
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
                   childAspectRatio: 0.82,
@@ -213,11 +215,11 @@ class _StoreScreenState extends State<StoreScreen> {
                 ),
               ],
               if (_tab == 'packs') ...[
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 GridView.count(
                   crossAxisCount: 2,
                   shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
+                  physics: NeverScrollableScrollPhysics(),
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
                   childAspectRatio: 0.95,
@@ -226,18 +228,18 @@ class _StoreScreenState extends State<StoreScreen> {
                       _packCard(coinPacks[i], i),
                   ],
                 ),
-                const SizedBox(height: 12),
-                const Text('پرداخت واقعی هنوز فعال نشده است',
+                SizedBox(height: 12),
+                Text(s('paymentsOff'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: Color(0x80FFFFFF))),
               ],
               if (_tab == 'bundles') ...[
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 for (final b in catalog.where((i) => i.type == 'bundle')) ...[
                   _bundleCard(b),
-                  const SizedBox(height: 12),
+                  SizedBox(height: 12),
                 ],
-                const Text('پرداخت واقعی هنوز فعال نشده است',
+                Text(s('paymentsOff'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: Color(0x80FFFFFF))),
               ],
@@ -250,16 +252,16 @@ class _StoreScreenState extends State<StoreScreen> {
 
   Widget _heading() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 17),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [Color(0xF5472714), Color(0xF61D110B)],
         ),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0x61E2B863)),
-        boxShadow: const [
+        border: Border.all(color: Color(0x61E2B863)),
+        boxShadow: [
           BoxShadow(color: Color(0x70000000), blurRadius: 14, offset: Offset(0, 12)),
         ],
       ),
@@ -269,14 +271,14 @@ class _StoreScreenState extends State<StoreScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('HOKM SARAA · BAZAAR',
+                Text('HOKM SARAA · BAZAAR',
                     style: TextStyle(
                         fontSize: 9,
                         letterSpacing: 1.8,
                         fontWeight: FontWeight.w900,
                         color: Color(0xFFD6AD61))),
-                const SizedBox(height: 3),
-                const Text('گنجینه‌ی حکم‌سرا',
+                SizedBox(height: 3),
+                Text(s('store_title'),
                     style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w900,
@@ -288,39 +290,39 @@ class _StoreScreenState extends State<StoreScreen> {
                               blurRadius: 8,
                               offset: Offset(0, 2)),
                         ])),
-                const SizedBox(height: 3),
-                const Opacity(
+                SizedBox(height: 3),
+                Opacity(
                   opacity: 0.72,
-                  child: Text('ظاهر دلخواهت را برای دورهمی بعدی انتخاب کن.',
+                  child: Text(s('store_tagline'),
                       style: TextStyle(fontSize: 11, color: Color(0xFFE8D9BD))),
                 ),
               ],
             ),
           ),
           Container(
-            constraints: const BoxConstraints(minWidth: 66),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            constraints: BoxConstraints(minWidth: 66),
+            padding: EdgeInsets.symmetric(horizontal: 10, vertical: 9),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [Color(0xFF493016), Color(0xFF24160D)],
               ),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0x66D5AA5A)),
+              border: Border.all(color: Color(0x66D5AA5A)),
             ),
             child: Column(
               children: [
-                const Coin(size: 19),
-                const SizedBox(height: 2),
+                Coin(size: 19),
+                SizedBox(height: 2),
                 Text(faNum(_me.coins),
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFFF3D48F))),
-                const Opacity(
+                Opacity(
                   opacity: 0.65,
-                  child: Text('سکه',
+                  child: Text(s('coins'),
                       style: TextStyle(
                           fontSize: 8,
                           letterSpacing: 1.0,
@@ -335,10 +337,10 @@ class _StoreScreenState extends State<StoreScreen> {
   }
 
   Color _rarityColor(String r) => switch (r) {
-        'rare' => const Color(0xFFA9D8F6),
-        'epic' => const Color(0xFFD8B5FF),
-        'legendary' => const Color(0xFFF5D17C),
-        _ => const Color(0xFFE9DFCA),
+        'rare' => Color(0xFFA9D8F6),
+        'epic' => Color(0xFFD8B5FF),
+        'legendary' => Color(0xFFF5D17C),
+        _ => Color(0xFFE9DFCA),
       };
 
   Widget _itemCard(ShopItem item) {
@@ -352,7 +354,7 @@ class _StoreScreenState extends State<StoreScreen> {
         },
         child: Container(
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [Color(0xF5492D1B), Color(0xFA190F0A)],
@@ -361,12 +363,12 @@ class _StoreScreenState extends State<StoreScreen> {
             borderRadius: BorderRadius.circular(17),
             border: Border.all(
               color: equipped
-                  ? const Color(0xFFE8C767)
-                  : const Color(0x40DFB96F),
+                  ? Color(0xFFE8C767)
+                  : Color(0x40DFB96F),
               width: equipped ? 1.5 : 1,
             ),
             boxShadow: equipped
-                ? const [
+                ? [
                     BoxShadow(
                         color: Color(0x55E8C767), blurRadius: 0, spreadRadius: 1),
                     BoxShadow(
@@ -374,7 +376,7 @@ class _StoreScreenState extends State<StoreScreen> {
                         blurRadius: 10,
                         offset: Offset(0, 8)),
                   ]
-                : const [
+                : [
                     BoxShadow(
                         color: Color(0x50000000),
                         blurRadius: 9,
@@ -387,7 +389,7 @@ class _StoreScreenState extends State<StoreScreen> {
               children: [
                 Container(
                   height: 124,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     gradient: RadialGradient(
                       center: Alignment(0, -0.1),
                       radius: 1.1,
@@ -402,13 +404,13 @@ class _StoreScreenState extends State<StoreScreen> {
                     children: [
                       Positioned.fill(
                         child: Padding(
-                          padding: const EdgeInsets.all(8),
+                          padding: EdgeInsets.all(8),
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(11),
                               border: Border.all(
                                   color:
-                                      const Color(0x21E6C27F)),
+                                      Color(0x21E6C27F)),
                             ),
                           ),
                         ),
@@ -418,10 +420,10 @@ class _StoreScreenState extends State<StoreScreen> {
                         top: 9,
                         start: 9,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(
+                          padding: EdgeInsets.symmetric(
                               horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(
-                            color: const Color(0xC9100C09),
+                            color: Color(0xC9100C09),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
                                 color: _rarityColor(item.rarity)
@@ -442,11 +444,11 @@ class _StoreScreenState extends State<StoreScreen> {
                             width: 20,
                             height: 20,
                             alignment: Alignment.center,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               color: Color(0xFF286C46),
                               shape: BoxShape.circle,
                             ),
-                            child: const Text('✓',
+                            child: Text('✓',
                                 style: TextStyle(
                                     fontSize: 12, color: Colors.white)),
                           ),
@@ -456,18 +458,18 @@ class _StoreScreenState extends State<StoreScreen> {
                 ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(11, 10, 11, 12),
+                    padding: EdgeInsets.fromLTRB(11, 10, 11, 12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(item.fa,
+                        Text(item.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: Color(0xFFF5EAD5))),
-                        const SizedBox(height: 5),
+                        SizedBox(height: 5),
                         _priceLine(item, equipped),
                       ],
                     ),
@@ -483,27 +485,27 @@ class _StoreScreenState extends State<StoreScreen> {
 
   Widget _priceLine(ShopItem item, bool equipped) {
     if (_owned.contains(item.id)) {
-      return Text(equipped ? 'در حال استفاده' : 'دارید',
-          style: const TextStyle(
+      return Text(equipped ? s('equipped') : s('owned'),
+          style: TextStyle(
               fontSize: 11, color: Color(0xFF8CE0A7)));
     }
     if (item.bundleId != null) {
-      return const Text('ویژه بسته',
+      return Text(s('exclusive'),
           style: TextStyle(fontSize: 11, color: Color(0xFFD7C0FF)));
     }
     if (item.price == null) {
-      return const Text('جایزه‌ای',
+      return Text(s('reward_only'),
           style: TextStyle(fontSize: 11, color: Color(0x8CFFFFFF)));
     }
     return Row(
       children: [
         Text(faNum(item.price!),
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w900,
                 color: Color(0xFFEFC96F))),
-        const SizedBox(width: 4),
-        const Coin(size: 14),
+        SizedBox(width: 4),
+        Coin(size: 14),
       ],
     );
   }
@@ -512,7 +514,7 @@ class _StoreScreenState extends State<StoreScreen> {
     const icons = ['🪙', '💰', '💰', '🏺', '🏦', '👑'];
     return PopIn(
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(16),
         decoration: panelDecoration(),
         child: Stack(
           clipBehavior: Clip.none,
@@ -520,34 +522,34 @@ class _StoreScreenState extends State<StoreScreen> {
             Column(
               children: [
                 Text(icons[i % icons.length],
-                    style: const TextStyle(fontSize: 36)),
-                const SizedBox(height: 6),
+                    style: TextStyle(fontSize: 36)),
+                SizedBox(height: 6),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(faNum(p.coins),
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w900,
                             color: GameColors.gold)),
-                    const SizedBox(width: 4),
-                    const Coin(size: 18),
+                    SizedBox(width: 4),
+                    Coin(size: 18),
                   ],
                 ),
                 if (p.discount > 0)
-                  Text('${faNum(p.undiscounted)} تومان',
-                      style: const TextStyle(
+                  Text(sf('toman_n', [faNum(p.undiscounted)]),
+                      style: TextStyle(
                           fontSize: 11,
                           color: Color(0x66FFFFFF),
                           decoration: TextDecoration.lineThrough)),
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
                 GameButton.gold(
                   expand: true,
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  padding: EdgeInsets.symmetric(vertical: 8),
                   minHeight: 0,
                   fontSize: 14,
                   onPressed: () => _purchase(p.id),
-                  child: Text('${faNum(p.price)} تومان'),
+                  child: Text(sf('toman_n', [faNum(p.price)])),
                 ),
               ],
             ),
@@ -557,13 +559,13 @@ class _StoreScreenState extends State<StoreScreen> {
                 end: -8,
                 child: Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE5484D),
+                    color: Color(0xFFE5484D),
                     borderRadius: BorderRadius.circular(999),
                   ),
-                  child: Text('${faNum((p.discount * 100).round())}٪ تخفیف',
-                      style: const TextStyle(
+                  child: Text(sf('discount_off', [faNum((p.discount * 100).round())]),
+                      style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w900,
                           color: Colors.white)),
@@ -578,19 +580,19 @@ class _StoreScreenState extends State<StoreScreen> {
   Widget _bundleCard(ShopItem b) {
     return PopIn(
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(16),
         decoration: panelDecoration(),
         child: Column(
           children: [
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: Text(b.fa,
-                  style: const TextStyle(
+              child: Text(b.name,
+                  style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w900,
                       color: GameColors.gold)),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -599,19 +601,19 @@ class _StoreScreenState extends State<StoreScreen> {
                     ItemPreview(item: shopItemById[id]!, size: 46),
               ],
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('ویژه بسته',
+                Text(s('exclusive'),
                     style: TextStyle(fontSize: 12, color: Color(0x99FFFFFF))),
                 GameButton.gold(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   minHeight: 0,
                   fontSize: 14,
                   onPressed: () => _purchase(b.id),
-                  child: Text('${faNum(b.premiumPrice ?? 0)} تومان'),
+                  child: Text(sf('toman_n', [faNum(b.premiumPrice ?? 0)])),
                 ),
               ],
             ),
@@ -626,20 +628,20 @@ class _StoreScreenState extends State<StoreScreen> {
     final owned = _owned.contains(item.id);
     await showGameModal<void>(
       context,
-      title: item.fa,
+      title: item.name,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Column(
             children: [
-              const Text('پیش‌نمایش',
+              Text(s('preview'),
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 1.6,
                       color: Color(0x66FFFFFF))),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               if (item.type == 'avatar')
                 AvatarWidget(avatar: item.id, frame: _me.frame, size: 110)
               else if (item.type == 'frame')
@@ -650,19 +652,19 @@ class _StoreScreenState extends State<StoreScreen> {
                 ItemPreview(item: item, size: 110),
             ],
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           if (owned)
             if (equipped)
               GameButton.ghost(
                 expand: true,
                 onPressed: () => _act('unequip', item),
-                child: const Text('برداشتن'),
+                child: Text(s('unequip')),
               )
             else
               GameButton.gold(
                 expand: true,
                 onPressed: () => _act('equip', item),
-                child: const Text('استفاده'),
+                child: Text(s('equip')),
               )
           else if (item.price != null && item.bundleId == null)
             GameButton.gold(
@@ -670,21 +672,21 @@ class _StoreScreenState extends State<StoreScreen> {
               onPressed:
                   _me.coins >= item.price! ? () => _act('buy', item) : null,
               child: _me.coins < item.price!
-                  ? const Text('سکه کافی نیست')
+                  ? Text(s('err_insufficient_coins'))
                   : Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text('خرید · '),
+                        Text(s('buy_prefix')),
                         Text(faNum(item.price!)),
-                        const SizedBox(width: 4),
-                        const Coin(size: 16),
+                        SizedBox(width: 4),
+                        Coin(size: 16),
                       ],
                     ),
             )
           else
-            Text(item.bundleId != null ? 'ویژه بسته' : 'جایزه‌ای',
+            Text(item.bundleId != null ? s('exclusive') : s('reward_only'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 14, color: Color(0x99FFFFFF))),
         ],
       ),

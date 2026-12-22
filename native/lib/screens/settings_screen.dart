@@ -9,6 +9,7 @@ import '../core/theme.dart';
 import '../widgets/game_background.dart';
 import '../widgets/ui_kit.dart';
 import 'onboarding_screen.dart';
+import '../core/strings.dart';
 
 const _notifCats = [
   'friend_request',
@@ -19,13 +20,13 @@ const _notifCats = [
   'announcement',
 ];
 
-const _catLabels = <String, String>{
-  'friend_request': 'درخواست دوستی',
-  'friend_online': 'آنلاین‌شدن دوستان',
-  'invite': 'دعوت به بازی',
-  'result': 'نتیجه و جایزه بازی',
-  'leaderboard': 'جایزه رتبه‌بندی',
-  'announcement': 'اطلاعیه‌ها',
+Map<String, String> get _catLabels => <String, String>{
+  'friend_request': s('cat_friend_request'),
+  'friend_online': s('cat_friend_online'),
+  'invite': s('cat_invite'),
+  'result': s('cat_result'),
+  'leaderboard': s('cat_leaderboard'),
+  'announcement': s('cat_announcement'),
 };
 
 /// Settings (web Settings.tsx): language, sound/music/volume, online-only
@@ -37,7 +38,7 @@ class SettingsScreen extends StatefulWidget {
   final ValueChanged<Me> onMeChanged;
   final VoidCallback? onLoggedOut;
 
-  const SettingsScreen({
+  SettingsScreen({
     super.key,
     required this.api,
     required this.me,
@@ -118,7 +119,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       await widget.api.changeUsername(_nameCtrl.text.trim());
       _nameCtrl.clear();
-      toastOk('ذخیره شد');
+      toastOk(s('saved_toast'));
       await _refreshMe();
     } on ApiException catch (e) {
       toastErr(errorFa(e.code));
@@ -130,7 +131,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _link() async {
     try {
       await widget.api.linkAccount(_emailCtrl.text.trim(), _pwCtrl.text);
-      toastOk('حساب متصل شد');
+      toastOk(s('linked'));
       await _refreshMe();
     } on ApiException catch (e) {
       toastErr(errorFa(e.code));
@@ -163,49 +164,50 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     return GameBackground(
       child: SafeArea(
         child: ScreenScaffold(
-          title: 'تنظیمات',
+          title: s('settings'),
           onBack: () => Navigator.of(context).pop(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _section(
-                title: 'زبان',
+                title: s('language'),
                 child: Segmented<String>(
-                  value: 'fa',
-                  options: const [
-                    ('fa', 'پارسی'),
+                  value: AppLang.code,
+                  options: [
+                    ('fa', s('lang_fa_name')),
                     ('en', 'English'),
                   ],
                   onChange: (v) {
+                    AppLang.set(v);
                     if (widget.online) {
                       widget.api.patchMe({'lang': v}).catchError((_) => {});
                     }
-                    toastAd('نسخه انگلیسی به‌زودی');
                   },
                 ),
               ),
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               _section(
                 child: Column(
                   children: [
-                    _toggleRow('صدا', _sfx, (v) => _upd(sfx: v)),
-                    const SizedBox(height: 12),
-                    _toggleRow('موسیقی', _music, (v) => _upd(music: v)),
-                    const SizedBox(height: 12),
+                    _toggleRow(s('sound_label'), _sfx, (v) => _upd(sfx: v)),
+                    SizedBox(height: 12),
+                    _toggleRow(s('music'), _music, (v) => _upd(music: v)),
+                    SizedBox(height: 12),
                     Align(
                       alignment: AlignmentDirectional.centerStart,
-                      child: const Text('بلندی صدا',
+                      child: Text(s('volume_label'),
                           style: TextStyle(
                               fontSize: 12, color: Color(0x99FFFFFF))),
                     ),
                     SliderTheme(
                       data: SliderTheme.of(context).copyWith(
-                        activeTrackColor: const Color(0xFFE8C767),
-                        thumbColor: const Color(0xFFE8C767),
-                        inactiveTrackColor: const Color(0x33FFFFFF),
+                        activeTrackColor: Color(0xFFE8C767),
+                        thumbColor: Color(0xFFE8C767),
+                        inactiveTrackColor: Color(0x33FFFFFF),
                       ),
                       child: Slider(
                         value: _volume,
@@ -220,14 +222,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               if (widget.online) ...[
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
                 _section(
-                  title: 'اعلان‌ها',
+                  title: s('notifications'),
                   child: Column(
                     children: [
                       for (final c in _notifCats)
                         Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          padding: EdgeInsets.symmetric(vertical: 4),
                           child: _toggleRow(
                             _catLabels[c] ?? c,
                             _me.notifPrefs[c] != false,
@@ -237,13 +239,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
                 _accountSection(),
               ],
-              const SizedBox(height: 16),
-              Text('نسخه $appVersion · ${faNum(_me.level)}',
+              SizedBox(height: 16),
+              Text(sf('version_level', [appVersion, faNum(_me.level)]),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 12, color: Color(0x66FFFFFF))),
             ],
           ),
@@ -254,18 +256,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _section({String? title, required Widget child}) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(16),
       decoration: panelDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (title != null) ...[
             Text(title,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
                     color: GameColors.gold)),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
           ],
           child,
         ],
@@ -278,7 +280,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(label,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 14, fontWeight: FontWeight.bold)),
         ToggleSwitch(value: value, onChanged: onChanged),
       ],
@@ -288,12 +290,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _accountSection() {
     final free = _me.nameChangeFree;
     final statusText = free
-        ? '✓ تغییر رایگان در دسترس است'
-        : 'هزینه: ${faNum(_me.nameChangeCost)} سکه'
+        ? s('free_rename_avail')
+        : sf('cost_coins', [faNum(_me.nameChangeCost)])
             '${_me.nameChangeNextFreeAt != null ? ' · تغییر رایگان بعدی: ${faDateTime(parseServerDate(_me.nameChangeNextFreeAt) ?? DateTime.now().toUtc())}' : ''}';
     final canChange = _nameCtrl.text.trim().length >= 3;
     return _section(
-      title: 'حساب کاربری',
+      title: s('account'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -301,46 +303,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
             alignment: AlignmentDirectional.centerStart,
             child: CopyIdChip(id: _me.publicId),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           Text(statusText,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 12, color: Color(0x99FFFFFF))),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           Row(
             children: [
               Expanded(
-                child: TextField(spellCheckConfiguration: const SpellCheckConfiguration.disabled(), 
+                child: TextField(spellCheckConfiguration: SpellCheckConfiguration.disabled(), 
                   controller: _nameCtrl,
                   maxLength: 16,
                   enableSuggestions: false,
                   autocorrect: false,
                   onChanged: (_) => setState(() {}),
                   decoration: gameInputDecoration(_me.username,
-                      padding: const EdgeInsets.symmetric(
+                      padding: EdgeInsets.symmetric(
                           horizontal: 12, vertical: 10)),
-                  style: const TextStyle(fontSize: 14),
+                  style: TextStyle(fontSize: 14),
                 ),
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: 8),
               GameButton.gold(
                 onPressed: canChange ? _changeName : null,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 minHeight: 0,
                 fontSize: 14,
-                child: const Text('تغییر نام'),
+                child: Text(s('rename_btn')),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           if (_me.linked)
-            Text('✓ حساب شما متصل است (${_me.email})',
-                style: const TextStyle(
+            Text(sf('account_linked', [_me.email]),
+                style: TextStyle(
                     fontSize: 14, color: Color(0xFF7BE0A8)))
           else ...[
             Container(
-              padding: const EdgeInsets.only(top: 12),
-              decoration: const BoxDecoration(
+              padding: EdgeInsets.only(top: 12),
+              decoration: BoxDecoration(
                 border: Border(
                   top: BorderSide(color: Color(0x1AFFFFFF)),
                 ),
@@ -348,61 +350,61 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('اتصال حساب ایمیل',
+                  Text(s('linkAccount'),
                       style: TextStyle(
                           fontSize: 14, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'با خروج یا تعویض گوشی، پیشرفت حسابی که فقط مهمان است قابل بازیابی نیست؛ ایمیل را متصل کنید تا حسابتان امن بماند.',
+                  SizedBox(height: 4),
+                  Text(
+                    s('guest_warn'),
                     style: TextStyle(
                         fontSize: 12,
                         height: 1.7,
                         color: Color(0x8CFFFFFF)),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   Directionality(
                     textDirection: TextDirection.ltr,
-                    child: TextField(spellCheckConfiguration: const SpellCheckConfiguration.disabled(), 
+                    child: TextField(spellCheckConfiguration: SpellCheckConfiguration.disabled(), 
                       controller: _emailCtrl,
                       enableSuggestions: false,
                       autocorrect: false,
                       keyboardType: TextInputType.emailAddress,
-                      decoration: gameInputDecoration('ایمیل',
-                          padding: const EdgeInsets.symmetric(
+                      decoration: gameInputDecoration(s('email'),
+                          padding: EdgeInsets.symmetric(
                               horizontal: 12, vertical: 10)),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   Directionality(
                     textDirection: TextDirection.ltr,
-                    child: TextField(spellCheckConfiguration: const SpellCheckConfiguration.disabled(), 
+                    child: TextField(spellCheckConfiguration: SpellCheckConfiguration.disabled(), 
                       controller: _pwCtrl,
                       enableSuggestions: false,
                       autocorrect: false,
                       obscureText: true,
                       decoration: gameInputDecoration(
-                          'گذرواژه (حداقل ۸ نویسه)',
-                          padding: const EdgeInsets.symmetric(
+                          s('password'),
+                          padding: EdgeInsets.symmetric(
                               horizontal: 12, vertical: 10)),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   GameButton.green(
                     expand: true,
                     fontSize: 14,
                     onPressed: _link,
-                    child: const Text('اتصال حساب ایمیل'),
+                    child: Text(s('linkAccount')),
                   ),
                 ],
               ),
             ),
           ],
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           GameButton.ghost(
             expand: true,
             fontSize: 14,
             onPressed: _logout,
-            child: const Text('خروج از حساب'),
+            child: Text(s('logout')),
           ),
         ],
       ),

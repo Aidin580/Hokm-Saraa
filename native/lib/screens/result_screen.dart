@@ -10,6 +10,7 @@ import '../widgets/avatar_widget.dart';
 import '../widgets/game_background.dart';
 import '../widgets/rewarded_ad.dart';
 import '../widgets/ui_kit.dart';
+import '../core/strings.dart';
 
 /// One player's line in the result panel (web MatchResult.players).
 class ResultPlayer {
@@ -25,7 +26,7 @@ class ResultPlayer {
   final int levelAfter;
   final bool left;
 
-  const ResultPlayer({
+  ResultPlayer({
     required this.seat,
     required this.name,
     required this.avatar,
@@ -61,7 +62,7 @@ class MatchResultData {
   final List<int> handsWon; // [team0, team1]
   final List<ResultPlayer> players;
 
-  const MatchResultData({
+  MatchResultData({
     required this.winnerTeam,
     required this.handsWon,
     required this.players,
@@ -70,8 +71,8 @@ class MatchResultData {
   static MatchResultData? fromJson(dynamic j) {
     if (j is! Map) return null;
     final m = Map<String, dynamic>.from(j);
-    final hw = (m['handsWon'] as List?) ?? const [];
-    final players = (m['players'] as List?) ?? const [];
+    final hw = (m['handsWon'] as List?) ?? [];
+    final players = (m['players'] as List?) ?? [];
     return MatchResultData(
       winnerTeam: (m['winnerTeam'] as num?)?.toInt() ?? 0,
       handsWon: [
@@ -97,7 +98,7 @@ class ResultScreen extends StatefulWidget {
   final VoidCallback onBackHome;
   final VoidCallback? onRewarded;
 
-  const ResultScreen({
+  ResultScreen({
     super.key,
     required this.result,
     required this.offline,
@@ -115,10 +116,10 @@ class ResultScreen extends StatefulWidget {
 class _ResultScreenState extends State<ResultScreen>
     with TickerProviderStateMixin {
   late final AnimationController _float = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 2500))
+      vsync: this, duration: Duration(milliseconds: 2500))
     ..repeat(reverse: true);
   late final AnimationController _confetti = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 9000))
+      vsync: this, duration: Duration(milliseconds: 9000))
     ..repeat();
 
   bool get _won => widget.result.winnerTeam == widget.you % 2;
@@ -142,6 +143,7 @@ class _ResultScreenState extends State<ResultScreen>
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     final r = widget.result;
     final myTeam = widget.you % 2;
     final mine = r.players.where((p) => p.seat == widget.you).toList();
@@ -174,13 +176,13 @@ class _ResultScreenState extends State<ResultScreen>
                 ),
               ),
             SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: EdgeInsets.all(20),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 512),
+                  constraints: BoxConstraints(maxWidth: 512),
                   child: Column(
                     children: [
-                      const SizedBox(height: 24),
+                      SizedBox(height: 24),
                       AnimatedBuilder(
                         animation: _float,
                         builder: (_, child) => Transform.translate(
@@ -188,28 +190,28 @@ class _ResultScreenState extends State<ResultScreen>
                           child: child,
                         ),
                         child: Text(_won ? '🏆' : '🎴',
-                            style: const TextStyle(fontSize: 60)),
+                            style: TextStyle(fontSize: 60)),
                       ),
-                      const SizedBox(height: 8),
-                      Text(_won ? 'پیروزی!' : 'شکست',
+                      SizedBox(height: 8),
+                      Text(_won ? s('victory') : s('defeat'),
                           style: TextStyle(
                               fontSize: 36,
                               fontWeight: FontWeight.w900,
                               color: _won
                                   ? GameColors.gold
-                                  : const Color(0xCCFFFFFF))),
-                      const SizedBox(height: 20),
+                                  : Color(0xCCFFFFFF))),
+                      SizedBox(height: 20),
                       SlideUpIn(
                         child: Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.all(16),
+                          padding: EdgeInsets.all(16),
                           decoration: panelDecoration(),
                           child: Column(
                             children: [
-                              const Text('نتیجه نهایی',
+                              Text(s('finalScore'),
                                   style: TextStyle(
                                       fontSize: 12, color: Color(0x99FFFFFF))),
-                              const SizedBox(height: 12),
+                              SizedBox(height: 12),
                               Directionality(
                                 textDirection: TextDirection.ltr,
                                 child: Row(
@@ -217,19 +219,19 @@ class _ResultScreenState extends State<ResultScreen>
                                   children: [
                                     Column(
                                       children: [
-                                        const Text('ما',
+                                        Text(s('us'),
                                             style: TextStyle(
                                                 fontSize: 12,
                                                 color: Color(0x99FFFFFF))),
                                         Text(faNum(r.handsWon[myTeam]),
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                                 fontSize: 48,
                                                 fontWeight: FontWeight.w900,
                                                 color: GameColors.gold,
                                                 height: 1.1)),
                                       ],
                                     ),
-                                    const Padding(
+                                    Padding(
                                       padding:
                                           EdgeInsets.symmetric(horizontal: 24),
                                       child: Text('–',
@@ -239,12 +241,12 @@ class _ResultScreenState extends State<ResultScreen>
                                     ),
                                     Column(
                                       children: [
-                                        const Text('آن‌ها',
+                                        Text(s('them'),
                                             style: TextStyle(
                                                 fontSize: 12,
                                                 color: Color(0x99FFFFFF))),
                                         Text(faNum(r.handsWon[1 - myTeam]),
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                                 fontSize: 48,
                                                 fontWeight: FontWeight.w900,
                                                 height: 1.1)),
@@ -253,15 +255,15 @@ class _ResultScreenState extends State<ResultScreen>
                                   ],
                                 ),
                               ),
-                              const SizedBox(height: 16),
+                              SizedBox(height: 16),
                               for (final p in order) ...[
                                 _playerRow(p),
-                                if (p != order.last) const SizedBox(height: 8),
+                                if (p != order.last) SizedBox(height: 8),
                               ],
                               if (widget.offline) ...[
-                                const SizedBox(height: 12),
-                                const Text(
-                                    'بازی تمرینی — سکه یا امتیاز تجربه داده نمی‌شود.',
+                                SizedBox(height: 12),
+                                Text(
+                                    s('practiceNote'),
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                         fontSize: 12, color: Color(0x8CFFFFFF))),
@@ -270,11 +272,11 @@ class _ResultScreenState extends State<ResultScreen>
                                   mine.isNotEmpty &&
                                   mine.first.levelAfter >
                                       mine.first.levelBefore) ...[
-                                const SizedBox(height: 12),
+                                SizedBox(height: 12),
                                 PopIn(
                                   child: Text(
-                                      'ارتقای سطح! ${faNum(mine.first.levelAfter)}',
-                                      style: const TextStyle(
+                                      sf('level_up', [faNum(mine.first.levelAfter)]),
+                                      style: TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w900,
                                           color: Color(0xFF7BE0A8))),
@@ -284,7 +286,7 @@ class _ResultScreenState extends State<ResultScreen>
                           ),
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      SizedBox(height: 20),
                       if (widget.api != null)
                         RewardedAdButton(
                           api: widget.api!,
@@ -292,7 +294,7 @@ class _ResultScreenState extends State<ResultScreen>
                           cfg: widget.cfg,
                           onRewarded: widget.onRewarded,
                         ),
-                      const SizedBox(height: 12),
+                      SizedBox(height: 12),
                       GameButton.gold(
                         expand: true,
                         minHeight: 56,
@@ -301,9 +303,9 @@ class _ResultScreenState extends State<ResultScreen>
                           GameAudio.click();
                           widget.onBackHome();
                         },
-                        child: const Text('بازگشت به خانه'),
+                        child: Text(s('backHome')),
                       ),
-                      const SizedBox(height: 16),
+                      SizedBox(height: 16),
                     ],
                   ),
                 ),
@@ -352,11 +354,11 @@ class _ResultScreenState extends State<ResultScreen>
 
   Widget _playerRow(ResultPlayer p) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: p.won
             ? GameColors.gold.withAlpha(38) // gold/15
-            : const Color(0x40000000), // black/25
+            : Color(0x40000000), // black/25
         borderRadius: BorderRadius.circular(16),
         border: p.won
             ? Border.all(color: GameColors.gold.withAlpha(128))
@@ -365,7 +367,7 @@ class _ResultScreenState extends State<ResultScreen>
       child: Row(
         children: [
           AvatarWidget(avatar: p.avatar, frame: p.frame, size: 42),
-          const SizedBox(width: 12),
+          SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -376,19 +378,19 @@ class _ResultScreenState extends State<ResultScreen>
                       child: Text(p.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 14, fontWeight: FontWeight.bold)),
                     ),
                     if (p.bot) ...[
-                      const SizedBox(width: 6),
+                      SizedBox(width: 6),
                       Container(
-                        padding: const EdgeInsets.symmetric(
+                        padding: EdgeInsets.symmetric(
                             horizontal: 4, vertical: 0),
                         decoration: BoxDecoration(
                           color: GameColors.aiBg,
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: const Text('AI',
+                        child: Text('AI',
                             style: TextStyle(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w800,
@@ -396,21 +398,21 @@ class _ResultScreenState extends State<ResultScreen>
                       ),
                     ],
                     if (p.seat == widget.you) ...[
-                      const SizedBox(width: 4),
-                      const Text('(شما)',
+                      SizedBox(width: 4),
+                      Text(s('you_paren'),
                           style: TextStyle(
                               fontSize: 12, color: GameColors.gold)),
                     ],
                   ],
                 ),
                 Text(
-                  'سطح ${faNum(p.levelAfter)}'
+                  sf('level_n', [faNum(p.levelAfter)])
                   '${p.levelAfter > p.levelBefore ? '  ⬆ ارتقای سطح!' : ''}',
                   style: TextStyle(
                     fontSize: 11,
                     color: p.levelAfter > p.levelBefore
-                        ? const Color(0xFF7BE0A8)
-                        : const Color(0x8CFFFFFF),
+                        ? Color(0xFF7BE0A8)
+                        : Color(0x8CFFFFFF),
                     fontWeight: p.levelAfter > p.levelBefore
                         ? FontWeight.bold
                         : FontWeight.normal,
@@ -428,25 +430,25 @@ class _ResultScreenState extends State<ResultScreen>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text('+${faNum(p.coins)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w900,
                               color: GameColors.gold)),
-                      const SizedBox(width: 4),
-                      const Coin(size: 14),
+                      SizedBox(width: 4),
+                      Coin(size: 14),
                     ],
                   ),
-                  Text('+${faNum(p.xp)} امتیاز تجربه',
-                      style: const TextStyle(
+                  Text(sf('xp_gain', [faNum(p.xp)]),
+                      style: TextStyle(
                           fontSize: 12, color: Color(0xFF7BE0A8))),
                 ] else
-                  const Text('—',
+                  Text('—',
                       style: TextStyle(
                           fontSize: 12, color: Color(0x66FFFFFF))),
               ],
             ),
           if (p.won)
-            const Padding(
+            Padding(
               padding: EdgeInsetsDirectional.only(start: 8),
               child: Text('👑', style: TextStyle(fontSize: 18)),
             ),

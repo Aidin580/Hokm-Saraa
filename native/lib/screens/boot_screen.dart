@@ -11,13 +11,14 @@ import '../widgets/game_background.dart';
 import '../widgets/ui_kit.dart';
 import 'home_screen.dart';
 import 'onboarding_screen.dart';
+import '../core/strings.dart';
 
 /// Splash + session bootstrap, mirroring web Boot (src/components/screens/Boot.tsx):
 /// fetch /api/config (maintenance / forced-update blockers), then restore
 /// the session from the stored token or the locally cached profile.
 class BootScreen extends StatefulWidget {
   final ApiClient api;
-  const BootScreen({super.key, required this.api});
+  BootScreen({super.key, required this.api});
 
   @override
   State<BootScreen> createState() => _BootScreenState();
@@ -29,7 +30,7 @@ class _BootScreenState extends State<BootScreen> {
   String? _blocker; // 'maintenance' | 'update' | 'network'
   AppConfig? _cfg;
   bool _started = false;
-  String _status = 'در حال اتصال…';
+  String _status = s('n_connecting');
   bool _exitHint = false;
 
   // splash progress (web Splash: 5s window)
@@ -38,16 +39,16 @@ class _BootScreenState extends State<BootScreen> {
   double _pct = 0;
   int _tip = 0;
 
-  static const _tips = [
-    'چای داره دم می‌کشه…',
-    'ورق‌ها دارن پخش می‌شن…',
-    'میز داره آماده می‌شه…',
+  List<String> get _tips => [
+    s('loadTip1'),
+    s('loadTip2'),
+    s('loadTip3'),
   ];
 
   @override
   void initState() {
     super.initState();
-    _splashTimer = Timer.periodic(const Duration(milliseconds: 80), (_) {
+    _splashTimer = Timer.periodic(Duration(milliseconds: 80), (_) {
       if (!mounted) return;
       final e = _sw.elapsedMilliseconds;
       setState(() {
@@ -66,7 +67,7 @@ class _BootScreenState extends State<BootScreen> {
     if (disableVideo) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      Future<void>.delayed(const Duration(milliseconds: 400), () {
+      Future<void>.delayed(Duration(milliseconds: 400), () {
         if (!mounted) return;
         try {
           final controller =
@@ -102,7 +103,7 @@ class _BootScreenState extends State<BootScreen> {
 
     AppConfig cfg;
     try {
-      setState(() => _status = 'در حال اتصال…');
+      setState(() => _status = s('n_connecting'));
       cfg = await api.fetchConfig();
     } catch (_) {
       if (!mounted) return;
@@ -112,7 +113,7 @@ class _BootScreenState extends State<BootScreen> {
     if (!mounted) return;
     setState(() {
       _cfg = cfg;
-      _status = 'در حال بررسی نسخه…';
+      _status = s('checking_version');
     });
 
     if (cfg.maintenance) {
@@ -126,7 +127,7 @@ class _BootScreenState extends State<BootScreen> {
 
     if (api.token != null && api.token!.isNotEmpty) {
       try {
-        setState(() => _status = 'در حال ورود…');
+        setState(() => _status = s('signing_in'));
         final result = await api.fetchMe();
         if (!mounted) return;
         _goHome(result.me, result.unread, online: true, cfg: cfg);
@@ -207,6 +208,7 @@ class _BootScreenState extends State<BootScreen> {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     final video = _video;
     final cw = bgCacheWidth(context);
     return Scaffold(
@@ -221,7 +223,7 @@ class _BootScreenState extends State<BootScreen> {
             filterQuality: FilterQuality.medium,
             gaplessPlayback: true,
             errorBuilder: (_, __, ___) =>
-                const ColoredBox(color: GameColors.bg),
+                ColoredBox(color: GameColors.bg),
           ),
           if (_videoReady && video != null && video.value.isInitialized)
             FittedBox(
@@ -233,7 +235,7 @@ class _BootScreenState extends State<BootScreen> {
               ),
             ),
           // web Splash gradient: from-black/55 via-transparent to-black/75
-          const DecoratedBox(
+          DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
@@ -272,25 +274,25 @@ class _BootScreenState extends State<BootScreen> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 48),
+          padding: EdgeInsets.fromLTRB(24, 0, 24, 48),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 320),
+            constraints: BoxConstraints(maxWidth: 320),
             child: Column(
               children: [
                 Text(
                   label,
                   key: ValueKey<String>(label),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
                       color: GameColors.gold),
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Container(
                   height: 14,
-                  padding: const EdgeInsets.all(2),
+                  padding: EdgeInsets.all(2),
                   decoration: BoxDecoration(
-                    color: const Color(0x8C000000),
+                    color: Color(0x8C000000),
                     borderRadius: BorderRadius.circular(999),
                     border: Border.all(
                         color: GameColors.gold.withAlpha(179), width: 1),
@@ -302,7 +304,7 @@ class _BootScreenState extends State<BootScreen> {
                       child: FractionallySizedBox(
                         widthFactor: _pct / 100,
                         child: Container(
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             gradient: LinearGradient(
                               begin: Alignment.centerLeft,
                               end: Alignment.centerRight,
@@ -319,23 +321,23 @@ class _BootScreenState extends State<BootScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 6),
+                SizedBox(height: 6),
                 Directionality(
                   textDirection: TextDirection.ltr,
                   child: Text('${_pct.floor()}%',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12, color: Color(0x99FFFFFF))),
                 ),
                 ValueListenableBuilder<String>(
                   valueListenable: ErrorStore.notifier,
                   builder: (_, message, ___) => message.isEmpty
-                      ? const SizedBox.shrink()
+                      ? SizedBox.shrink()
                       : Padding(
-                          padding: const EdgeInsets.only(top: 8),
+                          padding: EdgeInsets.only(top: 8),
                           child: Text(
                             message,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 color: Colors.redAccent, fontSize: 11),
                           ),
                         ),
@@ -358,27 +360,27 @@ class _BootScreenState extends State<BootScreen> {
       child: PopIn(
         child: Container(
           width: double.infinity,
-          margin: const EdgeInsets.symmetric(horizontal: 24),
-          constraints: const BoxConstraints(maxWidth: 384),
-          padding: const EdgeInsets.all(24),
+          margin: EdgeInsets.symmetric(horizontal: 24),
+          constraints: BoxConstraints(maxWidth: 384),
+          padding: EdgeInsets.all(24),
           decoration: panelDecoration(),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(icon, style: const TextStyle(fontSize: 48)),
-              const SizedBox(height: 12),
+              Text(icon, style: TextStyle(fontSize: 48)),
+              SizedBox(height: 12),
               Text(title,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 20, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Text(body,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 14, color: Color(0xB3FFFFFF), height: 1.7)),
-              const SizedBox(height: 20),
+              SizedBox(height: 20),
               for (var i = 0; i < actions.length; i++) ...[
                 actions[i],
-                if (i < actions.length - 1) const SizedBox(height: 12),
+                if (i < actions.length - 1) SizedBox(height: 12),
               ],
             ],
           ),
@@ -391,32 +393,32 @@ class _BootScreenState extends State<BootScreen> {
     final cached = widget.api.readCachedMe();
     final canOffline = cached != null;
     if (kind == 'update') {
-      final urls = _cfg?.storeUrls ?? const <String, String>{};
+      final urls = _cfg?.storeUrls ?? <String, String>{};
       return _blockerPanel(
         icon: '⬆️',
-        title: 'به‌روزرسانی لازم است',
-        body: 'برای بازی آنلاین باید نسخه جدید حکم سرا را نصب کنید.',
+        title: s('updateTitle'),
+        body: s('updateBody'),
         actions: [
           GameButton.gold(
             expand: true,
             onPressed: urls['cafebazaar'] == null
                 ? null
                 : () => openExternalUrl(urls['cafebazaar']!),
-            child: const Text('به‌روزرسانی — کافه بازار'),
+            child: Text(s('update_bazaar')),
           ),
           GameButton.green(
             expand: true,
             onPressed: urls['myket'] == null
                 ? null
                 : () => openExternalUrl(urls['myket']!),
-            child: const Text('به‌روزرسانی — مایکت'),
+            child: Text(s('update_myket')),
           ),
           GameButton.ghost(
             expand: true,
             onPressed: canOffline
                 ? () => _goHome(cached!, 0, online: false, cfg: _cfg)
                 : null,
-            child: const Text('ورود به حالت آفلاین'),
+            child: Text(s('enterOffline')),
           ),
         ],
       );
@@ -424,8 +426,8 @@ class _BootScreenState extends State<BootScreen> {
     if (kind == 'maintenance') {
       return _blockerPanel(
         icon: '🛠️',
-        title: 'در حال تعمیر',
-        body: 'سرور بازی موقتاً در حال تعمیر است؛ کمی بعد دوباره تلاش کنید.',
+        title: s('under_maintenance'),
+        body: s('server_maint'),
         actions: [
           GameButton.ghost(
             expand: true,
@@ -437,7 +439,7 @@ class _BootScreenState extends State<BootScreen> {
               });
               _start();
             },
-            child: const Text('تلاش دوباره'),
+            child: Text(s('retry_btn')),
           ),
         ],
       );
@@ -445,25 +447,25 @@ class _BootScreenState extends State<BootScreen> {
     // network
     return _blockerPanel(
       icon: '📡',
-      title: 'اتصال اینترنت برقرار نیست',
+      title: s('err_network'),
       body: canOffline
-          ? 'می‌توانید در حالت آفلاین با هوش مصنوعی بازی کنید.'
-          : 'حالت آفلاین به یک‌بار ورود آنلاین برای ساخت حساب نیاز دارد.',
+          ? s('noInternetBody')
+          : s('offlineNoAccount'),
       actions: [
         GameButton.gold(
           expand: true,
           onPressed: canOffline
               ? () => _goHome(cached!, 0, online: false, cfg: _cfg)
               : null,
-          child: const Text('ورود به حالت آفلاین'),
+          child: Text(s('enterOffline')),
         ),
         GameButton.ghost(
           expand: true,
           onPressed: () => setState(() => _exitHint = true),
-          child: const Text('خروج از بازی'),
+          child: Text(s('exitGame')),
         ),
         if (_exitHint)
-          const Text('برنامه را از دستگاه خود ببندید.',
+          Text(s('exitHint'),
               style: TextStyle(fontSize: 12, color: Color(0x99FFFFFF))),
       ],
     );
@@ -477,10 +479,11 @@ class _LogoIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 900),
-      curve: const Cubic(0.2, 0.9, 0.3, 1.1),
+      duration: Duration(milliseconds: 900),
+      curve: Cubic(0.2, 0.9, 0.3, 1.1),
       builder: (_, t, child) {
         double scale, rotDeg;
         if (t < 0.6) {
@@ -504,7 +507,7 @@ class _LogoIn extends StatelessWidget {
         'assets/art/logo.webp',
         width: 300,
         filterQuality: FilterQuality.medium,
-        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        errorBuilder: (_, __, ___) => SizedBox.shrink(),
       ),
     );
   }

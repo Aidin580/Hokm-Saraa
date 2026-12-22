@@ -5,6 +5,7 @@ import '../core/theme.dart';
 import '../game/hokm_engine.dart';
 import 'avatar_widget.dart';
 import 'ui_kit.dart';
+import '../core/strings.dart';
 
 /// Playing-card and suit widgets ported 1:1 from web ui.tsx (PlayingCard,
 /// CardBack, SuitIcon) and globals.css (.pcard/.cardback): serif ranks,
@@ -18,7 +19,7 @@ Widget suitIcon(Suit suit, double size) {
     style: TextStyle(
       fontSize: size,
       height: 1,
-      color: isRedSuit(suit) ? const Color(0xFFC3202B) : const Color(0xFF111111),
+      color: isRedSuit(suit) ? Color(0xFFC3202B) : Color(0xFF111111),
     ),
   );
 }
@@ -26,7 +27,7 @@ Widget suitIcon(Suit suit, double size) {
 /// Trump tile icon in the top bar (SuitIcon 26; '?' when none).
 Widget trumpTileIcon(Suit? trump) {
   if (trump == null) {
-    return const Text('؟',
+    return Text(s('ui_qmark'),
         style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.w800,
@@ -41,10 +42,11 @@ class CardBack extends StatelessWidget {
   final double w;
   final String backId;
 
-  const CardBack({super.key, required this.w, required this.backId});
+  CardBack({super.key, required this.w, required this.backId});
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     final item = shopItemById[backId];
     final c1 = parseHex(item?.color1 ?? '#0f4c3a');
     final c2 = parseHex(item?.color2 ?? '#062a20');
@@ -62,7 +64,7 @@ class CardBack extends StatelessWidget {
           colors: [c1, c2],
         ),
         boxShadow: [
-          const BoxShadow(
+          BoxShadow(
               color: Color(0x80000000), blurRadius: 8, offset: Offset(0, 2)),
           BoxShadow(
               color: Colors.white.withAlpha(217),
@@ -84,7 +86,7 @@ class CardBack extends StatelessWidget {
                     acc.withAlpha(34), // acc22
                     acc.withAlpha(0),
                   ],
-                  stops: const [0, 0.13],
+                  stops: [0, 0.13],
                 ),
               ),
             ),
@@ -92,7 +94,7 @@ class CardBack extends StatelessWidget {
           Positioned.fill(
             child: CustomPaint(
               painter: _DiagonalSheenPainter(),
-              child: const SizedBox.expand(),
+              child: SizedBox.expand(),
             ),
           ),
           // ::before inner accent border
@@ -135,7 +137,7 @@ class _DiagonalSheenPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0x0FFFFFFF) // rgba(255,255,255,.055)
+      ..color = Color(0x0FFFFFFF) // rgba(255,255,255,.055)
       ..strokeWidth = 2;
     // repeating-linear-gradient(45deg, white .055 0 2px, transparent 2px 7px)
     final step = 7.0;
@@ -167,7 +169,7 @@ class CardFace extends StatelessWidget {
   final bool legal;
   final bool dim;
 
-  const CardFace({
+  CardFace({
     super.key,
     required this.card,
     required this.w,
@@ -185,9 +187,10 @@ class CardFace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     final h = w * 1.42;
     final red = isRedSuit(card.s);
-    final color = red ? const Color(0xFFC3202B) : const Color(0xFF111111);
+    final color = red ? Color(0xFFC3202B) : Color(0xFF111111);
     final rank = _rankLabel(card.r);
     final glyph = suitGlyph(card.s);
     final face = card.r >= 11 && card.r <= 13;
@@ -221,7 +224,7 @@ class CardFace extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border.all(color: color, width: 1.5),
           borderRadius: BorderRadius.circular(5),
-          color: const Color(0x2EE8C767), // rgba(232,199,103,.18)
+          color: Color(0x2EE8C767), // rgba(232,199,103,.18)
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -252,13 +255,13 @@ class CardFace extends StatelessWidget {
       height: h,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(9),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [Colors.white, Color(0xFFF2EFE6)],
         ),
         boxShadow: legal
-            ? const [
+            ? [
                 BoxShadow(color: GameColors.gold, blurRadius: 0, spreadRadius: 1),
                 BoxShadow(
                     color: Color(0xB3E8C767),
@@ -269,7 +272,7 @@ class CardFace extends StatelessWidget {
                     blurRadius: 8,
                     offset: Offset(0, 6)),
               ]
-            : const [
+            : [
                 BoxShadow(
                     color: Color(0x73000000),
                     blurRadius: 5,
@@ -304,10 +307,11 @@ class ItemPreview extends StatelessWidget {
   final ShopItem item;
   final double size;
 
-  const ItemPreview({super.key, required this.item, required this.size});
+  ItemPreview({super.key, required this.item, required this.size});
 
   @override
   Widget build(BuildContext context) {
+    LangScope.of(context);
     switch (item.type) {
       case 'avatar':
         return AvatarPortrait(avatar: item.id, size: size);
@@ -321,7 +325,7 @@ class ItemPreview extends StatelessWidget {
           height: size,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: const Color(0x4D000000),
+            color: Color(0x4D000000),
             shape: BoxShape.circle,
             border: Border.all(color: GameColors.gold2, width: 2),
           ),
@@ -337,12 +341,12 @@ class ItemPreview extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             gradient: RadialGradient(
-              center: const Alignment(0, -0.24),
+              center: Alignment(0, -0.24),
               radius: 1.3,
               colors: [f1, f2],
             ),
-            border: Border.all(color: const Color(0xFF6B4727), width: 5),
-            boxShadow: const [
+            border: Border.all(color: Color(0xFF6B4727), width: 5),
+            boxShadow: [
               BoxShadow(color: Color(0x59000000), blurRadius: 6),
             ],
           ),

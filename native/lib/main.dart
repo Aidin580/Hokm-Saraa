@@ -10,6 +10,7 @@ import 'core/game_audio.dart';
 import 'core/theme.dart';
 import 'screens/boot_screen.dart';
 import 'widgets/ui_kit.dart';
+import 'core/strings.dart';
 
 Future<void> main() async {
   runZonedGuarded<Future<void>>(() async {
@@ -26,6 +27,7 @@ Future<void> main() async {
 
     final prefs = await SharedPreferences.getInstance();
     GameAudio.init(prefs);
+    await AppLang.init(prefs);
     final api = ApiClient(prefs: prefs);
     runApp(HokmSaraaApp(api: api));
   }, (error, stack) {
@@ -35,16 +37,16 @@ Future<void> main() async {
 
 class HokmSaraaApp extends StatelessWidget {
   final ApiClient api;
-  const HokmSaraaApp({super.key, required this.api});
+  HokmSaraaApp({super.key, required this.api});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'حکم‌سرا',
+      title: s('app_title'),
       debugShowCheckedModeBanner: false,
-      locale: const Locale('fa'),
-      supportedLocales: const [Locale('fa'), Locale('en')],
-      localizationsDelegates: const [
+      locale: Locale(AppLang.code),
+      supportedLocales: [Locale('fa'), Locale('en')],
+      localizationsDelegates: [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
@@ -62,11 +64,24 @@ class HokmSaraaApp extends StatelessWidget {
           // underlines are additionally disabled on every TextField).
           child: DefaultTextStyle.merge(
             style: const TextStyle(
+              color: GameColors.textMain,
               fontFamily: 'Vazirmatn',
               decoration: TextDecoration.none,
               decorationThickness: 0,
             ),
-            child: ToastOverlay(child: child ?? const SizedBox.shrink()),
+            child: ValueListenableBuilder<String>(
+              valueListenable: AppLang.notifier,
+              builder: (context, lang, _) => LangScope(
+                notifier: AppLang.notifier,
+                child: Directionality(
+                  textDirection:
+                      lang == 'fa' ? TextDirection.rtl : TextDirection.ltr,
+                  child: ToastOverlay(
+                      child: child ?? const SizedBox.shrink()),
+                ),
+              ),
+              child: child,
+            ),
           ),
         );
       },

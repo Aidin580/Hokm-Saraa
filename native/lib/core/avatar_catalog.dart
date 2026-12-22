@@ -48,14 +48,20 @@ String? frameAsset(String frameId) {
   return f == null ? null : 'assets/frames/$f';
 }
 
+import 'strings.dart';
+
 class FreeAvatar {
   final String id;
   final String faName;
-  const FreeAvatar(this.id, this.faName);
+  final String enName;
+  const FreeAvatar(this.id, this.faName, this.enName);
+
+  /// Localized display name (web catalog fa/en pair).
+  String get name => AppLang.isFa ? faName : enName;
 }
 
 /// Free avatars offered at onboarding (web FREE_ITEMS with type avatar).
 const freeAvatars = <FreeAvatar>[
-  FreeAvatar('av_cyrus', 'آقا'),
-  FreeAvatar('av_tiger', 'خانم'),
+  FreeAvatar('av_cyrus', 'آقا', 'Man'),
+  FreeAvatar('av_tiger', 'خانم', 'Lady'),
 ];
