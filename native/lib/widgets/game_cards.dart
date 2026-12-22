@@ -209,6 +209,83 @@ class CardFace extends StatelessWidget {
         _ => '$r',
       };
 
+  /// Standard pip arrangements for ranks 2-10 (x, y fractions of the
+  /// card; third = bottom-half pips rotated 180 degrees).
+  Widget _pipGrid(int r, String glyph, Color color, double w, double h) {
+    const layouts = <int, List<(double, double, bool)>>{
+      2: [(0.5, 0.20, false), (0.5, 0.80, true)],
+      3: [(0.5, 0.20, false), (0.5, 0.50, false), (0.5, 0.80, true)],
+      4: [
+        (0.30, 0.18, false), (0.70, 0.18, false),
+        (0.30, 0.82, true), (0.70, 0.82, true),
+      ],
+      5: [
+        (0.30, 0.18, false), (0.70, 0.18, false), (0.5, 0.50, false),
+        (0.30, 0.82, true), (0.70, 0.82, true),
+      ],
+      6: [
+        (0.30, 0.18, false), (0.70, 0.18, false),
+        (0.30, 0.50, false), (0.70, 0.50, false),
+        (0.30, 0.82, true), (0.70, 0.82, true),
+      ],
+      7: [
+        (0.30, 0.18, false), (0.70, 0.18, false), (0.5, 0.34, false),
+        (0.30, 0.50, false), (0.70, 0.50, false),
+        (0.30, 0.82, true), (0.70, 0.82, true),
+      ],
+      8: [
+        (0.30, 0.18, false), (0.70, 0.18, false),
+        (0.30, 0.50, false), (0.70, 0.50, false),
+        (0.30, 0.82, true), (0.70, 0.82, true),
+        (0.5, 0.34, false), (0.5, 0.66, true),
+      ],
+      9: [
+        (0.30, 0.16, false), (0.70, 0.16, false),
+        (0.30, 0.39, false), (0.70, 0.39, false),
+        (0.5, 0.50, false),
+        (0.30, 0.61, true), (0.70, 0.61, true),
+        (0.30, 0.84, true), (0.70, 0.84, true),
+      ],
+      10: [
+        (0.30, 0.16, false), (0.70, 0.16, false), (0.5, 0.27, false),
+        (0.30, 0.39, false), (0.70, 0.39, false),
+        (0.30, 0.61, true), (0.70, 0.61, true),
+        (0.5, 0.73, true),
+        (0.30, 0.84, true), (0.70, 0.84, true),
+      ],
+    };
+    final ps = switch (r) {
+      <= 3 => w * 0.32,
+      <= 5 => w * 0.27,
+      6 => w * 0.24,
+      <= 8 => w * 0.22,
+      _ => w * 0.20,
+    };
+    return SizedBox(
+      width: w,
+      height: h,
+      child: Stack(
+        children: [
+          for (final (fx, fy, flip) in layouts[r]!)
+            Positioned(
+              left: fx * w - ps / 2,
+              top: fy * h - ps / 2,
+              width: ps,
+              height: ps,
+              child: Transform.rotate(
+                angle: flip ? 3.14159 : 0,
+                child: Center(
+                  child: Text(glyph,
+                      style: TextStyle(
+                          fontSize: ps * 0.86, height: 1, color: color)),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
@@ -268,12 +345,11 @@ class CardFace extends StatelessWidget {
           ],
         ),
       );
-    } else {
+    } else if (card.r == 14) {
       center = Text(glyph,
-          style: TextStyle(
-              fontSize: card.r == 14 ? w * 0.62 : w * 0.42,
-              height: 1,
-              color: color));
+          style: TextStyle(fontSize: w * 0.62, height: 1, color: color));
+    } else {
+      center = _pipGrid(card.r, glyph, color, w, h);
     }
 
     Widget body = Container(
@@ -314,28 +390,20 @@ class CardFace extends StatelessWidget {
       ),
       child: Stack(
         children: [
-          if (acc != null) ...[
+          // Designed front plate per card theme (border art matching
+          // the back); pips/corners render on top. Missing art (e.g.
+          // the classic theme) falls back to the tinted gradient.
+          if (themeItem != null)
             Positioned.fill(
-              child: Center(
-                child: Text(glyph,
-                    style: TextStyle(
-                        fontSize: w * 0.98,
-                        height: 1,
-                        color: acc.withAlpha(16))),
-              ),
-            ),
-            Positioned.fill(
-              child: Padding(
-                padding: EdgeInsets.all(w * 0.045),
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: acc.withAlpha(120), width: 1),
-                  ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: Image.asset(
+                  'assets/cardfronts/$themeId.webp',
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                 ),
               ),
             ),
-          ],
           PositionedDirectional(
             top: h * 0.04,
             start: w * 0.08,
