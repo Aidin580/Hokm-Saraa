@@ -247,14 +247,6 @@ jobs:
                       maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }
                   }
               }
-              try {
-                  settings.dependencyResolutionManagement {
-                      repositories {
-                          maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }
-                      }
-                  }
-              } catch (ignored) {
-              }
           }
           allprojects {
               repositories {
