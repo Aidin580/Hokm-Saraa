@@ -136,7 +136,7 @@ class _HomeScreenState extends State<HomeScreen>
     if (mounted && widget.online) await _refreshMe();
   }
 
-  void _open(Widget screen) => _nav(screen);
+  Future<void> _open(Widget screen) => _nav(screen);
 
   void _openProfile(int publicId) {
     _open(ProfileScreen(

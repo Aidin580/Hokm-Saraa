@@ -53,7 +53,7 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
   bool _leaving = false;
 
   List<TableSeatInfo> _makeSeats() {
-    final pool = List<(String, String)>..from(_botPool)
+    final pool = List<(String, String)>.from(_botPool)
       ..shuffle(Random());
     return [
       TableSeatInfo(
