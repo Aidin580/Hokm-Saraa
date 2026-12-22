@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cronet_http/cronet_http.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -35,103 +36,68 @@ class MeResult {
 class ApiClient {
   final String baseUrl;
   final SharedPreferences prefs;
-  final http.Client _httpClient;
+  final List<http.Client> _clients;
 
   ApiClient({required this.prefs, String? baseUrl, http.Client? httpClient})
       : baseUrl = _trimSlash(
             baseUrl ?? const String.fromEnvironment('API_URL',
                 defaultValue: 'https://hokm-saraa.vercel.app')),
-        _httpClient = httpClient ?? _createHttpClient();
+        _clients =
+            httpClient != null ? [httpClient] : _createClients();
 
-  /// HTTP client with a DNS-over-HTTPS connection factory.
+  /// Two independent network stacks, tried in order per request:
   ///
-  /// Some ISPs (notably in Iran) poison/blackhole system-DNS answers
-  /// for `*.onrender.com`, so dart:io hangs while Chrome (built-in
-  /// DoH) connects instantly — and Cronet, which uses system DNS,
-  /// hangs too. Resolve the API host via Cloudflare/Google DoH
-  /// (pinned IPs, correct SNI) and connect to the real address;
-  /// dart:io still performs TLS with the proper SNI/cert.
-  static http.Client _createHttpClient() {
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 15)
-      ..connectionFactory = _connectViaDoH;
-    return IOClient(client);
+  /// 1. Cronet — Chrome's own engine (TLS fingerprint, HTTP/2, QUIC,
+  ///    happy-eyeballs). Browsers reach `*.vercel.app` fine from
+  ///    Iranian networks while dart:io gets reset/timeout, because
+  ///    DPI heuristics key on ClientHello fingerprints; Cronet
+  ///    sends Chrome's.
+  /// 2. Plain dart:io as a fallback if Cronet is unavailable.
+  ///
+  /// The earlier DoH-direct-IP client (1.1.1.1/8.8.8.8 pinned
+  /// sockets) is gone: those resolver IPs are themselves filtered
+  /// on many Iranian carriers, so every request died at connect
+  /// time with ApiException(0, network) even on a healthy host.
+  static List<http.Client> _createClients() {
+    final clients = <http.Client>[];
+    try {
+      final engine = CronetEngine.build(
+        cacheMode: CacheMode.memory,
+        cacheMaxSize: 1024 * 1024,
+        enableQuic: true,
+        enableHttp2: true,
+      );
+      clients.add(CronetClient.fromCronetEngine(engine, closeEngine: false));
+    } catch (e) {
+      ErrorStore.report('cronet init failed, io only: $e');
+    }
+    clients.add(IOClient(HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15)));
+    return clients;
   }
 
-  static final Map<String, ({List<InternetAddress> addrs, DateTime at})>
-      _dnsCache = {};
-
-  static Future<ConnectionTask<Socket>> _connectViaDoH(
-      Uri url, String? proxyHost, int? proxyPort) async {
-    final host = url.host;
-    final port =
-        url.hasPort ? url.port : (url.scheme == 'https' ? 443 : 80);
-    var addrs = _dnsCache[host]?.addrs;
-    final cachedAt = _dnsCache[host]?.at;
-    if (addrs == null ||
-        cachedAt == null ||
-        DateTime.now().difference(cachedAt) > const Duration(minutes: 10)) {
-      addrs = await _resolveViaDoH(host);
-      if (addrs.isNotEmpty) {
-        _dnsCache[host] = (addrs: addrs, at: DateTime.now());
-      }
-    }
-    if (addrs == null || addrs.isEmpty) {
-      addrs = await InternetAddress.lookup(host);
-    }
+  /// Runs [op] against each stack until one returns a response
+  /// (any HTTP status counts as success — server errors are handled
+  /// by [_decode]). Network failures fall through to the next stack;
+  /// if all fail, throws ApiException(0, ...) carrying the last
+  /// underlying error so the boot screen shows the real cause.
+  Future<http.Response> _send(
+      Future<http.Response> Function(http.Client client) op,
+      String label,
+      Duration timeout) async {
+    final perTry = timeout > const Duration(seconds: 25)
+        ? const Duration(seconds: 25)
+        : timeout;
     Object? lastError;
-    for (final addr in addrs) {
+    for (final client in _clients) {
       try {
-        final task = await Socket.startConnect(addr, port);
-        await task.socket.timeout(const Duration(seconds: 10));
-        return task;
+        return await op(client).timeout(perTry);
       } catch (e) {
         lastError = e;
+        ErrorStore.report('$label via ${client.runtimeType} failed: $e');
       }
     }
-    throw lastError ?? SocketException('no address for $host');
-  }
-
-  static Future<List<InternetAddress>> _resolveViaDoH(String host) async {
-    final viaCloudflare =
-        await _doHQuery('cloudflare-dns.com', '1.1.1.1', '/dns-query', host);
-    if (viaCloudflare.isNotEmpty) return viaCloudflare;
-    return _doHQuery('dns.google', '8.8.8.8', '/resolve', host);
-  }
-
-  static Future<List<InternetAddress>> _doHQuery(
-      String dohHost, String dohIp, String path, String name) async {
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 10)
-      ..connectionFactory = (Uri url, String? proxyHost, int? proxyPort) =>
-          Socket.startConnect(dohIp, 443);
-    try {
-      final req = await client
-          .getUrl(Uri.parse('https://$dohHost$path?name=$name&type=A'));
-      req.headers.set('accept', 'application/dns-json');
-      final resp = await req.close();
-      final body = await resp.transform(utf8.decoder).join();
-      if (resp.statusCode != 200) return const [];
-      final decoded = jsonDecode(body);
-      if (decoded is! Map<String, dynamic>) return const [];
-      final answers = decoded['Answer'];
-      if (answers is! List) return const [];
-      final out = <InternetAddress>[];
-      for (final a in answers) {
-        if (a is Map && a['data'] != null) {
-          try {
-            out.add(InternetAddress(a['data'].toString()));
-          } catch (_) {
-            // CNAME target etc. — skip non-IP answers.
-          }
-        }
-      }
-      return out;
-    } catch (_) {
-      return const [];
-    } finally {
-      client.close(force: true);
-    }
+    throw ApiException(0, 'network: $lastError');
   }
 
   static String _trimSlash(String url) {
@@ -181,41 +147,26 @@ class ApiClient {
 
   Future<Map<String, dynamic>> getJson(String path,
       {Duration timeout = const Duration(seconds: 30)}) async {
-    final http.Response res;
-    try {
-      res = await _httpClient
-          .get(Uri.parse('$baseUrl$path'), headers: _headers())
-          .timeout(timeout);
-    } on TimeoutException catch (e) {
-      ErrorStore.report('GET $path timeout: $e');
-      throw const ApiException(0, 'network');
-    } catch (e) {
-      ErrorStore.report('GET $path failed: $e');
-      throw const ApiException(0, 'network');
-    }
+    final res = await _send(
+        (client) =>
+            client.get(Uri.parse('$baseUrl$path'), headers: _headers()),
+        'GET $path',
+        timeout);
     return _decode(res);
   }
 
   Future<Map<String, dynamic>> postJson(String path, Map<String, dynamic> body,
       {Duration timeout = const Duration(seconds: 30)}) async {
-    final http.Response res;
-    try {
-      res = await _httpClient
-          .post(Uri.parse('$baseUrl$path'),
-              headers: _headers(), body: jsonEncode(body))
-          .timeout(timeout);
-    } on TimeoutException catch (e) {
-      ErrorStore.report('POST $path timeout: $e');
-      throw const ApiException(0, 'network');
-    } catch (e) {
-      ErrorStore.report('POST $path failed: $e');
-      throw const ApiException(0, 'network');
-    }
+    final res = await _send(
+        (client) => client.post(Uri.parse('$baseUrl$path'),
+            headers: _headers(), body: jsonEncode(body)),
+        'POST $path',
+        timeout);
     return _decode(res);
   }
 
-  /// The free Render instance may need ~50s to wake up from sleep;
-  /// retry a few times with a fresh connection each time.
+  /// A cold serverless start can take a few seconds; retry a few
+  /// times (each attempt itself tries Cronet then dart:io).
   Future<AppConfig> fetchConfig() async {
     Object? lastError;
     for (var attempt = 0; attempt < 3; attempt++) {
@@ -304,9 +255,8 @@ class ApiClient {
 
 /// Persian messages for server error codes (mirrors web i18n fa strings).
 String errorFa(String code) {
+  if (code.startsWith('network')) return 'اتصال اینترنت برقرار نیست';
   switch (code) {
-    case 'network':
-      return 'اتصال اینترنت برقرار نیست';
     case 'name_taken':
       return 'این نام کاربری گرفته شده است';
     case 'name_length':

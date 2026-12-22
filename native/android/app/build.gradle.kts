@@ -38,7 +38,7 @@ android {
         applicationId = "ir.hokmsara.game"
         // You can update the following values to match your target actual values:
         // https://developer.android.com/studio/build/configure-app-module#set-default-config-values
-        minSdk = flutter.minSdkVersion
+        minSdk = 24 // cronet_http requires API 24+
         targetSdk = flutter.targetSdkVersion
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: flutter.versionCode
         versionName = System.getenv("VERSION_NAME") ?: flutter.versionName
