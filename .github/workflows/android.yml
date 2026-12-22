@@ -137,18 +137,19 @@ jobs:
           channel: stable
           cache: true
 
-      # Regenerate the android/ scaffold with the pinned Flutter version
-      # (keeps Gradle/AGP/Kotlin defaults in sync), then restore our Dart
-      # sources and pubspec, which `flutter create` would otherwise overwrite.
-      - name: Refresh Android scaffold & restore Dart sources
+      # Our android/ scaffold is committed and pinned to Flutter 3.27.4
+      # defaults — it is NOT regenerated (that caused scaffold drift).
+      # Only the Gradle wrapper doesn't live in git, so generate a
+      # throwaway project and copy just the wrapper files from it.
+      - name: Copy Gradle wrapper from fresh template
         working-directory: native
         run: |
-          mkdir -p /tmp/native-backup
-          cp -r lib assets fonts pubspec.yaml analysis_options.yaml /tmp/native-backup/
-          flutter create --platforms=android --org ir.hokmsara --project-name hokm_saraa .
-          rm -rf lib assets fonts
-          cp -r /tmp/native-backup/lib /tmp/native-backup/assets /tmp/native-backup/fonts .
-          cp /tmp/native-backup/pubspec.yaml /tmp/native-backup/analysis_options.yaml .
+          rm -rf /tmp/freshapp
+          flutter create --platforms=android --org ir.hokmsara --project-name hokm_saraa /tmp/freshapp
+          cp /tmp/freshapp/android/gradlew /tmp/freshapp/android/gradlew.bat android/
+          cp /tmp/freshapp/android/gradle/wrapper/gradle-wrapper.jar /tmp/freshapp/android/gradle/wrapper/gradle-wrapper.properties android/gradle/wrapper/
+          chmod +x android/gradlew
+          ls -la android/gradle/wrapper/
 
       - name: Set up signing with stable key (if secrets are configured)
         env:
@@ -300,11 +301,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set +e
           {
             echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-            echo "--- dex check ---"; cat /tmp/dex.txt 2>/dev/null
-            echo "--- smoke logcat ---"; tail -n 150 /tmp/smoke.log 2>/dev/null
-            echo "--- apk build tail ---"; tail -n 40 /tmp/apk-build.log 2>/dev/null
+            echo "--- dex check ---"; cat /tmp/dex.txt 2>/dev/null || true
+            echo "--- smoke logcat ---"; tail -n 150 /tmp/smoke.log 2>/dev/null || true
+            echo "--- apk build tail ---"; tail -n 40 /tmp/apk-build.log 2>/dev/null || true
           } > /tmp/diag.txt
           gh release create "diag-${{ github.run_id }}" --repo "${{ github.repository }}" --title "CI diagnostics run ${{ github.run_id }}" --notes-file /tmp/diag.txt || true
 
