@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'error_store.dart';
@@ -33,11 +35,18 @@ class MeResult {
 class ApiClient {
   final String baseUrl;
   final SharedPreferences prefs;
+  final http.Client _httpClient;
 
-  ApiClient({required this.prefs, String? baseUrl})
+  ApiClient({required this.prefs, String? baseUrl, http.Client? httpClient})
       : baseUrl = _trimSlash(
             baseUrl ?? const String.fromEnvironment('API_URL',
-                defaultValue: 'https://hokm-saraa.onrender.com'));
+                defaultValue: 'https://hokm-saraa.onrender.com')),
+        // Short per-connection timeout: on networks with a broken IPv6
+        // route, dart:io would otherwise hang for ~2 minutes on the first
+        // address instead of falling back to a working one.
+        _httpClient = httpClient ??
+            IOClient(HttpClient()
+              ..connectionTimeout = const Duration(seconds: 15));
 
   static String _trimSlash(String url) {
     var u = url.trim();
@@ -88,7 +97,7 @@ class ApiClient {
       {Duration timeout = const Duration(seconds: 30)}) async {
     final http.Response res;
     try {
-      res = await http
+      res = await _httpClient
           .get(Uri.parse('$baseUrl$path'), headers: _headers())
           .timeout(timeout);
     } on TimeoutException catch (e) {
@@ -105,7 +114,7 @@ class ApiClient {
       {Duration timeout = const Duration(seconds: 30)}) async {
     final http.Response res;
     try {
-      res = await http
+      res = await _httpClient
           .post(Uri.parse('$baseUrl$path'),
               headers: _headers(), body: jsonEncode(body))
           .timeout(timeout);
@@ -119,11 +128,22 @@ class ApiClient {
     return _decode(res);
   }
 
-  /// Long timeout: the free Render instance may need ~50s to wake up.
+  /// The free Render instance may need ~50s to wake up from sleep;
+  /// retry a few times with a fresh connection each time.
   Future<AppConfig> fetchConfig() async {
-    final data =
-        await getJson('/api/config', timeout: const Duration(seconds: 120));
-    return AppConfig.fromJson(data);
+    Object? lastError;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        final data = await getJson('/api/config',
+            timeout: const Duration(seconds: 60));
+        return AppConfig.fromJson(data);
+      } catch (e) {
+        lastError = e;
+        ErrorStore.report('config attempt ${attempt + 1}: $e');
+        if (attempt < 2) await Future<void>.delayed(const Duration(seconds: 3));
+      }
+    }
+    throw lastError ?? const ApiException(0, 'network');
   }
 
   Future<MeResult> fetchMe() async {
