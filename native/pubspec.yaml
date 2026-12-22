@@ -12,7 +12,6 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   http: ^1.2.2
-  cronet_http: ^1.0.0
   shared_preferences: ^2.3.2
   video_player: ^2.9.2
 

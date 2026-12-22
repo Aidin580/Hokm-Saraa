@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:cronet_http/cronet_http.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -44,23 +43,93 @@ class ApiClient {
                 defaultValue: 'https://hokm-saraa.onrender.com')),
         _httpClient = httpClient ?? _createHttpClient();
 
-  /// Prefer Cronet (Chrome's network stack): its TLS fingerprint and
-  /// HTTP/2+QUIC behavior pass networks that block/reset dart:io's
-  /// plain TLS (e.g. Iranian ISP filtering of onrender.com), while
-  /// browsers and WebViews sail through. Falls back to dart:io.
+  /// HTTP client with a DNS-over-HTTPS connection factory.
+  ///
+  /// Some ISPs (notably in Iran) poison/blackhole system-DNS answers
+  /// for `*.onrender.com`, so dart:io hangs while Chrome (built-in
+  /// DoH) connects instantly — and Cronet, which uses system DNS,
+  /// hangs too. Resolve the API host via Cloudflare/Google DoH
+  /// (pinned IPs, correct SNI) and connect to the real address;
+  /// dart:io still performs TLS with the proper SNI/cert.
   static http.Client _createHttpClient() {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15)
+      ..connectionFactory = _connectViaDoH;
+    return IOClient(client);
+  }
+
+  static final Map<String, ({List<InternetAddress> addrs, DateTime at})>
+      _dnsCache = {};
+
+  static Future<Socket> _connectViaDoH(
+      Uri url, String? proxyHost, int? proxyPort) async {
+    final host = url.host;
+    final port =
+        url.hasPort ? url.port : (url.scheme == 'https' ? 443 : 80);
+    var addrs = _dnsCache[host]?.addrs;
+    final cachedAt = _dnsCache[host]?.at;
+    if (addrs == null ||
+        cachedAt == null ||
+        DateTime.now().difference(cachedAt) > const Duration(minutes: 10)) {
+      addrs = await _resolveViaDoH(host);
+      if (addrs.isNotEmpty) {
+        _dnsCache[host] = (addrs: addrs, at: DateTime.now());
+      }
+    }
+    if (addrs == null || addrs.isEmpty) {
+      addrs = await InternetAddress.lookup(host);
+    }
+    Object? lastError;
+    for (final addr in addrs) {
+      try {
+        return await Socket.connect(addr, port,
+            timeout: const Duration(seconds: 10));
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    throw lastError ?? SocketException('no address for $host');
+  }
+
+  static Future<List<InternetAddress>> _resolveViaDoH(String host) async {
+    final viaCloudflare =
+        await _doHQuery('cloudflare-dns.com', '1.1.1.1', '/dns-query', host);
+    if (viaCloudflare.isNotEmpty) return viaCloudflare;
+    return _doHQuery('dns.google', '8.8.8.8', '/resolve', host);
+  }
+
+  static Future<List<InternetAddress>> _doHQuery(
+      String dohHost, String dohIp, String path, String name) async {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10)
+      ..connectionFactory = (Uri url, String? proxyHost, int? proxyPort) =>
+          Socket.connect(dohIp, 443, timeout: const Duration(seconds: 10));
     try {
-      final engine = CronetEngine.build(
-        cacheMode: CacheMode.memory,
-        cacheMaxSize: 1024 * 1024,
-        enableQuic: true,
-        enableHttp2: true,
-      );
-      return CronetClient.fromCronetEngine(engine, closeEngine: true);
-    } catch (e) {
-      ErrorStore.report('cronet init failed, falling back: $e');
-      return IOClient(HttpClient()
-        ..connectionTimeout = const Duration(seconds: 15));
+      final req = await client
+          .getUrl(Uri.parse('https://$dohHost$path?name=$name&type=A'));
+      req.headers.set('accept', 'application/dns-json');
+      final resp = await req.close();
+      final body = await resp.transform(utf8.decoder).join();
+      if (resp.statusCode != 200) return const [];
+      final decoded = jsonDecode(body);
+      if (decoded is! Map<String, dynamic>) return const [];
+      final answers = decoded['Answer'];
+      if (answers is! List) return const [];
+      final out = <InternetAddress>[];
+      for (final a in answers) {
+        if (a is Map && a['data'] != null) {
+          try {
+            out.add(InternetAddress(a['data'].toString()));
+          } catch (_) {
+            // CNAME target etc. — skip non-IP answers.
+          }
+        }
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    } finally {
+      client.close(force: true);
     }
   }
 
