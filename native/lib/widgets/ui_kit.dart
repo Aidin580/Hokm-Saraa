@@ -1270,10 +1270,13 @@ Future<T?> showGameModal<T>(
             ],
           ),
           if (sheet) SizedBox(height: 12),
-          if (sheet || title == null)
+          if (sheet)
             Expanded(child: child)
           else ...[
-            SizedBox(height: 12),
+            // Hug short content (e.g. title-less confirms like
+            // leave-game): Flexible-loose instead of Expanded, which
+            // stretched the panel to the full 0.88-screen cap.
+            if (title != null || showClose) SizedBox(height: 12),
             Flexible(child: child),
           ],
         ],
