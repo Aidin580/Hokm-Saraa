@@ -147,7 +147,7 @@ jobs:
           rm -rf /tmp/freshapp
           flutter create --platforms=android --org ir.hokmsara --project-name hokm_saraa /tmp/freshapp
           cp /tmp/freshapp/android/gradlew /tmp/freshapp/android/gradlew.bat android/
-          cp /tmp/freshapp/android/gradle/wrapper/gradle-wrapper.jar /tmp/freshapp/android/gradle/wrapper/gradle-wrapper.properties android/gradle/wrapper/
+          cp /tmp/freshapp/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/
           chmod +x android/gradlew
           ls -la android/gradle/wrapper/
 
@@ -240,6 +240,7 @@ jobs:
           VERSION_CODE: ${{ inputs.version_code }}
           VERSION_NAME: ${{ inputs.version_name }}
         run: |
+          set -o pipefail
           flutter pub get
           # TEMP bisect: video disabled (crash-before-splash investigation)
           flutter build apk --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=DISABLE_VIDEO=true 2>&1 | tee /tmp/apk-build.log
