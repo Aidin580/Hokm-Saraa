@@ -288,6 +288,20 @@ class _BootScreenState extends State<BootScreen> {
             style: const TextStyle(color: Colors.white70, height: 1.7),
           ),
           const SizedBox(height: 24),
+          ValueListenableBuilder<String>(
+            valueListenable: ErrorStore.notifier,
+            builder: (_, message, ___) => message.isEmpty
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          color: Colors.redAccent, fontSize: 11),
+                    ),
+                  ),
+          ),
           if (kind == 'network')
             FilledButton(
               onPressed: () {

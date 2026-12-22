@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'error_store.dart';
 import 'models.dart';
 
 /// Mirrors web APP_VERSION (src/lib/client.ts). Bump together with store releases.
@@ -90,9 +91,11 @@ class ApiClient {
       res = await http
           .get(Uri.parse('$baseUrl$path'), headers: _headers())
           .timeout(timeout);
-    } on TimeoutException {
+    } on TimeoutException catch (e) {
+      ErrorStore.report('GET $path timeout: $e');
       throw const ApiException(0, 'network');
-    } catch (_) {
+    } catch (e) {
+      ErrorStore.report('GET $path failed: $e');
       throw const ApiException(0, 'network');
     }
     return _decode(res);
@@ -106,9 +109,11 @@ class ApiClient {
           .post(Uri.parse('$baseUrl$path'),
               headers: _headers(), body: jsonEncode(body))
           .timeout(timeout);
-    } on TimeoutException {
+    } on TimeoutException catch (e) {
+      ErrorStore.report('POST $path timeout: $e');
       throw const ApiException(0, 'network');
-    } catch (_) {
+    } catch (e) {
+      ErrorStore.report('POST $path failed: $e');
       throw const ApiException(0, 'network');
     }
     return _decode(res);
@@ -117,7 +122,7 @@ class ApiClient {
   /// Long timeout: the free Render instance may need ~50s to wake up.
   Future<AppConfig> fetchConfig() async {
     final data =
-        await getJson('/api/config', timeout: const Duration(seconds: 75));
+        await getJson('/api/config', timeout: const Duration(seconds: 120));
     return AppConfig.fromJson(data);
   }
 
