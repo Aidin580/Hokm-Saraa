@@ -9,6 +9,7 @@ import 'core/error_store.dart';
 import 'core/game_audio.dart';
 import 'core/theme.dart';
 import 'screens/boot_screen.dart';
+import 'widgets/ui_kit.dart';
 
 Future<void> main() async {
   runZonedGuarded<Future<void>>(() async {

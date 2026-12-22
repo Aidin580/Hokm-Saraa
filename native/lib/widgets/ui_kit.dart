@@ -478,6 +478,8 @@ class _GameButtonState extends State<GameButton> {
 // ---------------------------------------------------------------------------
 
 class _LatticePainter extends CustomPainter {
+  const _LatticePainter();
+
   @override
   void paint(Canvas canvas, Size size) {
     final stroke = Paint()

@@ -172,7 +172,7 @@ class Me {
         matches: matches,
         role: role,
         lang: lang,
-        notifPrefs: notifPrefs,
+        notifPrefs: notifPrefs ?? this.notifPrefs,
         badges: badges ?? this.badges,
         email: email,
         linked: linked,

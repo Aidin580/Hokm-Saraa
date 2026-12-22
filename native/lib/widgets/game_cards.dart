@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Card;
 
 import '../core/shop_catalog.dart';
 import '../core/theme.dart';
