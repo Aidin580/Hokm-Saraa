@@ -113,17 +113,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final p = _profile;
-    return GameBackground(
-      child: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 448),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: panelDecoration(),
+    // Web ProfileModal: a centered popup floating over the page with a
+    // dim barrier (tap outside to dismiss), panel hugging its content —
+    // never a full-screen page with its own background.
+    return GestureDetector(
+      onTap: () => Navigator.of(context).pop(),
+      child: Container(
+        color: const Color(0xB3000000), // black/70 barrier
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(16),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 448,
+            maxHeight: MediaQuery.of(context).size.height * 0.88,
+          ),
+          child: GestureDetector(
+            onTap: () {},
+            child: Container(
+              padding: const EdgeInsets.all(20),
+              decoration: panelDecoration(),
+              child: SingleChildScrollView(
                 child: p == null
                     ? const Padding(
                         padding: EdgeInsets.symmetric(vertical: 24),
@@ -169,20 +178,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: AvatarWidget(avatar: p.avatar, frame: p.frame, size: 96),
             ),
             if (isSelf) ...[
-              const SizedBox(height: 8),
-              GameButton.ghost(
-                onPressed: _openInventory,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                minHeight: 0,
-                fontSize: 12,
-                child: const Text('✦ اقلام'),
+              const SizedBox(height: 16),
+              IntrinsicWidth(
+                child: GameButton.ghost(
+                  onPressed: _openInventory,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  minHeight: 0,
+                  fontSize: 12,
+                  child: const Text('✦ اقلام'),
+                ),
               ),
             ],
             const SizedBox(height: 12),
             Text(p.username,
                 style: const TextStyle(
-                    fontSize: 20, fontWeight: FontWeight.w900)),
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    color: GameColors.textMain)),
             const SizedBox(height: 8),
             CopyIdChip(id: p.publicId),
             if (p.badges.isNotEmpty) ...[
@@ -743,7 +756,9 @@ class _InventoryBodyState extends State<_InventoryBody> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w800)),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: GameColors.textMain)),
                     const SizedBox(height: 3),
                     const Text('ظاهر تو در بازی',
                         style: TextStyle(

@@ -455,7 +455,8 @@ class _HomeScreenState extends State<HomeScreen>
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                     fontSize: 14,
-                                    fontWeight: FontWeight.w800)),
+                                    fontWeight: FontWeight.w800,
+                                    color: GameColors.textMain)),
                           ),
                         ),
                         CoinsChip(
