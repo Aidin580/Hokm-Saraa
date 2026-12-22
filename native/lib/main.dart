@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/api_client.dart';
 import 'core/error_store.dart';
+import 'core/game_audio.dart';
 import 'core/theme.dart';
 import 'screens/boot_screen.dart';
 
@@ -23,6 +24,7 @@ Future<void> main() async {
     };
 
     final prefs = await SharedPreferences.getInstance();
+    GameAudio.init(prefs);
     final api = ApiClient(prefs: prefs);
     runApp(HokmSaraaApp(api: api));
   }, (error, stack) {

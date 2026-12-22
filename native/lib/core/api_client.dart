@@ -16,7 +16,8 @@ const appVersion = '1.0.0';
 class ApiException implements Exception {
   final int status;
   final String code;
-  const ApiException(this.status, this.code);
+  final Map<String, dynamic> data;
+  const ApiException(this.status, this.code, [this.data = const {}]);
 
   bool get isNetwork => status == 0;
 
@@ -139,8 +140,8 @@ class ApiClient {
       data = {};
     }
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw ApiException(
-          res.statusCode, (data['error'] ?? 'server_error').toString());
+      throw ApiException(res.statusCode,
+          (data['error'] ?? 'server_error').toString(), data);
     }
     return data;
   }
@@ -164,6 +165,84 @@ class ApiClient {
         timeout);
     return _decode(res);
   }
+
+  Future<Map<String, dynamic>> patchJson(
+      String path, Map<String, dynamic> body,
+      {Duration timeout = const Duration(seconds: 30)}) async {
+    final res = await _send(
+        (client) => client.patch(Uri.parse('$baseUrl$path'),
+            headers: _headers(), body: jsonEncode(body)),
+        'PATCH $path',
+        timeout);
+    return _decode(res);
+  }
+
+  Future<void> clearSession() async {
+    await prefs.remove(_tokenKey);
+    await prefs.remove(_meKey);
+  }
+
+  // ---- Store / inventory ----
+  Future<Map<String, dynamic>> storeState() => getJson('/api/store');
+  Future<Map<String, dynamic>> storeAction(String action, String itemId) =>
+      postJson('/api/store', {'action': action, 'itemId': itemId});
+
+  // ---- Friends / profiles / history / notifications ----
+  Future<Map<String, dynamic>> friendsState() => getJson('/api/friends');
+  Future<Map<String, dynamic>> friendAction(String action, int publicId) =>
+      postJson('/api/friends', {'action': action, 'publicId': publicId});
+  Future<Map<String, dynamic>> profileOf(int publicId) =>
+      getJson('/api/profile/$publicId');
+  Future<Map<String, dynamic>> reportUser(
+          int publicId, String category, String note) =>
+      postJson('/api/report',
+          {'publicId': publicId, 'category': category, 'note': note});
+  Future<Map<String, dynamic>> history() => getJson('/api/history');
+  Future<Map<String, dynamic>> notifications() => getJson('/api/notifications');
+  Future<Map<String, dynamic>> markNotification(int id) =>
+      postJson('/api/notifications', {'action': 'read', 'id': id});
+  Future<Map<String, dynamic>> markAllNotifications() =>
+      postJson('/api/notifications', {'action': 'readAll'});
+
+  // ---- Leaderboard ----
+  Future<Map<String, dynamic>> leaderboard(String cat, String kind) =>
+      getJson('/api/leaderboard?cat=$cat&kind=$kind');
+
+  // ---- Account / settings ----
+  Future<Map<String, dynamic>> changeUsername(String name) =>
+      postJson('/api/me/username', {'name': name});
+  Future<Map<String, dynamic>> patchMe(Map<String, dynamic> body) =>
+      patchJson('/api/me', body);
+  Future<Map<String, dynamic>> linkAccount(String email, String password) =>
+      postJson('/api/auth/account',
+          {'action': 'link', 'email': email, 'password': password});
+  Future<void> logout() async {
+    try {
+      await postJson('/api/auth/account', {'action': 'logout'});
+    } catch (_) {
+      // Best effort: local session is cleared either way.
+    }
+    await clearSession();
+  }
+
+  // ---- Lobby / online match ----
+  Future<Map<String, dynamic>> lobbyState() => getJson('/api/lobby');
+  Future<Map<String, dynamic>> lobbyAction(Map<String, dynamic> body) =>
+      postJson('/api/lobby', body);
+  Future<Map<String, dynamic>> matchView(int matchId) =>
+      getJson('/api/match/$matchId');
+  Future<Map<String, dynamic>> matchAction(
+          int matchId, Map<String, dynamic> body) =>
+      postJson('/api/match/$matchId', body);
+
+  // ---- Offline entry fee / rewarded ads ----
+  Future<Map<String, dynamic>> startOfflineFee(String id,
+          {bool queued = false}) =>
+      postJson('/api/offline', {'id': id, if (queued) 'queued': true});
+  Future<Map<String, dynamic>> adStart(String placement) =>
+      postJson('/api/ads', {'action': 'start', 'placement': placement});
+  Future<Map<String, dynamic>> adComplete(String nonce) =>
+      postJson('/api/ads', {'action': 'complete', 'nonce': nonce});
 
   /// A cold serverless start can take a few seconds; retry a few
   /// times (each attempt itself tries Cronet then dart:io).
@@ -275,6 +354,62 @@ String errorFa(String code) {
       return 'امروز جایزه‌ات رو گرفتی';
     case 'unauthorized':
       return 'نشست شما تمام شده است؛ دوباره وارد شوید';
+    case 'insufficient_coins':
+      return 'سکه کافی نیست';
+    case 'already_owned':
+      return 'این آیتم را دارید';
+    case 'not_owned':
+      return 'این آیتم را ندارید';
+    case 'not_for_sale':
+      return 'این آیتم فروشی نیست';
+    case 'payments_disabled':
+      return 'پرداخت آنلاین فعلاً فعال نیست';
+    case 'in_lobby':
+      return 'شما داخل یک لابی هستید';
+    case 'in_match':
+      return 'شما داخل یک بازی هستید';
+    case 'lobby_full':
+      return 'لابی پر است';
+    case 'no_lobby':
+      return 'لابی پیدا نشد';
+    case 'not_invited':
+      return 'دعوت نشده‌اید';
+    case 'seat_taken':
+      return 'این صندلی پر است';
+    case 'not_ready':
+      return 'همه آماده نیستند';
+    case 'not_host':
+      return 'فقط میزبان می‌تواند شروع کند';
+    case 'no_user':
+      return 'کاربری پیدا نشد';
+    case 'already_friends':
+      return 'قبلاً دوست هستید';
+    case 'no_request':
+      return 'درخواستی وجود ندارد';
+    case 'self':
+      return 'این خود شما هستید';
+    case 'bad_email':
+      return 'ایمیل نامعتبر است';
+    case 'weak_password':
+      return 'گذرواژه باید حداقل ۸ نویسه باشد';
+    case 'already_linked':
+      return 'حساب قبلاً متصل شده است';
+    case 'not_your_turn':
+      return 'نوبت شما نیست';
+    case 'must_follow_suit':
+      return 'باید از همان خال بازی کنید';
+    case 'ai_control':
+      return 'فعلاً هوش مصنوعی جای شما بازی می‌کند';
+    case 'too_early':
+      return 'کمی صبر کنید';
+    case 'cannot_resume':
+      return 'امکان ادامه نیست';
+    case 'unstable_connection':
+      return 'اتصال پایدار نیست؛ کمی صبر کنید';
+    case 'ad_daily_limit':
+      return 'سقف روزانه تبلیغ پر شده است';
+    case 'server_verification_required':
+      return 'تبلیغ واقعی فعلاً در دسترس نیست';
     default:
       return 'خطایی رخ داد؛ دوباره تلاش کنید';
   }

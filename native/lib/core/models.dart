@@ -32,6 +32,20 @@ class Me {
   final int level;
   final LevelProgress levelProgress;
   final int? activeMatchId;
+  final int xp;
+  final int wins;
+  final int matches;
+  final String role;
+  final String lang;
+  final Map<String, bool> notifPrefs;
+  final List<String> badges;
+  final String email;
+  final bool linked;
+  final bool nameChangeFree;
+  final int nameChangeCost;
+  final String? nameChangeNextFreeAt;
+  final String? onlineBanUntil;
+  final String? restrictedUntil;
 
   const Me({
     required this.publicId,
@@ -44,7 +58,23 @@ class Me {
     required this.level,
     this.levelProgress = const LevelProgress(),
     this.activeMatchId,
+    this.xp = 0,
+    this.wins = 0,
+    this.matches = 0,
+    this.role = 'player',
+    this.lang = 'fa',
+    this.notifPrefs = const {},
+    this.badges = const [],
+    this.email = '',
+    this.linked = false,
+    this.nameChangeFree = true,
+    this.nameChangeCost = 0,
+    this.nameChangeNextFreeAt,
+    this.onlineBanUntil,
+    this.restrictedUntil,
   });
+
+  bool get isRestricted => onlineBanUntil != null || restrictedUntil != null;
 
   factory Me.fromJson(Map<String, dynamic> json) => Me(
         publicId: _asInt(json['publicId']),
@@ -61,6 +91,37 @@ class Me {
             : const LevelProgress(),
         activeMatchId:
             json['activeMatchId'] is num ? _asInt(json['activeMatchId']) : null,
+        xp: _asInt(json['xp']),
+        wins: _asInt(json['wins']),
+        matches: _asInt(json['matches']),
+        role: _asString(json['role'], 'player'),
+        lang: _asString(json['lang'], 'fa'),
+        notifPrefs: json['notifPrefs'] is Map
+            ? (json['notifPrefs'] as Map)
+                .map((k, v) => MapEntry('$k', v == true))
+            : const {},
+        badges: json['badges'] is List
+            ? List<String>.from((json['badges'] as List).map((e) => '$e'))
+            : const [],
+        email: _asString(json['email']),
+        linked: json['linked'] == true ||
+            (json['email'] != null && _asString(json['email']).isNotEmpty),
+        nameChangeFree: json['nameChange'] is Map
+            ? (json['nameChange'] as Map)['free'] == true
+            : true,
+        nameChangeCost: json['nameChange'] is Map
+            ? _asInt((json['nameChange'] as Map)['cost'])
+            : 0,
+        nameChangeNextFreeAt: json['nameChange'] is Map &&
+                (json['nameChange'] as Map)['nextFreeAt'] != null
+            ? _asString((json['nameChange'] as Map)['nextFreeAt'])
+            : null,
+        onlineBanUntil: json['onlineBanUntil'] == null
+            ? null
+            : _asString(json['onlineBanUntil']),
+        restrictedUntil: json['restrictedUntil'] == null
+            ? null
+            : _asString(json['restrictedUntil']),
       );
 
   /// Subset cached on-device for offline mode (mirrors web CachedMe).
@@ -73,19 +134,52 @@ class Me {
         'tableSkin': tableSkin,
         'coins': coins,
         'level': level,
+        'xp': xp,
+        'wins': wins,
+        'matches': matches,
+        'badges': badges,
+        'email': email,
+        'linked': linked,
+        'lang': lang,
+        'notifPrefs': notifPrefs,
       };
 
-  Me copyWith({int? coins, int? level, LevelProgress? levelProgress}) => Me(
+  Me copyWith({
+    int? coins,
+    int? level,
+    LevelProgress? levelProgress,
+    String? username,
+    String? avatar,
+    String? frame,
+    String? cardBack,
+    String? tableSkin,
+    List<String>? badges,
+  }) =>
+      Me(
         publicId: publicId,
-        username: username,
-        avatar: avatar,
-        frame: frame,
-        cardBack: cardBack,
-        tableSkin: tableSkin,
+        username: username ?? this.username,
+        avatar: avatar ?? this.avatar,
+        frame: frame ?? this.frame,
+        cardBack: cardBack ?? this.cardBack,
+        tableSkin: tableSkin ?? this.tableSkin,
         coins: coins ?? this.coins,
         level: level ?? this.level,
         levelProgress: levelProgress ?? this.levelProgress,
         activeMatchId: activeMatchId,
+        xp: xp,
+        wins: wins,
+        matches: matches,
+        role: role,
+        lang: lang,
+        notifPrefs: notifPrefs,
+        badges: badges ?? this.badges,
+        email: email,
+        linked: linked,
+        nameChangeFree: nameChangeFree,
+        nameChangeCost: nameChangeCost,
+        nameChangeNextFreeAt: nameChangeNextFreeAt,
+        onlineBanUntil: onlineBanUntil,
+        restrictedUntil: restrictedUntil,
       );
 }
 
@@ -118,6 +212,10 @@ class AppConfig {
   final int offlineFee;
   final List<Announcement> announcements;
   final Map<String, String> storeUrls;
+  final int adReward;
+  final String adMode;
+  final int adMinSeconds;
+  final bool paymentsEnabled;
 
   const AppConfig({
     required this.minVersion,
@@ -128,6 +226,10 @@ class AppConfig {
     required this.offlineFee,
     required this.announcements,
     required this.storeUrls,
+    this.adReward = 150,
+    this.adMode = 'sandbox',
+    this.adMinSeconds = 5,
+    this.paymentsEnabled = false,
   });
 
   factory AppConfig.fromJson(Map<String, dynamic> json) {
@@ -157,6 +259,10 @@ class AppConfig {
       offlineFee: _asInt(json['offlineFee'], 75),
       announcements: anns,
       storeUrls: urls,
+      adReward: _asInt(json['adReward'], 150),
+      adMode: _asString(json['adMode'], 'sandbox'),
+      adMinSeconds: _asInt(json['adMinSeconds'], 5),
+      paymentsEnabled: json['paymentsEnabled'] == true,
     );
   }
 }

@@ -203,6 +203,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
         const SizedBox(height: 8),
         TextField(
+            enableSuggestions: false,
+            autocorrect: false,
           controller: _nameCtrl,
           maxLength: 16,
           decoration: _fieldDecoration('نام کاربری'),
@@ -358,12 +360,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
         const SizedBox(height: 16),
         TextField(
+            enableSuggestions: false,
+            autocorrect: false,
           controller: _emailCtrl,
           keyboardType: TextInputType.emailAddress,
           decoration: _fieldDecoration('ایمیل'),
         ),
         const SizedBox(height: 12),
         TextField(
+            enableSuggestions: false,
+            autocorrect: false,
           controller: _pwCtrl,
           obscureText: true,
           decoration: _fieldDecoration('گذرواژه (حداقل ۸ نویسه)'),

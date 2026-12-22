@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart' hide Card;
 
+import '../core/game_audio.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../game/hokm_ai.dart';
@@ -106,6 +107,7 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
     try {
       if (s.phase == Phase.trickDone) {
         resolveTrick(s);
+        GameAudio.collect();
         if (s.phase == Phase.handDone) {
           _pauseUntil = now.add(const Duration(milliseconds: 4500));
         } else if (s.phase == Phase.matchDone) {
@@ -117,13 +119,20 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
       } else if (s.phase == Phase.matchDone) {
         _finished = true;
         _showResult = true;
+        if (s.winnerTeam == 0) {
+          GameAudio.win();
+        } else {
+          GameAudio.lose();
+        }
       } else if (s.phase == Phase.trump) {
         if (s.hakem == 0) return; // waiting for the player
         chooseTrump(s, s.hakem, aiTrump(s.hands[s.hakem], widget.level));
+        GameAudio.trump();
         _pauseUntil = now.add(const Duration(milliseconds: 1800));
       } else if (s.phase == Phase.play) {
         if (s.turn == 0 || s.turn == -1) return;
         playCard(s, s.turn, aiPlay(viewFor(s, s.turn), widget.level));
+        GameAudio.playCard();
         _pauseUntil = now.add(Duration(
             milliseconds: s.phase == Phase.trickDone ? 1500 : 650));
       } else {
@@ -146,6 +155,7 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
     }
     _pauseUntil = DateTime.now().add(
         Duration(milliseconds: s.phase == Phase.trickDone ? 1500 : 650));
+    GameAudio.playCard();
     setState(() {});
   }
 
@@ -158,6 +168,7 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
       return;
     }
     _pauseUntil = DateTime.now().add(const Duration(milliseconds: 1800));
+    GameAudio.trump();
     setState(() {});
   }
 

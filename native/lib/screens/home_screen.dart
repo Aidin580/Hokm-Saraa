@@ -8,9 +8,19 @@ import '../core/theme.dart';
 import '../widgets/avatar_widget.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/game_background.dart';
+import '../core/game_audio.dart';
 import '../game/hokm_ai.dart';
+import '../widgets/rewarded_ad.dart';
+import 'boot_screen.dart';
+import 'lobby_screen.dart';
 import 'match_screen.dart';
+import 'online_match_screen.dart';
+import 'online_setup_screen.dart';
 import 'placeholder_screen.dart';
+import 'profile_screen.dart';
+import 'settings_screen.dart';
+import 'social_screen.dart';
+import 'store_screen.dart';
 
 /// Home screen, mirroring web Home (src/components/screens/Home.tsx):
 /// profile/coins header, floating logo, online/offline play buttons,
@@ -61,9 +71,11 @@ class _HomeScreenState extends State<HomeScreen>
       duration: const Duration(milliseconds: 900),
     )..repeat(reverse: true);
 
+    GameAudio.syncMusic();
     if (widget.online) {
       _loadOnlineCount();
       _loadDaily();
+      _flushPendingOffline();
       _onlineTimer =
           Timer.periodic(const Duration(seconds: 15), (_) => _loadOnlineCount());
     }
@@ -114,7 +126,104 @@ class _HomeScreenState extends State<HomeScreen>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
   }
 
+  Future<void> _nav(Widget screen) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => screen));
+    if (mounted && widget.online) await _refreshMe();
+  }
+
+  void _openProfile(int publicId) {
+    _nav(ProfileScreen(
+      api: widget.api,
+      publicId: publicId,
+      onMeChanged: (m) {
+        if (mounted) setState(() => _me = m);
+      },
+    ));
+  }
+
+  Future<void> _joinLobbyById(int lobbyId) async {
+    try {
+      final r = await widget.api
+          .lobbyAction({'action': 'join', 'lobbyId': lobbyId});
+      await _refreshMe();
+      if (!mounted) return;
+      final matchId = (r['matchId'] as num?)?.toInt();
+      if (matchId != null) {
+        await Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) =>
+                OnlineMatchScreen(api: widget.api, matchId: matchId)));
+      } else {
+        await Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => LobbyScreen(
+                api: widget.api,
+                onMeChanged: (m) {
+                  if (mounted) setState(() => _me = m);
+                })));
+      }
+      if (mounted && widget.online) await _refreshMe();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.code == 'in_lobby') {
+        await Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => LobbyScreen(
+                api: widget.api,
+                onMeChanged: (m) {
+                  if (mounted) setState(() => _me = m);
+                })));
+      } else {
+        _toast(errorFa(e.code));
+      }
+    } catch (_) {
+      if (mounted) _toast(errorFa('network'));
+    }
+  }
+
+  Future<void> _watchAd() async {
+    if (!widget.online) {
+      _toast('برای تماشای تبلیغ به اینترنت نیاز دارید');
+      return;
+    }
+    final ok = await showRewardedAd(context, widget.api,
+        placement: 'home', cfg: widget.cfg);
+    if (!mounted) return;
+    if (ok) {
+      GameAudio.coin();
+      _toast('جایزه دریافت شد');
+      await _refreshMe();
+    }
+  }
+
+  String _newOfflineId() =>
+      '${DateTime.now().microsecondsSinceEpoch}offline'.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '');
+
+  Future<void> _queuePendingOffline(String id) async {
+    final prefs = widget.api.prefs;
+    final list = prefs.getStringList('hs_pending_offline') ?? [];
+    await prefs.setStringList('hs_pending_offline', [...list, id]);
+  }
+
+  Future<void> _flushPendingOffline() async {
+    final prefs = widget.api.prefs;
+    var ids = prefs.getStringList('hs_pending_offline') ?? [];
+    if (ids.isEmpty) return;
+    final remaining = <String>[];
+    var settledAny = false;
+    for (final id in ids) {
+      try {
+        await widget.api.startOfflineFee(id, queued: true);
+        settledAny = true;
+      } catch (_) {
+        remaining.add(id);
+      }
+    }
+    ids = remaining;
+    await prefs.setStringList('hs_pending_offline', ids);
+    if (settledAny && mounted) await _refreshMe();
+  }
+
   Future<void> _openOffline() async {
+    final fee = widget.cfg?.offlineFee ?? 75;
     var length = 5;
     var level = AiLevel.medium;
     final res = await showDialog<(int, AiLevel)>(
@@ -128,6 +237,9 @@ class _HomeScreenState extends State<HomeScreen>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text('ورودی بازی آفلاین: ${faNum(fee)} سکه',
+                  style: const TextStyle(fontSize: 12, color: Colors.white60)),
+              const SizedBox(height: 12),
               const Text('طول بازی',
                   style: TextStyle(fontSize: 14, color: Colors.white70)),
               const SizedBox(height: 8),
@@ -181,6 +293,43 @@ class _HomeScreenState extends State<HomeScreen>
       ),
     );
     if (res == null || !mounted) return;
+    // Offline entry fee (web OfflineSetup): charge up front when
+    // online; when unreachable, queue it to settle on next sync.
+    final offlineId = _newOfflineId();
+    if (widget.online) {
+      try {
+        final r = await widget.api.startOfflineFee(offlineId);
+        GameAudio.coin();
+        final balance = (r['balance'] as num?)?.toInt();
+        if (!mounted) return;
+        if (balance != null) setState(() => _me = _me.copyWith(coins: balance));
+      } on ApiException catch (e) {
+        if (!mounted) return;
+        if (e.isNetwork) {
+          if (_me.coins < fee) {
+            _toast(errorFa('insufficient_coins'));
+            return;
+          }
+          await _queuePendingOffline(offlineId);
+          if (!mounted) return;
+          setState(
+              () => _me = _me.copyWith(coins: (_me.coins - fee).clamp(0, 1 << 62)));
+        } else {
+          _toast(errorFa(e.code));
+          return;
+        }
+      }
+    } else {
+      if (_me.coins < fee) {
+        _toast(errorFa('insufficient_coins'));
+        return;
+      }
+      await _queuePendingOffline(offlineId);
+      if (!mounted) return;
+      setState(
+          () => _me = _me.copyWith(coins: (_me.coins - fee).clamp(0, 1 << 62)));
+    }
+    if (!mounted) return;
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => OfflineMatchScreen(
         me: _me,
@@ -419,8 +568,7 @@ class _HomeScreenState extends State<HomeScreen>
                         children: [
                           InkWell(
                             borderRadius: BorderRadius.circular(999),
-                            onTap: () => _open(const PlaceholderScreen(
-                                title: 'پروفایل', emoji: '👤')),
+                            onTap: () => _openProfile(_me.publicId),
                             child: Padding(
                               padding: const EdgeInsets.only(top: 8),
                               child: AvatarWidget(
@@ -439,10 +587,8 @@ class _HomeScreenState extends State<HomeScreen>
                                   children: [
                                     Expanded(
                                       child: InkWell(
-                                        onTap: () => _open(
-                                            const PlaceholderScreen(
-                                                title: 'پروفایل',
-                                                emoji: '👤')),
+                                        onTap: () =>
+                                            _openProfile(_me.publicId),
                                         child: Text(
                                           _me.username,
                                           maxLines: 1,
@@ -566,8 +712,7 @@ class _HomeScreenState extends State<HomeScreen>
                                 ),
                                 const SizedBox(height: 8),
                                 TextButton.icon(
-                                  onPressed: () =>
-                                      _toast('فعلاً تبلیغی در دسترس نیست'),
+                                  onPressed: _watchAd,
                                   icon: const Icon(Icons.play_arrow, size: 16),
                                   label: const Text('تماشای تبلیغ',
                                       style: TextStyle(fontSize: 11)),
@@ -588,15 +733,30 @@ class _HomeScreenState extends State<HomeScreen>
                             emoji: '🔔',
                             tooltip: 'اعلان‌ها',
                             badge: _unread,
-                            onPressed: () => _open(const PlaceholderScreen(
-                                title: 'اعلان‌ها', emoji: '🔔')),
+                            onPressed: () => _nav(NotificationsScreen(
+                              api: widget.api,
+                              onJoinLobby: _joinLobbyById,
+                            )),
                           ),
                           const SizedBox(width: 10),
                           _roundIconButton(
                             emoji: '⚙️',
                             tooltip: 'تنظیمات',
-                            onPressed: () => _open(const PlaceholderScreen(
-                                title: 'تنظیمات', emoji: '⚙️')),
+                            onPressed: () => _nav(SettingsScreen(
+                              api: widget.api,
+                              me: _me,
+                              onMeChanged: (m) {
+                                if (mounted) setState(() => _me = m);
+                              },
+                              onLoggedOut: () {
+                                Navigator.of(context).pushAndRemoveUntil(
+                                  MaterialPageRoute(
+                                      builder: (_) =>
+                                          BootScreen(api: widget.api)),
+                                  (route) => false,
+                                );
+                              },
+                            )),
                           ),
                         ],
                       ),
@@ -641,9 +801,10 @@ class _HomeScreenState extends State<HomeScreen>
                                 ],
                               ),
                               FilledButton(
-                                onPressed: () => _open(
-                                    const PlaceholderScreen(
-                                        title: 'میز بازی', emoji: '🃏')),
+                                onPressed: () => _nav(OnlineMatchScreen(
+                                  api: widget.api,
+                                  matchId: _me.activeMatchId!,
+                                )),
                                 style: FilledButton.styleFrom(
                                   backgroundColor: GameColors.gold,
                                   foregroundColor: const Color(0xFF2A1D00),
@@ -667,8 +828,14 @@ class _HomeScreenState extends State<HomeScreen>
                         gradient: const [Color(0xFFF3D77C), Color(0xFFCFA53E)],
                         fg: const Color(0xFF2A1D00),
                         enabled: widget.online,
-                        onPressed: () => _open(const PlaceholderScreen(
-                            title: 'بازی آنلاین', emoji: '🌐')),
+                        onPressed: () => _nav(OnlineSetupScreen(
+                          api: widget.api,
+                          me: _me,
+                          cfg: widget.cfg,
+                          onMeChanged: (m) {
+                            if (mounted) setState(() => _me = m);
+                          },
+                        )),
                       ),
                       const SizedBox(height: 14),
                       _playButton(
@@ -720,8 +887,15 @@ class _HomeScreenState extends State<HomeScreen>
                             '🛍️',
                             'فروشگاه',
                             widget.online
-                                ? () => _open(const PlaceholderScreen(
-                                    title: 'فروشگاه', emoji: '🛍️'))
+                                ? () => _nav(StoreScreen(
+                                      api: widget.api,
+                                      me: _me,
+                                      onMeChanged: (m) {
+                                        if (mounted) {
+                                          setState(() => _me = m);
+                                        }
+                                      },
+                                    ))
                                 : null,
                           ),
                           const SizedBox(width: 8),
@@ -729,8 +903,10 @@ class _HomeScreenState extends State<HomeScreen>
                             '👥',
                             'دوستان',
                             widget.online
-                                ? () => _open(const PlaceholderScreen(
-                                    title: 'دوستان', emoji: '👥'))
+                                ? () => _nav(FriendsScreen(
+                                      api: widget.api,
+                                      onOpenProfile: _openProfile,
+                                    ))
                                 : null,
                           ),
                           const SizedBox(width: 8),
@@ -738,8 +914,10 @@ class _HomeScreenState extends State<HomeScreen>
                             '🏆',
                             'رتبه‌بندی',
                             widget.online
-                                ? () => _open(const PlaceholderScreen(
-                                    title: 'رتبه‌بندی', emoji: '🏆'))
+                                ? () => _nav(LeaderboardScreen(
+                                      api: widget.api,
+                                      onOpenProfile: _openProfile,
+                                    ))
                                 : null,
                           ),
                         ],
