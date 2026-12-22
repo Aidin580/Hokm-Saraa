@@ -56,7 +56,7 @@ class HokmSaraaApp extends StatelessWidget {
         final scale = mq.textScaler.scale(1).clamp(0.85, 1.15).toDouble();
         return MediaQuery(
           data: mq.copyWith(textScaler: TextScaler.linear(scale)),
-          child: child ?? const SizedBox.shrink(),
+          child: ToastOverlay(child: child ?? const SizedBox.shrink()),
         );
       },
       home: BootScreen(api: api),

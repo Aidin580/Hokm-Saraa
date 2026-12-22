@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
@@ -5,6 +7,8 @@ import '../core/api_client.dart';
 import '../core/error_store.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../widgets/game_background.dart';
+import '../widgets/ui_kit.dart';
 import 'home_screen.dart';
 import 'onboarding_screen.dart';
 
@@ -25,10 +29,32 @@ class _BootScreenState extends State<BootScreen> {
   String? _blocker; // 'maintenance' | 'update' | 'network'
   AppConfig? _cfg;
   bool _started = false;
+  String _status = 'در حال اتصال…';
+  bool _exitHint = false;
+
+  // splash progress (web Splash: 5s window)
+  final Stopwatch _sw = Stopwatch()..start();
+  Timer? _splashTimer;
+  double _pct = 0;
+  int _tip = 0;
+
+  static const _tips = [
+    'چای داره دم می‌کشه…',
+    'ورق‌ها دارن پخش می‌شن…',
+    'میز داره آماده می‌شه…',
+  ];
 
   @override
   void initState() {
     super.initState();
+    _splashTimer = Timer.periodic(const Duration(milliseconds: 80), (_) {
+      if (!mounted) return;
+      final e = _sw.elapsedMilliseconds;
+      setState(() {
+        _pct = (e / 5000 * 100).clamp(0, 100);
+        _tip = (e / (5000 / 3)).floor().clamp(0, 2);
+      });
+    });
     _initVideo();
     _start();
   }
@@ -64,6 +90,7 @@ class _BootScreenState extends State<BootScreen> {
 
   @override
   void dispose() {
+    _splashTimer?.cancel();
     _video?.dispose();
     super.dispose();
   }
@@ -75,6 +102,7 @@ class _BootScreenState extends State<BootScreen> {
 
     AppConfig cfg;
     try {
+      setState(() => _status = 'در حال اتصال…');
       cfg = await api.fetchConfig();
     } catch (_) {
       if (!mounted) return;
@@ -82,7 +110,10 @@ class _BootScreenState extends State<BootScreen> {
       return;
     }
     if (!mounted) return;
-    setState(() => _cfg = cfg);
+    setState(() {
+      _cfg = cfg;
+      _status = 'در حال بررسی نسخه…';
+    });
 
     if (cfg.maintenance) {
       setState(() => _blocker = 'maintenance');
@@ -95,6 +126,7 @@ class _BootScreenState extends State<BootScreen> {
 
     if (api.token != null && api.token!.isNotEmpty) {
       try {
+        setState(() => _status = 'در حال ورود…');
         final result = await api.fetchMe();
         if (!mounted) return;
         _goHome(result.me, result.unread, online: true, cfg: cfg);
@@ -176,6 +208,7 @@ class _BootScreenState extends State<BootScreen> {
   @override
   Widget build(BuildContext context) {
     final video = _video;
+    final cw = bgCacheWidth(context);
     return Scaffold(
       backgroundColor: GameColors.bg,
       body: Stack(
@@ -184,6 +217,9 @@ class _BootScreenState extends State<BootScreen> {
           Image.asset(
             'assets/art/bg-coffeehouse.jpg',
             fit: BoxFit.cover,
+            cacheWidth: cw,
+            filterQuality: FilterQuality.medium,
+            gaplessPlayback: true,
             errorBuilder: (_, __, ___) =>
                 const ColoredBox(color: GameColors.bg),
           ),
@@ -196,141 +232,279 @@ class _BootScreenState extends State<BootScreen> {
                 child: VideoPlayer(video),
               ),
             ),
+          // web Splash gradient: from-black/55 via-transparent to-black/75
           const DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Color(0x59000000),
+                  Color(0x8C000000),
                   Color(0x00000000),
-                  Color(0xBF120A06),
+                  Color(0xBF000000),
                 ],
+                stops: [0, 0.5, 1],
               ),
             ),
           ),
           SafeArea(
-            child: Center(
-              child: _blocker == null
-                  ? _buildLoading()
-                  : _buildBlocker(_blocker!),
-            ),
+            child: _blocker == null
+                ? _buildSplash()
+                : _buildBlocker(_blocker!),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildLoading() {
+  Widget _buildSplash() {
+    final label = _pct >= 100 ? _status : _tips[_tip];
     return Column(
-      mainAxisSize: MainAxisSize.min,
       children: [
-        Image.asset(
-          'assets/art/logo.webp',
-          width: 280,
-          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-        ),
-        const SizedBox(height: 28),
-        const SizedBox(
-          width: 26,
-          height: 26,
-          child: CircularProgressIndicator(
-            strokeWidth: 3,
-            color: GameColors.gold,
+        Expanded(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Padding(
+              padding: EdgeInsets.only(
+                  top: MediaQuery.paddingOf(context).top + 40),
+              child: const _LogoIn(),
+            ),
           ),
         ),
-        const SizedBox(height: 14),
-        const Text(
-          'در حال بارگذاری…',
-          style: TextStyle(color: Colors.white70, fontSize: 14),
-        ),
-        const SizedBox(height: 12),
-        ValueListenableBuilder<String>(
-          valueListenable: ErrorStore.notifier,
-          builder: (_, message, ___) => message.isEmpty
-              ? const SizedBox.shrink()
-              : Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 32),
-                  child: Text(
-                    message,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.redAccent, fontSize: 11),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 48),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Column(
+              children: [
+                Text(
+                  label,
+                  key: ValueKey<String>(label),
+                  style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: GameColors.gold),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  height: 14,
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    color: const Color(0x8C000000),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                        color: GameColors.gold.withAlpha(179), width: 1),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: FractionallySizedBox(
+                        widthFactor: _pct / 100,
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: [Color(0xFFB9812A), Color(0xFFF7D27C)],
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                  color: Color(0xB3F7D27C),
+                                  blurRadius: 10),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
+                const SizedBox(height: 6),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text('${_pct.floor()}%',
+                      style: const TextStyle(
+                          fontSize: 12, color: Color(0x99FFFFFF))),
+                ),
+                ValueListenableBuilder<String>(
+                  valueListenable: ErrorStore.notifier,
+                  builder: (_, message, ___) => message.isEmpty
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            message,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                color: Colors.redAccent, fontSize: 11),
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );
   }
 
+  Widget _blockerPanel({
+    required String icon,
+    required String title,
+    required String body,
+    required List<Widget> actions,
+  }) {
+    return Center(
+      child: PopIn(
+        child: Container(
+          width: double.infinity,
+          margin: const EdgeInsets.symmetric(horizontal: 24),
+          constraints: const BoxConstraints(maxWidth: 384),
+          padding: const EdgeInsets.all(24),
+          decoration: panelDecoration(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(icon, style: const TextStyle(fontSize: 48)),
+              const SizedBox(height: 12),
+              Text(title,
+                  style: const TextStyle(
+                      fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              Text(body,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 14, color: Color(0xB3FFFFFF), height: 1.7)),
+              const SizedBox(height: 20),
+              for (var i = 0; i < actions.length; i++) ...[
+                actions[i],
+                if (i < actions.length - 1) const SizedBox(height: 12),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildBlocker(String kind) {
-    final String title;
-    final String body;
-    switch (kind) {
-      case 'maintenance':
-        title = 'در حال تعمیر';
-        body = 'سرور بازی موقتاً در حال تعمیر است؛ کمی بعد دوباره تلاش کنید.';
-        break;
-      case 'update':
-        title = 'نسخه جدید موجود است';
-        body = 'برای ادامه بازی، نسخه جدید حکم‌سرا را از فروشگاه دریافت کنید.';
-        break;
-      default:
-        title = 'اتصال برقرار نشد';
-        body = 'اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.';
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Image.asset(
-            'assets/art/logo.webp',
-            width: 200,
-            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+    final cached = widget.api.readCachedMe();
+    final canOffline = cached != null;
+    if (kind == 'update') {
+      final urls = _cfg?.storeUrls ?? const <String, String>{};
+      return _blockerPanel(
+        icon: '⬆️',
+        title: 'به‌روزرسانی لازم است',
+        body: 'برای بازی آنلاین باید نسخه جدید حکم سرا را نصب کنید.',
+        actions: [
+          GameButton.gold(
+            expand: true,
+            onPressed: urls['cafebazaar'] == null
+                ? null
+                : () => openExternalUrl(urls['cafebazaar']!),
+            child: const Text('به‌روزرسانی — کافه بازار'),
           ),
-          const SizedBox(height: 24),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: GameColors.gold,
-            ),
+          GameButton.green(
+            expand: true,
+            onPressed: urls['myket'] == null
+                ? null
+                : () => openExternalUrl(urls['myket']!),
+            child: const Text('به‌روزرسانی — مایکت'),
           ),
-          const SizedBox(height: 10),
-          Text(
-            body,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white70, height: 1.7),
+          GameButton.ghost(
+            expand: true,
+            onPressed: canOffline
+                ? () => _goHome(cached!, 0, online: false, cfg: _cfg)
+                : null,
+            child: const Text('ورود به حالت آفلاین'),
           ),
-          const SizedBox(height: 24),
-          ValueListenableBuilder<String>(
-            valueListenable: ErrorStore.notifier,
-            builder: (_, message, ___) => message.isEmpty
-                ? const SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: Text(
-                      message,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          color: Colors.redAccent, fontSize: 11),
-                    ),
-                  ),
-          ),
-          if (kind == 'network')
-            FilledButton(
-              onPressed: () {
-                setState(() => _blocker = null);
-                _start();
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: GameColors.gold,
-                foregroundColor: const Color(0xFF2A1D00),
-              ),
-              child: const Text('تلاش دوباره'),
-            ),
         ],
+      );
+    }
+    if (kind == 'maintenance') {
+      return _blockerPanel(
+        icon: '🛠️',
+        title: 'در حال تعمیر',
+        body: 'سرور بازی موقتاً در حال تعمیر است؛ کمی بعد دوباره تلاش کنید.',
+        actions: [
+          GameButton.ghost(
+            expand: true,
+            onPressed: () {
+              setState(() {
+                _blocker = null;
+                _started = false;
+                _sw.reset();
+              });
+              _start();
+            },
+            child: const Text('تلاش دوباره'),
+          ),
+        ],
+      );
+    }
+    // network
+    return _blockerPanel(
+      icon: '📡',
+      title: 'اتصال اینترنت برقرار نیست',
+      body: canOffline
+          ? 'می‌توانید در حالت آفلاین با هوش مصنوعی بازی کنید.'
+          : 'حالت آفلاین به یک‌بار ورود آنلاین برای ساخت حساب نیاز دارد.',
+      actions: [
+        GameButton.gold(
+          expand: true,
+          onPressed: canOffline
+              ? () => _goHome(cached!, 0, online: false, cfg: _cfg)
+              : null,
+          child: const Text('ورود به حالت آفلاین'),
+        ),
+        GameButton.ghost(
+          expand: true,
+          onPressed: () => setState(() => _exitHint = true),
+          child: const Text('خروج از بازی'),
+        ),
+        if (_exitHint)
+          const Text('برنامه را از دستگاه خود ببندید.',
+              style: TextStyle(fontSize: 12, color: Color(0x99FFFFFF))),
+      ],
+    );
+  }
+}
+
+/// Web GameLogo logoIn (.9s cubic-bezier(.2,.9,.3,1.1)): scale .6
+/// rotate -8deg → 1.08/2deg at 60% → 1.
+class _LogoIn extends StatelessWidget {
+  const _LogoIn();
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 900),
+      curve: const Cubic(0.2, 0.9, 0.3, 1.1),
+      builder: (_, t, child) {
+        double scale, rotDeg;
+        if (t < 0.6) {
+          final k = t / 0.6;
+          scale = 0.6 + 0.48 * k;
+          rotDeg = -8 + 10 * k;
+        } else {
+          final k = (t - 0.6) / 0.4;
+          scale = 1.08 - 0.08 * k;
+          rotDeg = 2 - 2 * k;
+        }
+        return Opacity(
+          opacity: t.clamp(0, 1),
+          child: Transform.rotate(
+            angle: rotDeg * 3.14159 / 180,
+            child: Transform.scale(scale: scale, child: child),
+          ),
+        );
+      },
+      child: Image.asset(
+        'assets/art/logo.webp',
+        width: 300,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
       ),
     );
   }

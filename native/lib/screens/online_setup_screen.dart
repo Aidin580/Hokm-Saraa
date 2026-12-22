@@ -1,28 +1,33 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
 import '../core/game_audio.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../widgets/game_background.dart';
 import '../widgets/rewarded_ad.dart';
-import '../widgets/screen_scaffold.dart';
-import 'lobby_screen.dart';
-import 'online_match_screen.dart';
+import '../widgets/ui_kit.dart';
 
-/// Online table selection (web OnlineSetup): per-length fee/prize
-/// cards with quick-match and private-lobby creation.
+/// Online tables (web OnlineSetup): three length cards with entry fee /
+/// prize, quick-match and create-lobby actions, low-coins ad panel.
 class OnlineSetupScreen extends StatefulWidget {
   final ApiClient api;
   final Me me;
   final AppConfig? cfg;
-  final ValueChanged<Me> onMeChanged;
+  final void Function(Me me) onMeChanged;
+  final void Function(int matchId) onJoinMatch;
+  final VoidCallback onOpenLobby;
 
   const OnlineSetupScreen({
     super.key,
     required this.api,
     required this.me,
+    required this.cfg,
     required this.onMeChanged,
-    this.cfg,
+    required this.onJoinMatch,
+    required this.onOpenLobby,
   });
 
   @override
@@ -33,206 +38,210 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
   int _len = 3;
   bool _busy = false;
 
-  int _fee(int l) => widget.cfg?.entryFee['$l'] ?? const {3: 100, 5: 200, 7: 300}[l]!;
-
-  Future<void> _refreshMe() async {
-    try {
-      final r = await widget.api.fetchMe();
-      widget.onMeChanged(r.me);
-    } catch (_) {}
-  }
-
-  void _goMatch(int matchId) {
-    Navigator.of(context).pushReplacement(MaterialPageRoute(
-      builder: (_) => OnlineMatchScreen(api: widget.api, matchId: matchId),
-    ));
-  }
-
-  void _goLobby() {
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => LobbyScreen(api: widget.api, onMeChanged: widget.onMeChanged),
-    ));
-  }
+  bool get _restricted =>
+      (widget.me.onlineBanUntil?.isNotEmpty ?? false) ||
+      (widget.me.restrictedUntil?.isNotEmpty ?? false);
 
   Future<void> _join(String action, int length) async {
-    if (_busy) return;
     setState(() => _busy = true);
     try {
-      final r = await widget.api.lobbyAction({'action': action, 'length': length});
-      await _refreshMe();
+      final r = await widget.api
+          .lobbyAction({'action': action, 'length': length});
+      try {
+        final result = await widget.api.fetchMe();
+        widget.onMeChanged(result.me);
+      } catch (_) {}
       if (!mounted) return;
       final matchId = (r['matchId'] as num?)?.toInt();
       if (matchId != null) {
-        _goMatch(matchId);
+        widget.onJoinMatch(matchId);
       } else {
-        _goLobby();
+        widget.onOpenLobby();
       }
     } on ApiException catch (e) {
-      GameAudio.error();
       if (!mounted) return;
       if (e.code == 'in_lobby') {
-        _goLobby();
-      } else if (e.code == 'in_match' && e.data['matchId'] is num) {
-        _goMatch((e.data['matchId'] as num).toInt());
+        widget.onOpenLobby();
+      } else if (e.code == 'in_match') {
+        final mid = (e.data['matchId'] as num?)?.toInt();
+        if (mid != null) widget.onJoinMatch(mid);
       } else {
-        showGameToast(context, errorFa(e.code));
+        GameAudio.error();
+        toastErr(errorFa(e.code));
       }
     } catch (_) {
-      if (mounted) showGameToast(context, errorFa('network'));
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) toastErr(errorFa('network'));
     }
-  }
-
-  Future<void> _watchAd() async {
-    final ok = await showRewardedAd(context, widget.api,
-        placement: 'lowcoins', cfg: widget.cfg);
-    if (ok) {
-      GameAudio.coin();
-      await _refreshMe();
-      if (mounted) showGameToast(context, 'جایزه دریافت شد');
-    }
+    if (mounted) setState(() => _busy = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    final me = widget.me;
-    final restricted = me.isRestricted;
-    final minFee = [3, 5, 7].map(_fee).reduce((a, b) => a < b ? a : b);
-    return GameScreenScaffold(
-      title: 'میزهای آنلاین',
-      right: CoinsChip(coins: me.coins),
-      scrollable: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (restricted)
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF5B1D1D),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '⛔ دسترسی آنلاین شما محدود شده است${me.onlineBanUntil != null ? ' تا ${me.onlineBanUntil!.split('T').first}' : ''}',
-                style: const TextStyle(fontSize: 13),
-              ),
-            ),
-          for (final l in [3, 5, 7]) ...[
-            InkWell(
-              borderRadius: BorderRadius.circular(18),
-              onTap: () {
-                GameAudio.click();
-                setState(() => _len = l);
-              },
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: GameColors.panel,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                      color: _len == l ? GameColors.gold : GameColors.line,
-                      width: _len == l ? 2 : 1),
+    final cfg = widget.cfg!;
+    final fees = cfg.entryFee;
+    final minFee = fees.values.isEmpty
+        ? 100
+        : fees.values.reduce((a, b) => a < b ? a : b);
+
+    return GameBackground(
+      child: SafeArea(
+        child: ScreenScaffold(
+          title: 'میزهای آنلاین',
+          onBack: () => Navigator.of(context).pop(),
+          right: CoinsChip(coins: widget.me.coins),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_restricted) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF5B1D1D),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '⛔ بازی آنلاین تا ${_restrictedDate()} محدود است',
+                    style: const TextStyle(fontSize: 14),
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              ],
+              for (final l in [3, 5, 7]) ...[
+                _lengthCard(l, fees['$l'] ?? 100),
+                const SizedBox(height: 12),
+              ],
+              if (widget.me.coins < minFee) ...[
+                const SizedBox(height: 4),
+                PopIn(
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0x40000000),
+                      borderRadius: BorderRadius.circular(16),
+                      border:
+                          Border.all(color: GameColors.gold.withAlpha(102)),
+                    ),
+                    child: Column(
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('${faNum(l)} دست',
-                                style: const TextStyle(
-                                    fontSize: 19, fontWeight: FontWeight.bold)),
-                            Text('برد با ${(l + 1) ~/ 2} دست',
-                                style: const TextStyle(
-                                    fontSize: 11, color: Colors.white54)),
-                          ],
+                        Text(
+                          'سکه‌ی کافی برای بازی نداری. با دیدن یک تبلیغ کوتاه ${faNum(cfg.adReward)} سکه بگیر.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xBFFFFFFF),
+                              height: 1.7),
                         ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text('ورودی: ${faNum(_fee(l))} 🪙',
-                                style: const TextStyle(fontSize: 13)),
-                            Text('جایزه: ${faNum(_fee(l) * 2)} 🪙',
-                                style: const TextStyle(
-                                    fontSize: 12, color: Color(0xFF7BE0A8))),
-                          ],
+                        const SizedBox(height: 8),
+                        RewardedAdGoldButton(
+                          api: widget.api,
+                          placement: 'lowcoins',
+                          cfg: cfg,
+                          onRewarded: () async {
+                            try {
+                              final result = await widget.api.fetchMe();
+                              if (mounted) setState(() => _me = result.me);
+                              widget.onMeChanged(result.me);
+                            } catch (_) {}
+                          },
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: FilledButton(
-                            onPressed: _busy ||
-                                    restricted ||
-                                    me.coins < _fee(l)
-                                ? null
-                                : () => _join('quick', l),
-                            style: FilledButton.styleFrom(
-                                backgroundColor: GameColors.gold,
-                                foregroundColor: const Color(0xFF2A1D00)),
-                            child: Text(me.coins < _fee(l)
-                                ? 'سکه کافی نیست'
-                                : '⚡ بازی سریع'),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: _busy ||
-                                    restricted ||
-                                    me.coins < _fee(l)
-                                ? null
-                                : () => _join('create', l),
-                            child: const Text('👥 ساخت لابی خصوصی'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (me.coins < minFee)
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0x40000000),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: GameColors.line),
-              ),
-              child: Column(
+              ],
+              const SizedBox(height: 16),
+              const Text('صندلی‌های خالی توسط مچ‌میکینگ پر می‌شود',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: Color(0x80FFFFFF))),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _restrictedDate() {
+    final raw = widget.me.onlineBanUntil ?? widget.me.restrictedUntil ?? '';
+    final d = parseServerDate(raw);
+    return d == null ? '' : faDateTime(d);
+  }
+
+  Widget _lengthCard(int l, int fee) {
+    final selected = _len == l;
+    final can = widget.me.coins >= fee && !_restricted;
+    return SlideUpIn(
+      child: GestureDetector(
+        onTap: () => setState(() => _len = l),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: panelDecoration(highlighted: selected),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                      'سکه‌ات کم شده؛ با دیدن تبلیغ ${faNum(widget.cfg?.adReward ?? 150)} سکه بگیر.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 12, color: Colors.white70)),
-                  const SizedBox(height: 10),
-                  FilledButton(
-                    onPressed: _watchAd,
-                    style: FilledButton.styleFrom(
-                        backgroundColor: GameColors.gold,
-                        foregroundColor: const Color(0xFF2A1D00)),
-                    child: const Text('تماشای تبلیغ و دریافت سکه'),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${faNum(l)} دست',
+                          style: const TextStyle(
+                              fontSize: 20, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 2),
+                      Text('اولین به ${faNum(((l + 1) / 2).ceil())}',
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0x99FFFFFF))),
+                    ],
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('ورودی: ',
+                              style: TextStyle(fontSize: 14)),
+                          Text(faNum(fee),
+                              style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: GameColors.gold)),
+                          const SizedBox(width: 4),
+                          const Coin(),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text('هر برنده ${faNum(fee * 2)} سکه می‌گیرد',
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0xFF7BE0A8))),
+                    ],
                   ),
                 ],
               ),
-            ),
-          const SizedBox(height: 12),
-          const Text(
-            'صندلی‌های خالی با بازیکن‌های واقعی پر می‌شوند و در صورت نبودشان، بعد از کمی انتظار هوش مصنوعی جای آن‌ها را می‌گیرد.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11, color: Colors.white38),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: GameButton.gold(
+                      fontSize: 14,
+                      onPressed: (can && !_busy) ? () => _join('quick', l) : null,
+                      child: Text(can ? '⚡ بازی سریع' : 'سکه کافی نیست'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: GameButton.ghost(
+                      fontSize: 14,
+                      onPressed: (can && !_busy) ? () => _join('create', l) : null,
+                      child: const Text('👥 بازی با دوستان'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

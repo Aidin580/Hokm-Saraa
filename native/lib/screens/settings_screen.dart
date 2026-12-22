@@ -1,65 +1,69 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
 import '../core/game_audio.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
-import '../widgets/screen_scaffold.dart';
+import '../widgets/game_background.dart';
+import '../widgets/ui_kit.dart';
+import 'onboarding_screen.dart';
 
-/// Settings (web Settings.tsx): language, sound/music/volume,
-/// notification preferences, account (copy ID, rename, link e-mail,
-/// logout).
+const _notifCats = [
+  'friend_request',
+  'friend_online',
+  'invite',
+  'result',
+  'leaderboard',
+  'announcement',
+];
+
+const _catLabels = <String, String>{
+  'friend_request': 'درخواست دوستی',
+  'friend_online': 'آنلاین‌شدن دوستان',
+  'invite': 'دعوت به بازی',
+  'result': 'نتیجه و جایزه بازی',
+  'leaderboard': 'جایزه رتبه‌بندی',
+  'announcement': 'اطلاعیه‌ها',
+};
+
+/// Settings (web Settings.tsx): language, sound/music/volume, online-only
+/// notification prefs and account panel (rename, link e-mail, logout).
 class SettingsScreen extends StatefulWidget {
   final ApiClient api;
   final Me me;
+  final bool online;
   final ValueChanged<Me> onMeChanged;
-  final VoidCallback onLoggedOut;
 
   const SettingsScreen({
     super.key,
     required this.api,
     required this.me,
+    required this.online,
     required this.onMeChanged,
-    required this.onLoggedOut,
   });
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-const _notifCats = <(String, String)>[
-  ('friend_request', 'درخواست دوستی'),
-  ('friend_online', 'آنلاین شدن دوست'),
-  ('invite', 'دعوت به بازی'),
-  ('result', 'نتیجه بازی'),
-  ('leaderboard', 'رتبه‌بندی'),
-  ('announcement', 'اعلان‌ها'),
-];
-
 class _SettingsScreenState extends State<SettingsScreen> {
-  late bool _sfx;
-  late bool _music;
-  late double _volume;
-  late String _lang;
-  late Map<String, bool> _notif;
-
+  late Me _me;
+  bool _sfx = true;
+  bool _music = true;
+  double _volume = 0.7;
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _pwCtrl = TextEditingController();
-  bool _busy = false;
 
   @override
   void initState() {
     super.initState();
-    final p = widget.api.prefs;
-    _sfx = p.getBool('hs_sfx') ?? true;
-    _music = p.getBool('hs_music') ?? true;
-    _volume = p.getDouble('hs_volume') ?? 0.7;
-    _lang = p.getString('hs_lang') ?? widget.me.lang;
-    _notif = {
-      for (final (k, _) in _notifCats) k: widget.me.notifPrefs[k] != false,
-    };
+    _me = widget.me;
+    _sfx = GameAudio.sfxOn;
+    _music = GameAudio.musicOn;
+    _volume = GameAudio.volume;
   }
 
   @override
@@ -70,341 +74,333 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.dispose();
   }
 
+  void _upd({bool? sfx, bool? music, double? volume}) {
+    setState(() {
+      if (sfx != null) _sfx = sfx;
+      if (music != null) _music = music;
+      if (volume != null) _volume = volume;
+    });
+    if (sfx != null) GameAudio.setSfx(sfx);
+    if (music != null) GameAudio.setMusic(music);
+    if (volume != null) GameAudio.setVolume(volume);
+  }
+
   Future<void> _refreshMe() async {
     try {
       final r = await widget.api.fetchMe();
+      if (!mounted) return;
+      setState(() => _me = r.me);
       widget.onMeChanged(r.me);
-      if (mounted) {
-        setState(() {
-          _notif = {
-            for (final (k, _) in _notifCats) k: r.me.notifPrefs[k] != false,
-          };
-          _lang = r.me.lang;
-        });
-      }
     } catch (_) {}
   }
 
-  Widget _section(String title, Widget child) {
+  Future<void> _toggleNotif(String cat, bool v) async {
+    // Optimistic local flip so the switch responds instantly (web
+    // waits for refresh; visually equivalent after PATCH resolves).
+    final updated = Map<String, bool>.from(_me.notifPrefs)..[cat] = v;
+    setState(() => _me = _me.copyWith(notifPrefs: updated));
+    try {
+      await widget.api.patchMe({
+        'notifPrefs': {cat: v},
+      });
+      await _refreshMe();
+    } on ApiException catch (e) {
+      toastErr(errorFa(e.code));
+      await _refreshMe();
+    } catch (_) {
+      await _refreshMe();
+    }
+  }
+
+  Future<void> _changeName() async {
+    try {
+      await widget.api.changeUsername(_nameCtrl.text.trim());
+      _nameCtrl.clear();
+      toastOk('ذخیره شد');
+      await _refreshMe();
+    } on ApiException catch (e) {
+      toastErr(errorFa(e.code));
+    } catch (_) {
+      toastErr(errorFa('network'));
+    }
+  }
+
+  Future<void> _link() async {
+    try {
+      await widget.api.linkAccount(_emailCtrl.text.trim(), _pwCtrl.text);
+      toastOk('حساب متصل شد');
+      await _refreshMe();
+    } on ApiException catch (e) {
+      toastErr(errorFa(e.code));
+    } catch (_) {
+      toastErr(errorFa('network'));
+    }
+  }
+
+  Future<void> _logout() async {
+    try {
+      await widget.api.logout();
+    } catch (_) {}
+    if (!mounted) return;
+    if (widget.onLoggedOut != null) {
+      widget.onLoggedOut!.call();
+      return;
+    }
+    // Fallback: show onboarding (host usually handles session reset).
+    final navigator = Navigator.of(context);
+    navigator.pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: (_) => OnboardingScreen(
+          api: widget.api,
+          onDone: (_) {},
+        ),
+      ),
+      (_) => false,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GameBackground(
+      child: SafeArea(
+        child: ScreenScaffold(
+          title: 'تنظیمات',
+          onBack: () => Navigator.of(context).pop(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _section(
+                title: 'زبان',
+                child: Segmented<String>(
+                  value: 'fa',
+                  options: const [
+                    ('fa', 'پارسی'),
+                    ('en', 'English'),
+                  ],
+                  onChange: (v) {
+                    if (widget.online) {
+                      widget.api.patchMe({'lang': v}).catchError((_) => {});
+                    }
+                    toastAd('نسخه انگلیسی به‌زودی');
+                  },
+                ),
+              ),
+              const SizedBox(height: 16),
+              _section(
+                child: Column(
+                  children: [
+                    _toggleRow('صدا', _sfx, (v) => _upd(sfx: v)),
+                    const SizedBox(height: 12),
+                    _toggleRow('موسیقی', _music, (v) => _upd(music: v)),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: const Text('بلندی صدا',
+                          style: TextStyle(
+                              fontSize: 12, color: Color(0x99FFFFFF))),
+                    ),
+                    SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        activeTrackColor: const Color(0xFFE8C767),
+                        thumbColor: const Color(0xFFE8C767),
+                        inactiveTrackColor: const Color(0x33FFFFFF),
+                      ),
+                      child: Slider(
+                        value: _volume,
+                        min: 0,
+                        max: 1,
+                        divisions: 20,
+                        onChanged: (v) => _upd(volume: v),
+                        onChangeEnd: (_) => GameAudio.playCard(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (widget.online) ...[
+                const SizedBox(height: 16),
+                _section(
+                  title: 'اعلان‌ها',
+                  child: Column(
+                    children: [
+                      for (final c in _notifCats)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: _toggleRow(
+                            _catLabels[c] ?? c,
+                            _me.notifPrefs[c] != false,
+                            (v) => _toggleNotif(c, v),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _accountSection(),
+              ],
+              const SizedBox(height: 16),
+              Text('نسخه $appVersion · ${faNum(_me.level)}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 12, color: Color(0x66FFFFFF))),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _section({String? title, required Widget child}) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
       decoration: panelDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(title,
-              style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: GameColors.gold)),
-          const SizedBox(height: 10),
+          if (title != null) ...[
+            Text(title,
+                style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: GameColors.gold)),
+            const SizedBox(height: 12),
+          ],
           child,
         ],
       ),
     );
   }
 
-  Widget _row(String label, Widget trailing) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Expanded(
-              child: Text(label, style: const TextStyle(fontSize: 14))),
-          trailing,
-        ],
-      ),
+  Widget _toggleRow(String label, bool value, ValueChanged<bool> onChanged) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label,
+            style: const TextStyle(
+                fontSize: 14, fontWeight: FontWeight.bold)),
+        ToggleSwitch(value: value, onChanged: onChanged),
+      ],
     );
   }
 
-  InputDecoration _dec(String hint) => InputDecoration(
-        hintText: hint,
-        filled: true,
-        fillColor: const Color(0x4D000000),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      );
-
-  Future<void> _changeName() async {
-    final name = _nameCtrl.text.trim();
-    if (name.length < 3 || _busy) return;
-    setState(() => _busy = true);
-    try {
-      await widget.api.changeUsername(name);
-      GameAudio.click();
-      _nameCtrl.clear();
-      if (!mounted) return;
-      showGameToast(context, 'نام کاربری تغییر کرد');
-      await _refreshMe();
-    } on ApiException catch (e) {
-      GameAudio.error();
-      if (mounted) showGameToast(context, errorFa(e.code));
-    } catch (_) {
-      if (mounted) showGameToast(context, errorFa('network'));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _link() async {
-    final email = _emailCtrl.text.trim();
-    final pw = _pwCtrl.text;
-    if (!email.contains('@') || email.length < 5) {
-      showGameToast(context, 'ایمیل نامعتبر است');
-      return;
-    }
-    if (pw.length < 8) {
-      showGameToast(context, 'گذرواژه کوتاه است');
-      return;
-    }
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      await widget.api.linkAccount(email, pw);
-      GameAudio.click();
-      if (!mounted) return;
-      showGameToast(context, 'حساب متصل شد');
-      _pwCtrl.clear();
-      await _refreshMe();
-    } on ApiException catch (e) {
-      GameAudio.error();
-      if (mounted) showGameToast(context, errorFa(e.code));
-    } catch (_) {
-      if (mounted) showGameToast(context, errorFa('network'));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final me = widget.me;
-    final p = widget.api.prefs;
-    return GameScreenScaffold(
-      title: 'تنظیمات',
-      scrollable: true,
+  Widget _accountSection() {
+    final free = _me.nameChangeFree;
+    final statusText = free
+        ? '✓ تغییر رایگان در دسترس است'
+        : 'هزینه: ${faNum(_me.nameChangeCost)} سکه'
+            '${_me.nameChangeNextFreeAt != null ? ' · تغییر رایگان بعدی: ${faDateTime(parseServerDate(_me.nameChangeNextFreeAt) ?? DateTime.now().toUtc())}' : ''}';
+    final canChange = _nameCtrl.text.trim().length >= 3;
+    return _section(
+      title: 'حساب کاربری',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _section(
-            'زبان',
-            Row(
-              children: [
-                for (final o in [('fa', 'پارسی'), ('en', 'English')])
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 8),
-                      child: ChoiceChip(
-                        label: Text(o.$2),
-                        selected: _lang == o.$1,
-                        onSelected: (_) async {
-                          GameAudio.click();
-                          setState(() => _lang = o.$1);
-                          await p.setString('hs_lang', o.$1);
-                          try {
-                            await widget.api.patchMe({'lang': o.$1});
-                          } catch (_) {}
-                        },
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: CopyIdChip(id: _me.publicId),
           ),
-          _section(
-            'صدا و موسیقی',
-            Column(
-              children: [
-                _row(
-                  'جلوه‌های صوتی',
-                  Switch(
-                    value: _sfx,
-                    onChanged: (v) {
-                      setState(() => _sfx = v);
-                      p.setBool('hs_sfx', v);
-                      if (v) GameAudio.click();
-                    },
-                  ),
+          const SizedBox(height: 12),
+          Text(statusText,
+              style: const TextStyle(
+                  fontSize: 12, color: Color(0x99FFFFFF))),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _nameCtrl,
+                  maxLength: 16,
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  onChanged: (_) => setState(() {}),
+                  decoration: gameInputDecoration(_me.username,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10)),
+                  style: const TextStyle(fontSize: 14),
                 ),
-                _row(
-                  'موسیقی',
-                  Switch(
-                    value: _music,
-                    onChanged: (v) async {
-                      setState(() => _music = v);
-                      await p.setBool('hs_music', v);
-                      await GameAudio.syncMusic();
-                    },
-                  ),
-                ),
-                const Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text('بلندی صدا',
-                      style: TextStyle(fontSize: 12, color: Colors.white54)),
-                ),
-                Slider(
-                  value: _volume,
-                  min: 0,
-                  max: 1,
-                  divisions: 20,
-                  onChanged: (v) {
-                    setState(() => _volume = v);
-                    p.setDouble('hs_volume', v);
-                  },
-                  onChangeEnd: (_) {
-                    GameAudio.click();
-                    GameAudio.syncMusic();
-                  },
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              GameButton.gold(
+                onPressed: canChange ? _changeName : null,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                minHeight: 0,
+                fontSize: 14,
+                child: const Text('تغییر نام'),
+              ),
+            ],
           ),
-          _section(
-            'اعلان‌ها',
-            Column(
-              children: [
-                for (final (key, label) in _notifCats)
-                  _row(
-                    label,
-                    Switch(
-                      value: _notif[key] ?? true,
-                      onChanged: (v) async {
-                        setState(() => _notif[key] = v);
-                        try {
-                          await widget.api
-                              .patchMe({'notifPrefs': {key: v}});
-                          await _refreshMe();
-                        } on ApiException catch (e) {
-                          if (mounted) {
-                            showGameToast(context, errorFa(e.code));
-                            await _refreshMe();
-                          }
-                        } catch (_) {
-                          if (mounted) {
-                            showGameToast(context, errorFa('network'));
-                            await _refreshMe();
-                          }
-                        }
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          _section(
-            'حساب کاربری',
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                InkWell(
-                  onTap: () {
-                    Clipboard.setData(
-                        ClipboardData(text: '${me.publicId}'));
-                    showGameToast(context, 'کپی شد');
-                  },
-                  child: Row(
-                    children: [
-                      const Text('آیدی: ',
-                          style: TextStyle(fontSize: 13, color: Colors.white70)),
-                      Text(faNum(me.publicId),
-                          style: const TextStyle(
-                              fontSize: 13, fontWeight: FontWeight.bold)),
-                      const SizedBox(width: 6),
-                      const Text('⧉ کپی',
-                          style: TextStyle(
-                              fontSize: 12, color: GameColors.gold)),
-                    ],
-                  ),
+          const SizedBox(height: 12),
+          if (_me.linked)
+            Text('✓ حساب شما متصل است (${_me.email})',
+                style: const TextStyle(
+                    fontSize: 14, color: Color(0xFF7BE0A8)))
+          else ...[
+            Container(
+              padding: const EdgeInsets.only(top: 12),
+              decoration: const BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: Color(0x1AFFFFFF)),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  me.nameChangeFree
-                      ? '✓ تغییر نام رایگان'
-                      : 'تغییر نام بعدی ${faNum(me.nameChangeCost)} سکه'
-                          '${me.nameChangeNextFreeAt != null ? ' · رایگان بعدی: ${me.nameChangeNextFreeAt!.split('T').first}' : ''}',
-                  style: const TextStyle(fontSize: 12, color: Colors.white54),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                          enableSuggestions: false,
-                          autocorrect: false,
-                        controller: _nameCtrl,
-                        maxLength: 16,
-                        decoration: _dec(me.username),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: _busy ? null : _changeName,
-                      style: FilledButton.styleFrom(
-                          backgroundColor: GameColors.gold,
-                          foregroundColor: const Color(0xFF2A1D00)),
-                      child: const Text('تغییر نام'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                if (me.linked)
-                  Text('✓ حساب شما متصل است (${me.email})',
-                      style: const TextStyle(
-                          fontSize: 13, color: Color(0xFF7BE0A8)))
-                else ...[
-                  const Divider(color: Colors.white12),
-                  const Text('اتصال حساب ایمیلی',
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('اتصال حساب ایمیل',
                       style: TextStyle(
                           fontSize: 14, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 4),
                   const Text(
-                      'با خروج از حساب، بدون ایمیل امکان بازیابی حساب مهمان وجود ندارد.',
-                      style: TextStyle(fontSize: 11, color: Colors.white54)),
-                  const SizedBox(height: 10),
-                  TextField(
-                      enableSuggestions: false,
-                      autocorrect: false,
-                    controller: _emailCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    textDirection: TextDirection.ltr,
-                    decoration: _dec('ایمیل'),
+                    'با خروج یا تعویض گوشی، پیشرفت حسابی که فقط مهمان است قابل بازیابی نیست؛ ایمیل را متصل کنید تا حسابتان امن بماند.',
+                    style: TextStyle(
+                        fontSize: 12,
+                        height: 1.7,
+                        color: Color(0x8CFFFFFF)),
                   ),
                   const SizedBox(height: 8),
-                  TextField(
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: TextField(
+                      controller: _emailCtrl,
                       enableSuggestions: false,
                       autocorrect: false,
-                    controller: _pwCtrl,
-                    obscureText: true,
-                    textDirection: TextDirection.ltr,
-                    decoration: _dec('گذرواژه'),
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: gameInputDecoration('ایمیل',
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10)),
+                    ),
                   ),
-                  const SizedBox(height: 10),
-                  FilledButton(
-                    onPressed: _busy ? null : _link,
-                    style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF2F9A68),
-                        foregroundColor: Colors.white),
-                    child: const Text('اتصال حساب'),
+                  const SizedBox(height: 8),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: TextField(
+                      controller: _pwCtrl,
+                      enableSuggestions: false,
+                      autocorrect: false,
+                      obscureText: true,
+                      decoration: gameInputDecoration(
+                          'گذرواژه (حداقل ۸ نویسه)',
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10)),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  GameButton.green(
+                    expand: true,
+                    fontSize: 14,
+                    onPressed: _link,
+                    child: const Text('اتصال حساب ایمیل'),
                   ),
                 ],
-                const SizedBox(height: 14),
-                OutlinedButton(
-                  onPressed: _busy
-                      ? null
-                      : () async {
-                          await widget.api.logout();
-                          widget.onLoggedOut();
-                        },
-                  child: const Text('خروج از حساب'),
-                ),
-              ],
+              ),
             ),
-          ),
-          Center(
-            child: Text('نسخه $appVersion · سطح ${faNum(me.level)}',
-                style: const TextStyle(fontSize: 11, color: Colors.white38)),
+          ],
+          const SizedBox(height: 12),
+          GameButton.ghost(
+            expand: true,
+            fontSize: 14,
+            onPressed: _logout,
+            child: const Text('خروج از حساب'),
           ),
         ],
       ),

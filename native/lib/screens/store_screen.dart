@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
@@ -6,19 +8,23 @@ import '../core/models.dart';
 import '../core/shop_catalog.dart';
 import '../core/theme.dart';
 import '../widgets/avatar_widget.dart';
-import '../widgets/screen_scaffold.dart';
+import '../widgets/game_background.dart';
+import '../widgets/game_cards.dart';
+import '../widgets/ui_kit.dart';
 
-/// Store (web Store.tsx): item tabs by type, coin packs, bundles,
-/// preview dialog with buy/equip/unequip.
+/// Store (web Store.tsx): bazaar heading + balance, items/packs/bundles
+/// tabs, type chips, item cards with rarity pills, preview modal.
 class StoreScreen extends StatefulWidget {
   final ApiClient api;
   final Me me;
+  final AppConfig? cfg;
   final ValueChanged<Me> onMeChanged;
 
   const StoreScreen({
     super.key,
     required this.api,
     required this.me,
+    this.cfg,
     required this.onMeChanged,
   });
 
@@ -34,73 +40,69 @@ const _typeLabels = <String, String>{
   'table': 'میزها',
 };
 
+const _rarityFa = <String, String>{
+  'common': 'معمولی',
+  'rare': 'کمیاب',
+  'epic': 'حماسی',
+  'legendary': 'افسانه‌ای',
+};
+
 class _StoreScreenState extends State<StoreScreen> {
-  Set<String> _owned = {};
-  bool _loading = true;
-  bool _busy = false;
-  int _tab = 0; // 0 items | 1 packs | 2 bundles
+  String _tab = 'items'; // items | packs | bundles
   String _type = 'avatar';
+  Set<String> _owned = {};
+  ShopItem? _sel;
+  late Me _me;
 
   Set<String> get _equipped => {
-        widget.me.avatar,
-        widget.me.frame,
-        widget.me.cardBack,
-        widget.me.tableSkin,
-        ...widget.me.badges,
+        _me.avatar,
+        _me.frame,
+        _me.cardBack,
+        _me.tableSkin,
+        ..._me.badges,
       };
 
   @override
   void initState() {
     super.initState();
+    _me = widget.me;
     _load();
   }
 
   Future<void> _load() async {
     try {
       final r = await widget.api.storeState();
+      final owned = (r['owned'] as List?) ?? const [];
       if (!mounted) return;
-      setState(() {
-        _owned = {
-          for (final e in (r['owned'] as List? ?? [])) '$e',
-        };
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _loading = false);
-      showGameToast(context, e is ApiException ? errorFa(e.code) : 'خطا');
-    }
+      setState(() => _owned = owned.map((e) => '$e').toSet());
+    } catch (_) {}
   }
 
   Future<void> _refreshMe() async {
     try {
       final r = await widget.api.fetchMe();
+      if (!mounted) return;
+      setState(() => _me = r.me);
       widget.onMeChanged(r.me);
     } catch (_) {}
   }
 
-  Future<void> _act(String action, ShopItem item, BuildContext dialogCtx) async {
-    if (_busy) return;
-    setState(() => _busy = true);
+  Future<void> _act(String action, ShopItem item) async {
     try {
       await widget.api.storeAction(action, item.id);
-      if (!mounted) return;
-      Navigator.of(dialogCtx).pop();
       if (action == 'buy') {
         GameAudio.coin();
-        showGameToast(context, 'به مجموعه اضافه شد');
       } else {
         GameAudio.click();
       }
-      await _load();
-      await _refreshMe();
+      await Future.wait([_refreshMe(), _load()]);
+      if (action == 'buy' && mounted) toastOk('دارید');
+      if (mounted) setState(() => _sel = null);
     } on ApiException catch (e) {
       GameAudio.error();
-      if (mounted) showGameToast(context, errorFa(e.code));
+      if (mounted) toastErr(errorFa(e.code));
     } catch (_) {
-      if (mounted) showGameToast(context, errorFa('network'));
-    } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) toastErr(errorFa('network'));
     }
   }
 
@@ -108,363 +110,585 @@ class _StoreScreenState extends State<StoreScreen> {
     try {
       await widget.api
           .postJson('/api/store', {'action': 'purchase', 'productId': productId});
-      if (!mounted) return;
-      showGameToast(context, 'خرید انجام شد');
-      await _refreshMe();
     } on ApiException catch (e) {
-      GameAudio.error();
-      if (mounted) showGameToast(context, errorFa(e.code));
+      if (mounted) toastErr(errorFa(e.code));
     } catch (_) {
-      if (mounted) showGameToast(context, errorFa('network'));
+      if (mounted) toastErr(errorFa('network'));
     }
   }
 
-  void _openItem(ShopItem item) {
-    GameAudio.click();
-    final owned = _owned.contains(item.id);
-    final equipped = _equipped.contains(item.id);
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: GameColors.panel,
-        title: Text(item.fa,
-            style: const TextStyle(color: GameColors.gold, fontSize: 17)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('پیش‌نمایش',
-                style: TextStyle(fontSize: 11, color: Colors.white38)),
-            const SizedBox(height: 10),
-            if (item.type == 'avatar')
-              AvatarWidget(avatar: item.id, frame: widget.me.frame, size: 110)
-            else if (item.type == 'frame')
-              AvatarWidget(avatar: widget.me.avatar, frame: item.id, size: 110)
-            else
-              ItemPreview(item: item, size: 120),
-            const SizedBox(height: 10),
-            Text(rarityFa(item.rarity),
-                style: const TextStyle(fontSize: 12, color: Colors.white54)),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('بستن')),
-          if (owned)
-            FilledButton(
-              onPressed: _busy ? null : () => _act(equipped ? 'unequip' : 'equip', item, ctx),
-              style: FilledButton.styleFrom(
-                  backgroundColor: GameColors.gold,
-                  foregroundColor: const Color(0xFF2A1D00)),
-              child: Text(equipped ? 'برداشتن' : 'پوشیدن'),
-            )
-          else if (item.price != null && item.bundleId == null)
-            FilledButton(
-              onPressed: _busy || widget.me.coins < item.price!
-                  ? null
-                  : () => _act('buy', item, ctx),
-              style: FilledButton.styleFrom(
-                  backgroundColor: GameColors.gold,
-                  foregroundColor: const Color(0xFF2A1D00)),
-              child: Text(widget.me.coins < item.price!
-                  ? 'سکه کافی نیست'
-                  : 'خرید · ${faNum(item.price!)} 🪙'),
-            )
-          else
-            const Text('فقط با جایزه / باندل',
-                style: TextStyle(fontSize: 12, color: Colors.white54)),
-        ],
-      ),
-    );
-  }
+  List<ShopItem> get _items =>
+      catalog.where((i) => i.type == _type).toList();
 
   @override
   Widget build(BuildContext context) {
-    return GameScreenScaffold(
-      title: 'فروشگاه',
-      right: CoinsChip(coins: widget.me.coins),
-      scrollable: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text('HOKM SARAA · BAZAAR',
-              style: TextStyle(fontSize: 10, color: Colors.white38)),
-          const Text('گنجینه‌ی حکم‌سرا',
-              style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: GameColors.gold)),
-          const SizedBox(height: 4),
-          const Text('ظاهر دلخواهت را برای دورهمی بعدی انتخاب کن.',
-              style: TextStyle(fontSize: 12, color: Colors.white54)),
-          const SizedBox(height: 14),
-          Row(
+    return GameBackground(
+      child: SafeArea(
+        child: ScreenScaffold(
+          title: 'فروشگاه',
+          onBack: () => Navigator.of(context).pop(),
+          right: CoinsChip(coins: _me.coins),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (var i = 0; i < 3; i++)
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsetsDirectional.only(end: i < 2 ? 8 : 0),
-                    child: ChoiceChip(
-                      label: Text(['آیتم‌ها', 'بسته سکه', 'باندل‌ها'][i]),
-                      selected: _tab == i,
-                      onSelected: (_) {
-                        GameAudio.click();
-                        setState(() => _tab = i);
-                      },
-                    ),
+              _heading(),
+              const SizedBox(height: 12),
+              StoreTabsShell(
+                child: Segmented<String>(
+                  value: _tab,
+                  options: const [
+                    ('items', 'اقلام'),
+                    ('packs', 'بسته‌های سکه'),
+                    ('bundles', 'بسته‌های ویژه'),
+                  ],
+                  onChange: (v) => setState(() => _tab = v),
+                ),
+              ),
+              if (_tab == 'items') ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 36,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (final t in _typeLabels.entries) ...[
+                        GestureDetector(
+                          onTap: () {
+                            GameAudio.click();
+                            setState(() => _type = t.key);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: _type == t.key
+                                  ? GameColors.gold
+                                  : const Color(0x59000000),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: GameColors.line),
+                            ),
+                            child: Text(t.value,
+                                style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: _type == t.key
+                                        ? const Color(0xFF2A1D00)
+                                        : GameColors.textMain)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                    ],
                   ),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(2, 15, 2, 10),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('مجموعه‌ی انتخاب‌شده',
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.44,
+                              color: Color(0xFFE7C982))),
+                      Text('${faNum(_items.length)} آیتم',
+                          style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0x66FFFFFF))),
+                    ],
+                  ),
+                ),
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 0.82,
+                  children: [
+                    for (final item in _items) _itemCard(item),
+                  ],
+                ),
+              ],
+              if (_tab == 'packs') ...[
+                const SizedBox(height: 12),
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 0.95,
+                  children: [
+                    for (var i = 0; i < coinPacks.length; i++)
+                      _packCard(coinPacks[i], i),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                const Text('پرداخت واقعی هنوز فعال نشده است',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: Color(0x80FFFFFF))),
+              ],
+              if (_tab == 'bundles') ...[
+                const SizedBox(height: 12),
+                for (final b in catalog.where((i) => i.type == 'bundle')) ...[
+                  _bundleCard(b),
+                  const SizedBox(height: 12),
+                ],
+                const Text('پرداخت واقعی هنوز فعال نشده است',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: Color(0x80FFFFFF))),
+              ],
             ],
           ),
-          const SizedBox(height: 14),
-          if (_loading)
-            const Center(
-                child: CircularProgressIndicator(color: GameColors.gold))
-          else if (_tab == 0)
-            _itemsTab()
-          else if (_tab == 1)
-            _packsTab()
-          else
-            _bundlesTab(),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _itemsTab() {
-    final items = catalog.where((i) => i.type == _type).toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final e in _typeLabels.entries)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 8),
-                  child: ChoiceChip(
-                    label: Text(e.value),
-                    selected: _type == e.key,
-                    onSelected: (_) {
-                      GameAudio.click();
-                      setState(() => _type = e.key);
-                    },
-                  ),
-                ),
-            ],
-          ),
+  Widget _heading() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xF5472714), Color(0xF61D110B)],
         ),
-        const SizedBox(height: 10),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text('مجموعه‌ی انتخاب‌شده',
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white54)),
-            Text('${faNum(items.length)} آیتم',
-                style: const TextStyle(fontSize: 11, color: Colors.white38)),
-          ],
-        ),
-        const SizedBox(height: 10),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: items.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 0.8,
-          ),
-          itemBuilder: (_, idx) {
-            final item = items[idx];
-            final owned = _owned.contains(item.id);
-            final equipped = _equipped.contains(item.id);
-            return InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => _openItem(item),
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: GameColors.panel,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                      color: equipped ? GameColors.gold : GameColors.line,
-                      width: equipped ? 2 : 1),
-                ),
-                child: Column(
-                  children: [
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0x40000000),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(rarityFa(item.rarity),
-                            style: const TextStyle(
-                                fontSize: 9, color: GameColors.gold)),
-                      ),
-                    ),
-                    Expanded(child: Center(child: ItemPreview(item: item, size: 72))),
-                    Text(item.fa,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 2),
-                    Text(
-                      owned
-                          ? (equipped ? '✓ پوشیده شده' : 'در مجموعه دارید')
-                          : item.bundleId != null
-                              ? 'انحصاری باندل'
-                              : item.price == null
-                                  ? 'فقط جایزه'
-                                  : '${faNum(item.price!)} 🪙',
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: owned
-                              ? const Color(0xFF7BE0A8)
-                              : GameColors.gold),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _packsTab() {
-    const emojis = ['🪙', '💰', '💰', '🏺', '🏦', '👑'];
-    return Column(
-      children: [
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: coinPacks.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 0.95,
-          ),
-          itemBuilder: (_, i) {
-            final p = coinPacks[i];
-            return Stack(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: panelDecoration(),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(emojis[i], style: const TextStyle(fontSize: 34)),
-                      const SizedBox(height: 4),
-                      Text('${faNum(p.coins)} 🪙',
-                          style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: GameColors.gold)),
-                      if (p.discount > 0)
-                        Text('${faNum(p.undiscounted)} تومان',
-                            style: const TextStyle(
-                                fontSize: 11,
-                                color: Colors.white38,
-                                decoration: TextDecoration.lineThrough)),
-                      const SizedBox(height: 6),
-                      FilledButton(
-                        onPressed: () => _purchase(p.id),
-                        style: FilledButton.styleFrom(
-                            backgroundColor: GameColors.gold,
-                            foregroundColor: const Color(0xFF2A1D00)),
-                        child: Text('${faNum(p.price)} تومان'),
-                      ),
-                    ],
-                  ),
-                ),
-                if (p.discount > 0)
-                  PositionedDirectional(
-                    top: 8,
-                    end: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE5484D),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text('${faNum((p.discount * 100).round())}٪ تخفیف',
-                          style: const TextStyle(
-                              fontSize: 9, fontWeight: FontWeight.bold)),
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 12),
-        const Text('پرداخت آنلاین به‌زودی فعال می‌شود.',
-            style: TextStyle(fontSize: 12, color: Colors.white54)),
-      ],
-    );
-  }
-
-  Widget _bundlesTab() {
-    final bundles = catalog.where((i) => i.type == 'bundle').toList();
-    return Column(
-      children: [
-        for (final b in bundles)
-          Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(16),
-            decoration: panelDecoration(),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0x61E2B863)),
+        boxShadow: const [
+          BoxShadow(color: Color(0x70000000), blurRadius: 14, offset: Offset(0, 12)),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(b.fa,
-                    style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: GameColors.gold)),
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    for (final id in b.bundleItems)
-                      if (shopItemById[id] != null)
-                        ItemPreview(item: shopItemById[id]!, size: 46),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('انحصاری',
-                        style:
-                            TextStyle(fontSize: 12, color: Colors.white54)),
-                    FilledButton(
-                      onPressed: () => _purchase(b.id),
-                      style: FilledButton.styleFrom(
-                          backgroundColor: GameColors.gold,
-                          foregroundColor: const Color(0xFF2A1D00)),
-                      child: Text('${faNum(b.premiumPrice ?? 0)} تومان'),
-                    ),
-                  ],
+                const Text('HOKM SARAA · BAZAAR',
+                    style: TextStyle(
+                        fontSize: 9,
+                        letterSpacing: 1.8,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFFD6AD61))),
+                const SizedBox(height: 3),
+                const Text('گنجینه‌ی حکم‌سرا',
+                    style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                        height: 1.35,
+                        color: Color(0xFFF2D18A),
+                        shadows: [
+                          Shadow(
+                              color: Color(0x88000000),
+                              blurRadius: 8,
+                              offset: Offset(0, 2)),
+                        ])),
+                const SizedBox(height: 3),
+                const Opacity(
+                  opacity: 0.72,
+                  child: Text('ظاهر دلخواهت را برای دورهمی بعدی انتخاب کن.',
+                      style: TextStyle(fontSize: 11, color: Color(0xFFE8D9BD))),
                 ),
               ],
             ),
           ),
-        const Text('پرداخت آنلاین به‌زودی فعال می‌شود.',
-            style: TextStyle(fontSize: 12, color: Colors.white54)),
+          Container(
+            constraints: const BoxConstraints(minWidth: 66),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF493016), Color(0xFF24160D)],
+              ),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0x66D5AA5A)),
+            ),
+            child: Column(
+              children: [
+                const Coin(size: 19),
+                const SizedBox(height: 2),
+                Text(faNum(_me.coins),
+                    style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFFF3D48F))),
+                const Opacity(
+                  opacity: 0.65,
+                  child: Text('سکه',
+                      style: TextStyle(
+                          fontSize: 8,
+                          letterSpacing: 1.0,
+                          color: Color(0xFFF3D48F))),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _rarityColor(String r) => switch (r) {
+        'rare' => const Color(0xFFA9D8F6),
+        'epic' => const Color(0xFFD8B5FF),
+        'legendary' => const Color(0xFFF5D17C),
+        _ => const Color(0xFFE9DFCA),
+      };
+
+  Widget _itemCard(ShopItem item) {
+    final equipped = _equipped.contains(item.id);
+    return PopIn(
+      child: GestureDetector(
+        onTap: () {
+          GameAudio.click();
+          setState(() => _sel = item);
+          _showPreview(item);
+        },
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xF5492D1B), Color(0xFA190F0A)],
+              stops: [0, 1],
+            ),
+            borderRadius: BorderRadius.circular(17),
+            border: Border.all(
+              color: equipped
+                  ? const Color(0xFFE8C767)
+                  : const Color(0x40DFB96F),
+              width: equipped ? 1.5 : 1,
+            ),
+            boxShadow: equipped
+                ? const [
+                    BoxShadow(
+                        color: Color(0x55E8C767), blurRadius: 0, spreadRadius: 1),
+                    BoxShadow(
+                        color: Color(0x70000000),
+                        blurRadius: 10,
+                        offset: Offset(0, 8)),
+                  ]
+                : const [
+                    BoxShadow(
+                        color: Color(0x50000000),
+                        blurRadius: 9,
+                        offset: Offset(0, 7)),
+                  ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(17),
+            child: Column(
+              children: [
+                Container(
+                  height: 124,
+                  decoration: const BoxDecoration(
+                    gradient: RadialGradient(
+                      center: Alignment(0, -0.1),
+                      radius: 1.1,
+                      colors: [
+                        Color(0x30C09048),
+                        Color(0x00000000),
+                      ],
+                      stops: [0, 0.65],
+                    ),
+                  ),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(11),
+                              border: Border.all(
+                                  color:
+                                      const Color(0x21E6C27F)),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Center(child: ItemPreview(item: item, size: 76)),
+                      PositionedDirectional(
+                        top: 9,
+                        start: 9,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xC9100C09),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                                color: _rarityColor(item.rarity)
+                                    .withAlpha(128)),
+                          ),
+                          child: Text(_rarityFa[item.rarity] ?? item.rarity,
+                              style: TextStyle(
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.w900,
+                                  color: _rarityColor(item.rarity))),
+                        ),
+                      ),
+                      if (equipped)
+                        PositionedDirectional(
+                          top: 8,
+                          end: 9,
+                          child: Container(
+                            width: 20,
+                            height: 20,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF286C46),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Text('✓',
+                                style: TextStyle(
+                                    fontSize: 12, color: Colors.white)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(11, 10, 11, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item.fa,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFF5EAD5))),
+                        const SizedBox(height: 5),
+                        _priceLine(item, equipped),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _priceLine(ShopItem item, bool equipped) {
+    if (_owned.contains(item.id)) {
+      return Text(equipped ? 'در حال استفاده' : 'دارید',
+          style: const TextStyle(
+              fontSize: 11, color: Color(0xFF8CE0A7)));
+    }
+    if (item.bundleId != null) {
+      return const Text('ویژه بسته',
+          style: TextStyle(fontSize: 11, color: Color(0xFFD7C0FF)));
+    }
+    if (item.price == null) {
+      return const Text('جایزه‌ای',
+          style: TextStyle(fontSize: 11, color: Color(0x8CFFFFFF)));
+    }
+    return Row(
+      children: [
+        Text(faNum(item.price!),
+            style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFFEFC96F))),
+        const SizedBox(width: 4),
+        const Coin(size: 14),
       ],
     );
+  }
+
+  Widget _packCard(CoinPack p, int i) {
+    const icons = ['🪙', '💰', '💰', '🏺', '🏦', '👑'];
+    return PopIn(
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: panelDecoration(),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Column(
+              children: [
+                Text(icons[i % icons.length],
+                    style: const TextStyle(fontSize: 36)),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(faNum(p.coins),
+                        style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            color: GameColors.gold)),
+                    const SizedBox(width: 4),
+                    const Coin(size: 18),
+                  ],
+                ),
+                if (p.discount > 0)
+                  Text('${faNum(p.undiscounted)} تومان',
+                      style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0x66FFFFFF),
+                          decoration: TextDecoration.lineThrough)),
+                const SizedBox(height: 4),
+                GameButton.gold(
+                  expand: true,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  minHeight: 0,
+                  fontSize: 14,
+                  onPressed: () => _purchase(p.id),
+                  child: Text('${faNum(p.price)} تومان'),
+                ),
+              ],
+            ),
+            if (p.discount > 0)
+              PositionedDirectional(
+                top: -8,
+                end: -8,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE5484D),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text('${faNum((p.discount * 100).round())}٪ تخفیف',
+                      style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _bundleCard(ShopItem b) {
+    return PopIn(
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: panelDecoration(),
+        child: Column(
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(b.fa,
+                  style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      color: GameColors.gold)),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (final id in b.bundleItems)
+                  if (shopItemById(id) != null)
+                    ItemPreview(item: shopItemById(id)!, size: 46),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('ویژه بسته',
+                    style: TextStyle(fontSize: 12, color: Color(0x99FFFFFF))),
+                GameButton.gold(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  minHeight: 0,
+                  fontSize: 14,
+                  onPressed: () => _purchase(b.id),
+                  child: Text('${faNum(b.premiumPrice ?? 0)} تومان'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showPreview(ShopItem item) async {
+    final equipped = _equipped.contains(item.id);
+    final owned = _owned.contains(item.id);
+    await showGameModal<void>(
+      context,
+      title: item.fa,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Column(
+            children: [
+              const Text('پیش‌نمایش',
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1.6,
+                      color: Color(0x66FFFFFF))),
+              const SizedBox(height: 12),
+              if (item.type == 'avatar')
+                AvatarWidget(avatar: item.id, frame: _me.frame, size: 110)
+              else if (item.type == 'frame')
+                AvatarWidget(avatar: _me.avatar, frame: item.id, size: 110)
+              else if (item.type == 'cardback')
+                ItemPreview(item: item, size: 120)
+              else
+                ItemPreview(item: item, size: 110),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (owned)
+            if (equipped)
+              GameButton.ghost(
+                expand: true,
+                onPressed: () => _act('unequip', item),
+                child: const Text('برداشتن'),
+              )
+            else
+              GameButton.gold(
+                expand: true,
+                onPressed: () => _act('equip', item),
+                child: const Text('استفاده'),
+              )
+          else if (item.price != null && item.bundleId == null)
+            GameButton.gold(
+              expand: true,
+              onPressed:
+                  _me.coins >= item.price! ? () => _act('buy', item) : null,
+              child: _me.coins < item.price!
+                  ? const Text('سکه کافی نیست')
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('خرید · '),
+                        Text(faNum(item.price!)),
+                        const SizedBox(width: 4),
+                        const Coin(size: 16),
+                      ],
+                    ),
+            )
+          else
+            Text(item.bundleId != null ? 'ویژه بسته' : 'جایزه‌ای',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 14, color: Color(0x99FFFFFF))),
+        ],
+      ),
+    );
+    if (mounted) setState(() => _sel = null);
   }
 }

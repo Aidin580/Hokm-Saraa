@@ -21,6 +21,20 @@ class GameAudio {
       .clamp(0.0, 1.0)
       .toDouble();
 
+  static void setSfx(bool v) {
+    _prefs?.setBool('hs_sfx', v);
+  }
+
+  static void setMusic(bool v) {
+    _prefs?.setBool('hs_music', v);
+    syncMusic();
+  }
+
+  static void setVolume(double v) {
+    _prefs?.setDouble('hs_volume', v.clamp(0.0, 1.0));
+    syncMusic();
+  }
+
   static Future<void> _play(String name) async {
     if (!sfxOn || volume <= 0) return;
     try {
@@ -40,6 +54,8 @@ class GameAudio {
   static void trump() => _play('trump');
   static void turn() => _play('turn');
   static void collect() => _play('collect');
+  static void deal() => _play('deal');
+  static void hand() => _play('hand');
   static void win() => _play('win');
   static void lose() => _play('lose');
 

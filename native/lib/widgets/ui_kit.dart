@@ -1,0 +1,1396 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../core/game_audio.dart';
+import '../core/shop_catalog.dart';
+import '../core/theme.dart';
+import '../game/hokm_engine.dart';
+import 'avatar_widget.dart';
+
+/// Shared game UI primitives ported 1:1 from web src/components/ui.tsx
+/// and src/app/globals.css (.btn, .btn-gold, .btn-play, .tab-btn, ...).
+
+// ---------------------------------------------------------------------------
+// Top toast (web ToastCtx: fixed top-[92px] centered pill stack)
+// ---------------------------------------------------------------------------
+
+enum ToastKind { ok, err, ad }
+
+class _ToastItem {
+  final int id;
+  final String msg;
+  final ToastKind kind;
+  const _ToastItem(this.id, this.msg, this.kind);
+}
+
+final ValueNotifier<List<_ToastItem>> _toasts = ValueNotifier([]);
+int _toastSeq = 0;
+
+void _pushToast(String msg, ToastKind kind) {
+  final id = ++_toastSeq;
+  final list = [..._toasts.value.skip(_toasts.value.length > 2 ? _toasts.value.length - 2 : 0),
+    _ToastItem(id, msg, kind)];
+  _toasts.value = list;
+  Timer(Duration(milliseconds: kind == ToastKind.ad ? 4200 : 2800), () {
+    _toasts.value = _toasts.value.where((t) => t.id != id).toList();
+  });
+}
+
+void toastOk(String msg) => _pushToast(msg, ToastKind.ok);
+void toastErr(String msg) => _pushToast(msg, ToastKind.err);
+void toastAd(String msg) => _pushToast(msg, ToastKind.ad);
+
+/// Legacy-compatible helper (context kept for call-site compatibility).
+void showGameToast(BuildContext context, String msg, {bool error = false}) {
+  if (error) {
+    toastErr(msg);
+  } else {
+    toastOk(msg);
+  }
+}
+
+/// Overlay host: place [ToastOverlay] around the app's navigator.
+class ToastOverlay extends StatelessWidget {
+  final Widget child;
+  const ToastOverlay({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top + 60;
+    return Stack(
+      children: [
+        child,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: Padding(
+              padding: EdgeInsets.only(top: top, left: 12, right: 12),
+              child: ValueListenableBuilder<List<_ToastItem>>(
+                valueListenable: _toasts,
+                builder: (_, items, __) {
+                  if (items.isEmpty) return const SizedBox.shrink();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      for (final t in items) ...[
+                        _ToastPill(key: ValueKey(t.id), item: t),
+                        if (t != items.last) const SizedBox(height: 8),
+                      ],
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ToastPill extends StatelessWidget {
+  final _ToastItem item;
+  const _ToastPill({super.key, required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, border, fontSize, weight) = switch (item.kind) {
+      ToastKind.err => (GameColors.errDeep, null, 14.0, FontWeight.w700),
+      ToastKind.ad => (
+          const Color(0xB3000000),
+          const Color(0x26FFFFFF),
+          12.0,
+          FontWeight.w500
+        ),
+      ToastKind.ok => (
+          GameColors.successDeep,
+          const Color(0x665FE39B),
+          14.0,
+          FontWeight.w700
+        ),
+    };
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 280),
+      curve: const Cubic(0.2, 0.9, 0.3, 1.2),
+      builder: (_, t, child) => Opacity(
+        opacity: t.clamp(0, 1),
+        child: Transform.scale(scale: 0.85 + 0.15 * t, child: child),
+      ),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 480),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(16),
+          border: border == null ? null : Border.all(color: border),
+          boxShadow: const [
+            BoxShadow(color: Color(0x59000000), blurRadius: 12, offset: Offset(0, 4)),
+          ],
+        ),
+        child: Text(
+          item.msg,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+              fontSize: fontSize,
+              fontWeight: weight,
+              color: item.kind == ToastKind.ad
+                  ? const Color(0xD9FFFFFF)
+                  : Colors.white),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Entrance animations (web .anim-pop / .anim-up / .anim-fade)
+// ---------------------------------------------------------------------------
+
+class PopIn extends StatefulWidget {
+  final Widget child;
+  final Duration delay;
+  const PopIn({super.key, required this.child, this.delay = Duration.zero});
+
+  @override
+  State<PopIn> createState() => _PopInState();
+}
+
+class _PopInState extends State<PopIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 280));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.delay == Duration.zero) {
+      _c.forward();
+    } else {
+      Timer(widget.delay, () {
+        if (mounted) _c.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, child) {
+        final t = const Cubic(0.2, 0.9, 0.3, 1.2).transform(_c.value);
+        return Opacity(
+          opacity: _c.value.clamp(0, 1),
+          child: Transform.scale(scale: 0.85 + 0.15 * t, child: child),
+        );
+      },
+      child: widget.child,
+    );
+  }
+}
+
+class SlideUpIn extends StatelessWidget {
+  final Widget child;
+  const SlideUpIn({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOut,
+      builder: (_, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(0, 40 * (1 - t)), child: child),
+      ),
+      child: child,
+    );
+  }
+}
+
+class FadeIn extends StatelessWidget {
+  final Widget child;
+  const FadeIn({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 250),
+      builder: (_, t, child) => Opacity(opacity: t, child: child),
+      child: child,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Buttons (web .btn + variants)
+// ---------------------------------------------------------------------------
+
+enum GameBtnVariant { gold, green, red, ghost }
+
+(BoxDecoration, Color) _btnStyle(GameBtnVariant v, bool pressed) {
+  final r = BorderRadius.circular(16);
+  switch (v) {
+    case GameBtnVariant.gold:
+      return (
+        BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [GameColors.goldBtn1, GameColors.goldBtn2],
+          ),
+          borderRadius: r,
+          boxShadow: [
+            BoxShadow(
+                color: GameColors.goldBtnEdge,
+                offset: Offset(0, pressed ? 1 : 4),
+                blurRadius: 0),
+            const BoxShadow(
+                color: Color(0x59000000), blurRadius: 9, offset: Offset(0, 8)),
+          ],
+        ),
+        GameColors.onGold
+      );
+    case GameBtnVariant.green:
+      return (
+        BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [GameColors.greenBtn1, GameColors.greenBtn2],
+          ),
+          borderRadius: r,
+          boxShadow: [
+            BoxShadow(
+                color: GameColors.greenBtnEdge,
+                offset: Offset(0, pressed ? 1 : 4),
+                blurRadius: 0),
+            const BoxShadow(
+                color: Color(0x59000000), blurRadius: 9, offset: Offset(0, 8)),
+          ],
+        ),
+        Colors.white
+      );
+    case GameBtnVariant.red:
+      return (
+        BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [GameColors.redBtn1, GameColors.redBtn2],
+          ),
+          borderRadius: r,
+          boxShadow: [
+            BoxShadow(
+                color: GameColors.redBtnEdge,
+                offset: Offset(0, pressed ? 1 : 4),
+                blurRadius: 0),
+          ],
+        ),
+        Colors.white
+      );
+    case GameBtnVariant.ghost:
+      return (
+        BoxDecoration(
+          color: GameColors.ghostBg,
+          borderRadius: r,
+          border: Border.all(color: GameColors.line),
+        ),
+        GameColors.textMain
+      );
+  }
+}
+
+const _grayMatrix = ColorFilter.matrix([
+  0.685, 0.286, 0.029, 0, 0, //
+  0.085, 0.886, 0.029, 0, 0, //
+  0.085, 0.286, 0.629, 0, 0, //
+  0, 0, 0, 1, 0,
+]);
+
+class GameButton extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onPressed;
+  final GameBtnVariant variant;
+  final EdgeInsetsGeometry padding;
+  final double minHeight;
+  final double fontSize;
+  final bool expand;
+
+  const GameButton({
+    super.key,
+    required this.child,
+    required this.onPressed,
+    this.variant = GameBtnVariant.gold,
+    this.padding = const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+    this.minHeight = 48,
+    this.fontSize = 16,
+    this.expand = false,
+  });
+
+  factory GameButton.gold({
+    Key? key,
+    required VoidCallback? onPressed,
+    required Widget child,
+    EdgeInsetsGeometry padding =
+        const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+    double minHeight = 48,
+    double fontSize = 16,
+    bool expand = false,
+  }) =>
+      GameButton(
+          key: key,
+          child: child,
+          onPressed: onPressed,
+          variant: GameBtnVariant.gold,
+          padding: padding,
+          minHeight: minHeight,
+          fontSize: fontSize,
+          expand: expand);
+
+  factory GameButton.green({
+    Key? key,
+    required VoidCallback? onPressed,
+    required Widget child,
+    EdgeInsetsGeometry padding =
+        const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+    double minHeight = 48,
+    double fontSize = 16,
+    bool expand = false,
+  }) =>
+      GameButton(
+          key: key,
+          child: child,
+          onPressed: onPressed,
+          variant: GameBtnVariant.green,
+          padding: padding,
+          minHeight: minHeight,
+          fontSize: fontSize,
+          expand: expand);
+
+  factory GameButton.red({
+    Key? key,
+    required VoidCallback? onPressed,
+    required Widget child,
+    EdgeInsetsGeometry padding =
+        const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+    double minHeight = 48,
+    double fontSize = 16,
+    bool expand = false,
+  }) =>
+      GameButton(
+          key: key,
+          child: child,
+          onPressed: onPressed,
+          variant: GameBtnVariant.red,
+          padding: padding,
+          minHeight: minHeight,
+          fontSize: fontSize,
+          expand: expand);
+
+  factory GameButton.ghost({
+    Key? key,
+    required VoidCallback? onPressed,
+    required Widget child,
+    EdgeInsetsGeometry padding =
+        const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+    double minHeight = 48,
+    double fontSize = 16,
+    bool expand = false,
+  }) =>
+      GameButton(
+          key: key,
+          child: child,
+          onPressed: onPressed,
+          variant: GameBtnVariant.ghost,
+          padding: padding,
+          minHeight: minHeight,
+          fontSize: fontSize,
+          expand: expand);
+
+  @override
+  State<GameButton> createState() => _GameButtonState();
+}
+
+class _GameButtonState extends State<GameButton> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final disabled = widget.onPressed == null;
+    final (deco, fg) = _btnStyle(widget.variant, _pressed && !disabled);
+    final translateY =
+        (_pressed && widget.variant == GameBtnVariant.gold) ? 3.0 : 0.0;
+    final scale = _pressed
+        ? (widget.variant == GameBtnVariant.gold ? 0.99 : 0.96)
+        : 1.0;
+
+    Widget content = AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      constraints: BoxConstraints(minHeight: widget.minHeight),
+      padding: widget.padding,
+      alignment: Alignment.center,
+      decoration: deco,
+      child: DefaultTextStyle.merge(
+        style: TextStyle(
+          color: fg,
+          fontSize: widget.fontSize,
+          fontWeight: FontWeight.w700,
+          fontFamily: 'Vazirmatn',
+        ),
+        child: widget.child,
+      ),
+    );
+    content = AnimatedScale(
+      scale: scale,
+      duration: const Duration(milliseconds: 120),
+      child: Transform.translate(offset: Offset(0, translateY), child: content),
+    );
+    if (disabled) {
+      content = Opacity(
+        opacity: 0.45,
+        child: ColorFiltered(colorFilter: _grayMatrix, child: content),
+      );
+    }
+    if (widget.expand) content = SizedBox(width: double.infinity, child: content);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: disabled ? null : (_) => setState(() => _pressed = true),
+      onTapUp: disabled ? null : (_) => setState(() => _pressed = false),
+      onTapCancel: disabled ? null : () => setState(() => _pressed = false),
+      onTap: widget.onPressed,
+      child: content,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Home play buttons (web .btn-play + .play-title + PlayLabel)
+// ---------------------------------------------------------------------------
+
+class _LatticePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = Paint()
+      ..color = const Color(0xFFECBF62).withAlpha(43) // .17
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final dot = Paint()..color = const Color(0xFFECBF62).withAlpha(56); // .22
+    const cell = 28.0;
+    for (var x = -cell; x < size.width + cell; x += cell) {
+      for (var y = -cell; y < size.height + cell; y += cell) {
+        final cx = x + cell / 2, cy = y + cell / 2;
+        final path = Path()
+          ..moveTo(cx, y + 2)
+          ..lineTo(x + cell - 2, cy)
+          ..lineTo(cx, y + cell - 2)
+          ..lineTo(x + 2, cy)
+          ..close();
+        canvas.drawPath(path, stroke);
+        canvas.drawCircle(Offset(cx, cy), 1.6, dot);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter old) => false;
+}
+
+class GradientGoldText extends StatelessWidget {
+  final String text;
+  final double fontSize;
+
+  const GradientGoldText(this.text, {super.key, required this.fontSize});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(
+      fontSize: fontSize,
+      fontWeight: FontWeight.w900,
+      fontFamily: 'Vazirmatn',
+      height: 1.25,
+    );
+    return Stack(
+      children: [
+        Transform.translate(
+          offset: const Offset(0, 2),
+          child: Text(text,
+              style: style.copyWith(color: const Color(0x99000000))),
+        ),
+        ShaderMask(
+          shaderCallback: (bounds) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFFFF6D6), Color(0xFFF7D27C), Color(0xFFD39A38)],
+            stops: [0.08, 0.52, 1],
+          ).createShader(bounds),
+          child: Text(text, style: style.copyWith(color: Colors.white)),
+        ),
+      ],
+    );
+  }
+}
+
+class PlayLabel extends StatelessWidget {
+  final String title;
+  final String sub;
+
+  const PlayLabel({super.key, required this.title, required this.sub});
+
+  Widget _diamond() => Transform.rotate(
+        angle: math.pi / 4,
+        child: Container(width: 6, height: 6, color: GameColors.gold),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+                width: 16,
+                height: 1,
+                color: GameColors.gold.withAlpha(153)), // gold/60
+            const SizedBox(width: 10),
+            _diamond(),
+            const SizedBox(width: 10),
+            GradientGoldText(title, fontSize: 27.2),
+            const SizedBox(width: 10),
+            _diamond(),
+            const SizedBox(width: 10),
+            Container(
+                width: 16,
+                height: 1,
+                color: GameColors.gold.withAlpha(153)),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(sub,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              letterSpacing: 0.275,
+              color: Color(0xBFFFEB8),
+            )),
+      ],
+    );
+  }
+}
+
+class PlayButton extends StatefulWidget {
+  final String title;
+  final String sub;
+  final bool onlineVariant;
+  final VoidCallback? onPressed;
+
+  const PlayButton({
+    super.key,
+    required this.title,
+    required this.sub,
+    required this.onlineVariant,
+    required this.onPressed,
+  });
+
+  @override
+  State<PlayButton> createState() => _PlayButtonState();
+}
+
+class _PlayButtonState extends State<PlayButton> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final disabled = widget.onPressed == null;
+    final pressed = _pressed && !disabled;
+    final (c1, c2) = widget.onlineVariant
+        ? (GameColors.playOnline1, GameColors.playOnline2)
+        : (GameColors.playOffline1, GameColors.playOffline2);
+
+    Widget content = AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      height: 84,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFE8C767), width: 1.5),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [c1, c2],
+        ),
+        boxShadow: [
+          BoxShadow(
+              color: GameColors.playEdge,
+              offset: Offset(0, pressed ? 1 : 5),
+              blurRadius: 0),
+          BoxShadow(
+              color: const Color(0x80000000),
+              offset: Offset(0, pressed ? 6 : 12),
+              blurRadius: pressed ? 7 : 12),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(0, -1.35),
+                  radius: 1.5,
+                  colors: [Color(0x4DFFD68C), Color(0x00FFD68C)],
+                  stops: [0, 0.58],
+                ),
+              ),
+            ),
+            const CustomPaint(painter: _LatticePainter()),
+            // inset rings: 0 0 0 4px rgba(0,0,0,.2), 0 0 0 5px rgba(236,191,98,.38)
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                        color: const Color(0x33000000), width: 1.5),
+                  ),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.all(5),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(19),
+                    border: Border.all(
+                        color: const Color(0x61ECBF62), width: 1),
+                  ),
+                ),
+              ),
+            ),
+            Center(child: PlayLabel(title: widget.title, sub: widget.sub)),
+          ],
+        ),
+      ),
+    );
+    content = AnimatedScale(
+      scale: pressed ? 0.99 : 1,
+      duration: const Duration(milliseconds: 120),
+      child: Transform.translate(
+          offset: Offset(0, pressed ? 4 : 0), child: content),
+    );
+    if (disabled) {
+      content = Opacity(
+        opacity: 0.45,
+        child: ColorFiltered(colorFilter: _grayMatrix, child: content),
+      );
+    }
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: disabled ? null : (_) => setState(() => _pressed = true),
+      onTapUp: disabled ? null : (_) => setState(() => _pressed = false),
+      onTapCancel: disabled ? null : () => setState(() => _pressed = false),
+      onTap: widget.onPressed,
+      child: content,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Coin, chip, circle buttons, segmented, back button, toggles
+// ---------------------------------------------------------------------------
+
+String suitGlyph(Suit s) => switch (s) {
+      Suit.s => '♠',
+      Suit.h => '♥',
+      Suit.d => '♦',
+      Suit.c => '♣',
+    };
+
+class Coin extends StatelessWidget {
+  final double size;
+  const Coin({super.key, this.size = 16});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const RadialGradient(
+          center: Alignment(-0.4, -0.4),
+          radius: 1.1,
+          colors: [Color(0xFFFFF1A8), Color(0xFFE0A92C), Color(0xFF9A6B12)],
+          stops: [0, 0.6, 1],
+        ),
+        border: Border.all(color: const Color(0x99127800), width: 1.5),
+      ),
+      child: Text('♠',
+          style: TextStyle(
+              fontSize: size * 0.62, height: 1, color: const Color(0xFF6B4600))),
+    );
+  }
+}
+
+class GameChip extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+  finalColorOverride;
+
+  const GameChip({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: const Color(0x59000000),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: GameColors.line),
+      ),
+      child: child,
+    );
+    if (onTap == null) return c;
+    return GestureDetector(
+        behavior: HitTestBehavior.opaque, onTap: onTap, child: c);
+  }
+}
+
+/// Coins pill (web header chip): Coin + amount, gold bold.
+class CoinsChip extends StatelessWidget {
+  final int coins;
+  final double coinSize;
+  final double fontSize;
+  final FontWeight fontWeight;
+  final EdgeInsetsGeometry padding;
+
+  const CoinsChip({
+    super.key,
+    required this.coins,
+    this.coinSize = 16,
+    this.fontSize = 14,
+    this.fontWeight = FontWeight.w800,
+    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GameChip(
+      padding: padding,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Coin(size: coinSize),
+          const SizedBox(width: 4),
+          Text(faNum(coins),
+              style: TextStyle(
+                  fontSize: fontSize,
+                  fontWeight: fontWeight,
+                  color: GameColors.gold)),
+        ],
+      ),
+    );
+  }
+}
+
+/// 44×44 ghost circle icon button (web home header buttons).
+class CircleIconButton extends StatelessWidget {
+  final Widget child;
+  final VoidCallback? onPressed;
+  final int? badge;
+  final bool ping;
+
+  const CircleIconButton({
+    super.key,
+    required this.child,
+    required this.onPressed,
+    this.badge,
+    this.ping = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GameButton.ghost(
+      onPressed: onPressed,
+      padding: EdgeInsets.zero,
+      minHeight: 0,
+      fontSize: 20,
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            child,
+            if (ping)
+              PositionedDirectional(
+                top: -2,
+                end: -2,
+                child: Container(
+                  width: 12,
+                  height: 12,
+                  decoration: const BoxDecoration(
+                      color: GameColors.danger, shape: BoxShape.circle),
+                ),
+              ),
+            if (badge != null && badge! > 0)
+              PositionedDirectional(
+                top: -4,
+                end: -4,
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 20),
+                  height: 20,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: GameColors.danger,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(faNum(badge!),
+                      style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Web Segmented control.
+class Segmented<T> extends StatelessWidget {
+  final T value;
+  final List<(T, String)> options;
+  final ValueChanged<T> onChange;
+
+  const Segmented({
+    super.key,
+    required this.value,
+    required this.options,
+    required this.onChange,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0x4D000000),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          for (final (v, label) in options)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  GameAudio.click();
+                  onChange(v);
+                },
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: v == value ? GameColors.gold : null,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: v == value
+                        ? const [
+                            BoxShadow(
+                                color: Color(0x1A000000),
+                                blurRadius: 3,
+                                offset: Offset(0, 1)),
+                          ]
+                        : null,
+                  ),
+                  child: Text(label,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: v == value
+                            ? const Color(0xFF2A1D00)
+                            : const Color(0xCCFFFFFF),
+                      )),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Store tabs outer shell (.store-tabs).
+class StoreTabsShell extends StatelessWidget {
+  final Widget child;
+  const StoreTabsShell({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0x7A080705),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0x29E5BE73)),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Teahouse back button (web .btn-back): walnut disc, brass rim, chevron.
+class BackButton extends StatefulWidget {
+  final VoidCallback onPressed;
+  const BackButton({super.key, required this.onPressed});
+
+  @override
+  State<BackButton> createState() => _BackButtonState();
+}
+
+class _BackButtonState extends State<BackButton> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) => setState(() => _pressed = false),
+      onTapCancel: () => setState(() => _pressed = false),
+      onTap: () {
+        GameAudio.click();
+        widget.onPressed();
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        width: 44,
+        height: 44,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF5A341D), Color(0xFF2A170C)],
+          ),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFB8893F), width: 2),
+          boxShadow: [
+            BoxShadow(
+                color: const Color(0xFF22130A),
+                offset: const Offset(0, 1),
+                blurRadius: 0,
+                spreadRadius: 1.5),
+            BoxShadow(
+                color: const Color(0xFF160B05),
+                offset: Offset(0, _pressed ? 1 : 4),
+                blurRadius: 0),
+          ],
+        ),
+        child: Transform.translate(
+          offset: Offset(0, _pressed ? 3 : 0),
+          child: Transform.scale(
+            scaleX: rtl ? -1 : 1,
+            child: const Icon(Icons.chevron_left,
+                size: 22, color: Color(0xFFF2D48A)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Web Toggle switch (Settings): 48×28 pill, 24px knob.
+class ToggleSwitch extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const ToggleSwitch({super.key, required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        GameAudio.click();
+        onChanged(!value);
+      },
+      child: Container(
+        width: 48,
+        height: 28,
+        decoration: BoxDecoration(
+          color: value ? const Color(0xFF2F9A68) : const Color(0x33FFFFFF),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Stack(
+          children: [
+            AnimatedPositionedDirectional(
+              duration: const Duration(milliseconds: 150),
+              top: 2,
+              start: value ? 22 : 2,
+              child: Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: const [
+                    BoxShadow(
+                        color: Color(0x40000000),
+                        blurRadius: 4,
+                        offset: Offset(0, 1)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Web Spinner (32px gold arc on white/20 track).
+class GameSpinner extends StatelessWidget {
+  final double size;
+  const GameSpinner({super.key, this.size = 32});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CircularProgressIndicator(
+        strokeWidth: math.max(2.5, size * 0.125),
+        color: GameColors.gold,
+        backgroundColor: const Color(0x33FFFFFF),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Screen scaffold (web Screen), modal (web Modal), inputs
+// ---------------------------------------------------------------------------
+
+/// Web `Screen`: max-w-lg column, header (back + title + right slot),
+/// scrollable content with px-4 pb-6.
+class ScreenScaffold extends StatelessWidget {
+  final String title;
+  final VoidCallback? onBack;
+  final Widget? right;
+  final Widget child;
+  final bool scrollable;
+
+  const ScreenScaffold({
+    super.key,
+    required this.title,
+    required this.child,
+    this.onBack,
+    this.right,
+    this.scrollable = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Row(
+        children: [
+          if (onBack != null) ...[
+            BackButton(onPressed: onBack!),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: Text(title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: GameColors.textMain)),
+          ),
+          if (right != null) right!,
+        ],
+      ),
+    );
+    final body = scrollable
+        ? SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            child: child,
+          )
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            child: child,
+          );
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 512),
+        child: Column(
+          children: [
+            header,
+            Expanded(child: body),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Web Modal: centered panel, black/70 barrier, pop-in animation.
+/// [sheet] gives the fixed-height inventory layout (min(736, dvh-32)).
+Future<T?> showGameModal<T>(
+  BuildContext context, {
+  String? title,
+  required Widget child,
+  bool wide = false,
+  bool sheet = false,
+  bool barrierDismissible = true,
+  bool showClose = true,
+}) {
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    barrierLabel: 'modal',
+    barrierColor: const Color(0xB3000000),
+    transitionDuration: const Duration(milliseconds: 280),
+    transitionBuilder: (ctx, anim, _, child) {
+      final curved =
+          CurvedAnimation(parent: anim, curve: const Cubic(0.2, 0.9, 0.3, 1.2));
+      final t = curved.value;
+      return Opacity(
+        opacity: anim.value.clamp(0, 1),
+        child: Transform.scale(scale: 0.85 + 0.15 * t, child: child),
+      );
+    },
+    pageBuilder: (ctx, _, __) {
+      final mq = MediaQuery.of(ctx);
+      final maxW = wide ? 448.0 : 384.0;
+      final content = Column(
+        mainAxisSize: sheet ? MainAxisSize.max : MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (title != null)
+                Expanded(
+                  child: Text(title,
+                      style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: GameColors.gold)),
+                )
+              else
+                const Spacer(),
+              if (showClose)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => Navigator.of(ctx).pop(),
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: Color(0x1AFFFFFF),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Text('✕',
+                        style: TextStyle(fontSize: 14, color: Colors.white70)),
+                  ),
+                ),
+            ],
+          ),
+          if (sheet) const SizedBox(height: 12),
+          if (sheet || title == null)
+            Expanded(child: child)
+          else ...[
+            const SizedBox(height: 12),
+            Flexible(child: child),
+          ],
+        ],
+      );
+      Widget panel = Container(
+        width: double.infinity,
+        padding: EdgeInsets.all(sheet ? 16 : 20),
+        decoration: panelDecoration(),
+        child: content,
+      );
+      if (sheet) {
+        final h = math.min(736.0, mq.size.height - 32);
+        panel = SizedBox(height: h, child: panel);
+      }
+      return Align(
+        alignment: Alignment.center,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: maxW,
+              maxHeight: sheet ? math.min(736.0, mq.size.height - 32) : mq.size.height * 0.88,
+            ),
+            child: panel,
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Web text input (onboarding/settings): rounded-xl, black/30, line border,
+/// gold focus border. Counter hidden (web has none).
+InputDecoration gameInputDecoration(
+  String hint, {
+  EdgeInsetsGeometry padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+}) {
+  OutlineInputBorder border(Color c) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: c),
+      );
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: const TextStyle(color: Color(0x66FFFFFF)),
+    filled: true,
+    fillColor: const Color(0x4D000000),
+    border: border(GameColors.line),
+    enabledBorder: border(GameColors.line),
+    focusedBorder: border(GameColors.gold),
+    contentPadding: padding,
+    counterText: '',
+  );
+}
+
+/// Parses '#rrggbb' catalog colors.
+Color parseHex(String hex) {
+  var h = hex.replaceAll('#', '');
+  if (h.length == 6) h = 'FF$h';
+  return Color(int.parse(h, radix: 16));
+}
+
+/// Web CopyId chip.
+class CopyIdChip extends StatelessWidget {
+  final int id;
+  const CopyIdChip({super.key, required this.id});
+
+  @override
+  Widget build(BuildContext context) {
+    return GameChip(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      onTap: () async {
+        GameAudio.click();
+        await Clipboard.setData(ClipboardData(text: '$id'));
+        toastOk('کپی شد');
+      },
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('شناسه: ',
+              style: TextStyle(fontSize: 12, color: GameColors.textMain)),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Text('$id',
+                style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: GameColors.textMain)),
+          ),
+          const SizedBox(width: 8),
+          const Text('⧉ کپی',
+              style: TextStyle(fontSize: 12, color: GameColors.gold)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens an external URL (store pages) via the platform channel.
+Future<void> openExternalUrl(String url) async {
+  try {
+    await const MethodChannel('hokm_saraa/url').invokeMethod('open', url);
+  } catch (_) {}
+}
+
+/// Dashed rounded frame (web lobby empty-seat border-dashed).
+class DashedFrame extends StatelessWidget {
+  final Widget child;
+  final double radius;
+  final Color color;
+
+  const DashedFrame({
+    super.key,
+    required this.child,
+    this.radius = 18,
+    this.color = const Color(0x4DFFFFFF),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: CustomPaint(
+              painter: _DashedRectPainter(color, radius)),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
+class _DashedRectPainter extends CustomPainter {
+  final Color color;
+  final double radius;
+  const _DashedRectPainter(this.color, this.radius);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect =
+        Rect.fromLTWH(1, 1, size.width - 2, size.height - 2);
+    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(radius));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final path = Path()..addRRect(rrect);
+    final dash = 7.0, gap = 5.0;
+    for (final metric in path.computeMetrics()) {
+      var d = 0.0;
+      while (d < metric.length) {
+        final seg = metric.extractPath(d, math.min(d + dash, metric.length));
+        canvas.drawPath(seg, paint);
+        d += dash + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRectPainter old) =>
+      old.color != color || old.radius != radius;
+}

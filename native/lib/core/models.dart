@@ -154,6 +154,7 @@ class Me {
     String? cardBack,
     String? tableSkin,
     List<String>? badges,
+    Map<String, bool>? notifPrefs,
   }) =>
       Me(
         publicId: publicId,

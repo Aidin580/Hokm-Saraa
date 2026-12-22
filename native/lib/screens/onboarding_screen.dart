@@ -3,15 +3,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
-import '../core/avatar_catalog.dart';
+import '../core/game_audio.dart';
 import '../core/models.dart';
+import '../core/shop_catalog.dart';
 import '../core/theme.dart';
 import '../widgets/avatar_widget.dart';
 import '../widgets/game_background.dart';
+import '../widgets/ui_kit.dart';
 
 /// Guest onboarding + account login, mirroring web Onboarding
-/// (src/components/screens/Boot.tsx): username availability check
-/// (debounced 350ms), free avatar choice, guest creation, account login.
+/// (Boot.tsx): username availability check (debounced 350ms), free
+/// avatar choice, guest creation, account login.
 class OnboardingScreen extends StatefulWidget {
   final ApiClient api;
   final void Function(Me me) onDone;
@@ -93,7 +95,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _busy = false;
       _msg = error ?? '';
     });
-    if (created != null) widget.onDone(created);
+    if (created != null) {
+      GameAudio.coin();
+      widget.onDone(created);
+    } else {
+      GameAudio.error();
+    }
   }
 
   Future<void> _submitLogin() async {
@@ -129,286 +136,276 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (created != null) widget.onDone(created);
   }
 
-  InputDecoration _fieldDecoration(String hint) => InputDecoration(
-        hintText: hint,
-        hintStyle: const TextStyle(color: Colors.white38),
-        filled: true,
-        fillColor: const Color(0x4D000000),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: GameColors.line),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: GameColors.line),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: GameColors.gold, width: 1.5),
-        ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+  Widget _label(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(text,
+            style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: Color(0xCCFFFFFF))),
       );
+
+  Widget _statusLine() {
+    Widget content = const SizedBox(height: 20);
+    if (_nameState == 'checking') {
+      content = const Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text('…', style: TextStyle(color: Color(0x80FFFFFF))),
+      );
+    } else if (_nameState == 'ok') {
+      content = const Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text('✓ قابل استفاده',
+            style: TextStyle(fontSize: 12, color: Color(0xFF7BE0A8))),
+      );
+    } else if (_nameState != 'idle') {
+      content = Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text('✗ ${errorFa(_nameState)}',
+            style: const TextStyle(fontSize: 12, color: Color(0xFFFF8F86))),
+      );
+    }
+    return SizedBox(height: 20, child: content);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final ok = _nameState == 'ok';
+    final freeAvatars =
+        catalog.where((i) => i.free && i.type == 'avatar').toList();
     return GameBackground(
       child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 448),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Image.asset(
-                    'assets/art/logo.webp',
-                    width: 120,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                  ),
-                  TextButton(
-                    onPressed: () => ScaffoldMessenger.of(context)
-                      ..clearSnackBars()
-                      ..showSnackBar(
-                        const SnackBar(
-                            content: Text('نسخه بومی فعلاً فارسی است')),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Image.asset(
+                        'assets/art/logo.webp',
+                        width: 120,
+                        filterQuality: FilterQuality.medium,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                       ),
-                    child: const Text('English'),
+                      const SizedBox.shrink(),
+                    ],
                   ),
+                  const SizedBox(height: 20),
+                  if (!_loginMode)
+                    SlideUpIn(
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(20),
+                        decoration: panelDecoration(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _label('نام کاربری خود را انتخاب کنید'),
+                            TextField(
+                              controller: _nameCtrl,
+                              maxLength: 16,
+                              enableSuggestions: false,
+                              autocorrect: false,
+                              onChanged: _onNameChanged,
+                              decoration: gameInputDecoration('نام کاربری',
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 12)),
+                              style: const TextStyle(fontSize: 18),
+                            ),
+                            const SizedBox(height: 4),
+                            _statusLine(),
+                            const SizedBox(height: 12),
+                            _label('آواتار خود را انتخاب کنید'),
+                            Row(
+                              children: [
+                                for (final a in freeAvatars) ...[
+                                  Expanded(child: _avatarCard(a)),
+                                  if (a != freeAvatars.last)
+                                    const SizedBox(width: 12),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+                            const Text(
+                              'یک حساب مهمان روی این دستگاه ساخته می‌شود. برای حفظ پیشرفت هنگام تعویض گوشی، در تنظیمات حساب ایمیلی را متصل کنید؛ بدون اتصال، با گم‌شدن دستگاه امکان بازیابی وجود ندارد.',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1.7,
+                                  color: Color(0x8CFFFFFF)),
+                            ),
+                            const SizedBox(height: 12),
+                            if (_msg.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Text(_msg,
+                                    style: const TextStyle(
+                                        fontSize: 14,
+                                        color: Color(0xFFFF8F86))),
+                              ),
+                            GameButton.gold(
+                              expand: true,
+                              fontSize: 18,
+                              onPressed:
+                                  (_nameState == 'ok' && !_busy) ? _submitGuest : null,
+                              child: _busy
+                                  ? const GameSpinner(size: 22)
+                                  : const Text('شروع بازی'),
+                            ),
+                            const SizedBox(height: 12),
+                            GestureDetector(
+                              onTap: () =>
+                                  setState(() => _loginMode = true),
+                              child: const Text('قبلاً حساب دارم',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                      fontSize: 14,
+                                      color: Color(0x99FFFFFF),
+                                      decoration: TextDecoration.underline)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    SlideUpIn(
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(20),
+                        decoration: panelDecoration(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Directionality(
+                              textDirection: TextDirection.ltr,
+                              child: TextField(
+                                controller: _emailCtrl,
+                                enableSuggestions: false,
+                                autocorrect: false,
+                                keyboardType: TextInputType.emailAddress,
+                                decoration: gameInputDecoration('ایمیل'),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Directionality(
+                              textDirection: TextDirection.ltr,
+                              child: TextField(
+                                controller: _pwCtrl,
+                                enableSuggestions: false,
+                                autocorrect: false,
+                                obscureText: true,
+                                decoration:
+                                    gameInputDecoration('گذرواژه (حداقل ۸ نویسه)'),
+                              ),
+                            ),
+                            if (_msg.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              Text(_msg,
+                                  style: const TextStyle(
+                                      fontSize: 14,
+                                      color: Color(0xFFFF8F86))),
+                            ],
+                            const SizedBox(height: 16),
+                            GameButton.gold(
+                              expand: true,
+                              onPressed: _busy ? null : _submitLogin,
+                              child: _busy
+                                  ? const GameSpinner(size: 22)
+                                  : const Text('ورود'),
+                            ),
+                            const SizedBox(height: 12),
+                            GestureDetector(
+                              onTap: () => setState(() {
+                                _loginMode = false;
+                                _msg = '';
+                              }),
+                              child: const Text('بازگشت',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                      fontSize: 14,
+                                      color: Color(0x99FFFFFF),
+                                      decoration: TextDecoration.underline)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                 ],
               ),
-              const SizedBox(height: 20),
-              Container(
-                decoration: panelDecoration(),
-                padding: const EdgeInsets.all(20),
-                child: _loginMode ? _buildLogin() : _buildGuest(ok),
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildGuest(bool ok) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text(
-          'نام کاربری خود را انتخاب کنید',
-          style: TextStyle(
-              fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white70),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-            enableSuggestions: false,
-            autocorrect: false,
-          controller: _nameCtrl,
-          maxLength: 16,
-          decoration: _fieldDecoration('نام کاربری'),
-          style: const TextStyle(fontSize: 17),
-          onChanged: _onNameChanged,
-        ),
-        SizedBox(
-          height: 20,
-          child: _nameState == 'checking'
-              ? const Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text('…', style: TextStyle(color: Colors.white54)),
-                )
-              : _nameState == 'ok'
-                  ? const Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Text(
-                        '✓ قابل استفاده',
-                        style: TextStyle(color: Color(0xFF7BE0A8), fontSize: 12),
-                      ),
-                    )
-                  : _nameState != 'idle'
-                      ? Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: Text(
-                            errorFa(_nameState),
-                            style: const TextStyle(
-                                color: Color(0xFFFF8F86), fontSize: 12),
-                          ),
-                        )
-                      : null,
-        ),
-        const SizedBox(height: 12),
-        const Text(
-          'آواتار خود را انتخاب کنید',
-          style: TextStyle(
-              fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white70),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            for (final a in freeAvatars) ...[
-              Expanded(child: _avatarChoice(a)),
-              if (a != freeAvatars.last) const SizedBox(width: 12),
-            ],
-          ],
-        ),
-        const SizedBox(height: 16),
-        const Text(
-          'یک حساب مهمان روی این دستگاه ساخته می‌شود. برای حفظ پیشرفت هنگام تعویض گوشی، '
-          'در تنظیمات حساب ایمیلی را متصل کنید؛ بدون اتصال، با گم‌شدن دستگاه امکان بازیابی وجود ندارد.',
-          style: TextStyle(fontSize: 12, height: 1.8, color: Colors.white54),
-        ),
-        if (_msg.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          Text(_msg,
-              style: const TextStyle(color: Color(0xFFFF8F86), fontSize: 14)),
-        ],
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: (!ok || _busy) ? null : _submitGuest,
-          style: FilledButton.styleFrom(
-            backgroundColor: GameColors.gold,
-            foregroundColor: const Color(0xFF2A1D00),
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-          ),
-          child: _busy
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2.5, color: Color(0xFF2A1D00)),
-                )
-              : const Text('شروع بازی'),
-        ),
-        const SizedBox(height: 10),
-        TextButton(
-          onPressed: () => setState(() {
-            _loginMode = true;
-            _msg = '';
-          }),
-          child: const Text(
-            'قبلاً حساب دارم',
-            style: TextStyle(color: Colors.white60),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _avatarChoice(FreeAvatar a) {
+  Widget _avatarCard(ShopItem a) {
     final selected = _avatar == a.id;
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: () => setState(() => _avatar = a.id),
+    return GestureDetector(
+      onTap: () {
+        GameAudio.click();
+        setState(() => _avatar = a.id);
+      },
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF5A341D) : const Color(0x40000000),
+          color: selected ? const Color(0xB35A341D) : const Color(0x40000000),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: selected ? GameColors.gold : const Color(0x40B8893F),
+            color: selected
+                ? GameColors.gold
+                : const Color(0x40B8893F),
             width: 2,
           ),
+          boxShadow: selected
+              ? const [
+                  BoxShadow(
+                      color: Color(0xFF160B05),
+                      blurRadius: 0,
+                      offset: Offset(0, 4)),
+                ]
+              : null,
         ),
         child: Stack(
+          clipBehavior: Clip.none,
           children: [
-            Column(
-              children: [
-                AvatarWidget(avatar: a.id, frame: 'fr_basic', size: 84),
-                const SizedBox(height: 8),
-                Text(a.faName,
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.bold)),
-              ],
+            Opacity(
+              opacity: selected ? 1 : 0.7,
+              child: Column(
+                children: [
+                  AvatarWidget(avatar: a.id, frame: 'fr_basic', size: 84),
+                  const SizedBox(height: 20),
+                  Text(a.fa,
+                      style: const TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.bold)),
+                ],
+              ),
             ),
             if (selected)
               PositionedDirectional(
-                top: 6,
-                end: 6,
+                top: -4,
+                end: 4,
                 child: Container(
                   width: 24,
                   height: 24,
+                  alignment: Alignment.center,
                   decoration: const BoxDecoration(
                     color: GameColors.gold,
                     shape: BoxShape.circle,
                   ),
-                  alignment: Alignment.center,
-                  child: const Text(
-                    '✓',
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF2A1D00)),
-                  ),
+                  child: const Text('✓',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF2A1D00))),
                 ),
               ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildLogin() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text(
-          'ورود به حساب',
-          style: TextStyle(
-              fontSize: 18, fontWeight: FontWeight.bold, color: GameColors.gold),
-        ),
-        const SizedBox(height: 16),
-        TextField(
-            enableSuggestions: false,
-            autocorrect: false,
-          controller: _emailCtrl,
-          keyboardType: TextInputType.emailAddress,
-          decoration: _fieldDecoration('ایمیل'),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-            enableSuggestions: false,
-            autocorrect: false,
-          controller: _pwCtrl,
-          obscureText: true,
-          decoration: _fieldDecoration('گذرواژه (حداقل ۸ نویسه)'),
-        ),
-        if (_msg.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          Text(_msg,
-              style: const TextStyle(color: Color(0xFFFF8F86), fontSize: 14)),
-        ],
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: _busy ? null : _submitLogin,
-          style: FilledButton.styleFrom(
-            backgroundColor: GameColors.gold,
-            foregroundColor: const Color(0xFF2A1D00),
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-          child: _busy
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2.5, color: Color(0xFF2A1D00)),
-                )
-              : const Text('ورود'),
-        ),
-        const SizedBox(height: 10),
-        TextButton(
-          onPressed: () => setState(() {
-            _loginMode = false;
-            _msg = '';
-          }),
-          child: const Text(
-            'بازگشت به ساخت حساب مهمان',
-            style: TextStyle(color: Colors.white60),
-          ),
-        ),
-      ],
     );
   }
 }
