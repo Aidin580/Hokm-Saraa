@@ -244,15 +244,6 @@ jobs:
           flutter build apk --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=DISABLE_VIDEO=true 2>&1 | tee /tmp/apk-build.log
           flutter build appbundle --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=DISABLE_VIDEO=true 2>&1 | tee /tmp/aab-build.log
 
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: hokm-saraa-native-${{ inputs.version_name }}-${{ inputs.version_code }}${{ env.SIGNED_RELEASE == 'true' && '-signed' || '-unsigned' }}
-          if-no-files-found: error
-          path: |
-            native/build/app/outputs/flutter-apk/app-release.apk
-            native/build/app/outputs/bundle/release/app-release.aab
-
       # GitHub runners need KVM access granted before the emulator can boot.
       - name: Enable KVM for emulator
         run: |
@@ -291,4 +282,14 @@ jobs:
               { echo "diag<<EOF"; grep -E "FATAL|Caused by|AndroidRuntime|flutter|Exception|Error" /tmp/smoke.log | head -40 || true; echo "EOF"; } >> "$GITHUB_OUTPUT"
               exit 1
             fi
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hokm-saraa-native-${{ inputs.version_name }}-${{ inputs.version_code }}${{ env.SIGNED_RELEASE == 'true' && '-signed' || '-unsigned' }}
+          if-no-files-found: warn
+          path: |
+            native/build/app/outputs/flutter-apk/app-release.apk
+            native/build/app/outputs/bundle/release/app-release.aab
 
