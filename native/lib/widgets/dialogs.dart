@@ -142,9 +142,15 @@ class _DailyBodyState extends State<_DailyBody> {
     final rewards = _status?.rewards ?? widget.fallbackRewards ?? const <DailyReward>[];
     final available = _status?.available ?? false;
     if (rewards.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 24),
-        child: Center(child: GameSpinner()),
+      // Fixed height = loaded grid height, so the panel never jumps
+      // between the spinner state and the loaded state.
+      return const AnimatedSize(
+        duration: Duration(milliseconds: 220),
+        curve: Curves.easeInOut,
+        child: SizedBox(
+          height: 289,
+          child: Center(child: GameSpinner()),
+        ),
       );
     }
     final rows = <Widget>[];
@@ -162,21 +168,30 @@ class _DailyBodyState extends State<_DailyBody> {
       }
       // Rebuild with spacers between cells: _cell returns Expanded, so
       // insert spacers by rebuilding the row list in order.
-      rows.add(Row(children: rowCells));
+      rows.add(IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: rowCells,
+        ),
+      ));
       if (i < rewards.length) rows.add(const SizedBox(height: 8));
     }
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final r in rows) r,
-        const SizedBox(height: 16),
-        GameButton.gold(
-          expand: true,
-          onPressed: (available && !_busy) ? _claim : null,
-          child: Text(available ? 'دریافت' : 'دریافت شد!'),
-        ),
-      ],
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeInOut,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final r in rows) r,
+          const SizedBox(height: 16),
+          GameButton.gold(
+            expand: true,
+            onPressed: (available && !_busy) ? _claim : null,
+            child: Text(available ? 'دریافت' : 'دریافت شد!'),
+          ),
+        ],
+      ),
     );
   }
 }
