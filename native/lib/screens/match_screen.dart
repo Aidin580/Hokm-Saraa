@@ -229,6 +229,7 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
               game: viewFor(_st, 0),
               seats: _seats,
               felt2: felt,
+              tableArt: 'assets/tables/offline.webp',
               myBack: widget.me.cardBack.isEmpty
                   ? 'cb_classic'
                   : widget.me.cardBack,

@@ -340,7 +340,7 @@ const _fa = <String, String>{
   'you_paren': '(شما)',
   'yourRank': 'رتبه شما',
   'yourTeam': 'تیم شما',
-  'your_turn_tap': 'نوبت شماست — روی یک کارت روشن بزنید',
+  'your_turn_tap': 'یک کارت رو انتخاب کن، دوباره بزن یا بکش روی میز',
 };
 
 const _en = <String, String>{
@@ -632,6 +632,6 @@ const _en = <String, String>{
   'you_paren': '(You)',
   'yourRank': 'Your rank',
   'yourTeam': 'Your team',
-  'your_turn_tap': 'Your turn — tap a highlighted card',
+  'your_turn_tap': 'Tap a card to pick it, tap again or drag it onto the table',
 };
 

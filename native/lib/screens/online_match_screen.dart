@@ -316,6 +316,8 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
                   game: game,
                   seats: _seats,
                   felt2: felt,
+                  tableArt:
+                      'assets/tables/online_${[3, 5, 7].contains(game.target * 2 - 1) ? game.target * 2 - 1 : 5}.webp',
                   myBack: widget.me?.cardBack.isNotEmpty == true
                       ? widget.me!.cardBack
                       : 'cb_classic',

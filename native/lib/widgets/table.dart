@@ -62,6 +62,9 @@ class TableView extends StatefulWidget {
   final List<TableSeatInfo> seats; // indexed by absolute seat
   final List<(Color, Color)> felt2; // [f1, f2]
   final String myBack;
+  /// Full-bleed table artwork asset for this mode (offline /
+  /// online match length); null keeps the gradient felt.
+  final String? tableArt;
   final String matchKey;
   final int startsInMs;
   final int? deadlineMs; // server epoch ms
@@ -83,6 +86,7 @@ class TableView extends StatefulWidget {
     required this.seats,
     required this.felt2,
     required this.myBack,
+    this.tableArt,
     required this.matchKey,
     required this.startsInMs,
     this.deadlineMs,
@@ -110,6 +114,7 @@ class _Bubble {
 }
 
 class _TableViewState extends State<TableView> {
+  String? _selCardId; // tap-selected hand card (tap again / drag up = play)
   bool _revealDone = false;
   String? _revealKey;
   bool _collecting = false;
@@ -248,10 +253,10 @@ class _TableViewState extends State<TableView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
-        final cw = math.min(76.0, (w - 16) / 7.4);
+        final cw = math.min(92.0, (w - 16) / 6.2);
         final step = math.min(
             cw * 0.74, (w - 16 - cw) / math.max(1, g.hand.length - 1));
-        final tw = math.min(62.0, w * 0.15);
+        final tw = math.min(78.0, w * 0.19);
         final (f1, f2) = widget.felt2.isNotEmpty
             ? widget.felt2.first
             : (Color(0xFF1C7A52), Color(0xFF0D4A30));
@@ -261,6 +266,15 @@ class _TableViewState extends State<TableView> {
 
         return Stack(
           children: [
+            if (widget.tableArt != null)
+              Positioned.fill(
+                child: Image.asset(
+                  widget.tableArt!,
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ),
             Column(
               children: [
                 // ---- top bar (dir ltr) ----
@@ -414,7 +428,7 @@ class _TableViewState extends State<TableView> {
                 // ---- hand fan ----
                 Container(
                   constraints:
-                      BoxConstraints(minHeight: cw * 1.42 + 34),
+                      BoxConstraints(minHeight: cw * 1.42 + 100),
                   padding: EdgeInsets.fromLTRB(0, 4, 0, 12),
                   child: Column(
                     children: [
@@ -553,37 +567,62 @@ class _TableViewState extends State<TableView> {
     final legalSet = myTurn ? g.legal.map((c) => c.id).toSet() : <String>{};
     if (g.hand.isEmpty) return SizedBox(height: cw * 1.42);
     final totalW = cw + step * (g.hand.length - 1);
+    final n = g.hand.length;
+    final mid = (n - 1) / 2;
+    final selId = myTurn ? _selCardId : null;
     return SizedBox(
       key: ValueKey('hand-$handNo'),
       width: totalW,
-      height: cw * 1.42 + 14,
+      height: cw * 1.42 + 62,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          for (var i = 0; i < g.hand.length; i++)
-            AnimatedPositioned(
-              key: ValueKey(g.hand[i].id),
-              duration: Duration(milliseconds: 150),
-              left: i * step,
-              top: (myTurn && legalSet.contains(g.hand[i].id)) ? -12 : 0,
-              child: _DealIn(
-                index: i,
-                card: g.hand[i],
-                cw: cw,
-                legal: myTurn && legalSet.contains(g.hand[i].id),
-                dim: myTurn && !legalSet.contains(g.hand[i].id),
-                themeId: widget.myBack,
-                onTap: myTurn
-                    ? () {
-                        if (legalSet.contains(g.hand[i].id)) {
-                          widget.onPlay(g.hand[i]);
-                        } else {
-                          GameAudio.error();
+          for (var i = 0; i < n; i++)
+            Builder(builder: (context) {
+              final c = g.hand[i];
+              final legal = legalSet.contains(c.id);
+              final selected = selId == c.id;
+              final off = i - mid;
+              final ang = off * 0.045; // fan rotation (rad), ends ~15deg at 13 cards
+              final dy = off * off * 1.5; // arc drop toward the ends
+              void play() {
+                setState(() => _selCardId = null);
+                widget.onPlay(c);
+              }
+
+              return AnimatedPositioned(
+                key: ValueKey(c.id),
+                duration: Duration(milliseconds: 180),
+                curve: Curves.easeOut,
+                left: i * step,
+                top: dy - (selected ? 26 : (myTurn && legal ? 10 : 0)),
+                child: _DealIn(
+                  index: i,
+                  card: c,
+                  cw: cw,
+                  legal: myTurn && legal,
+                  dim: myTurn && !legal,
+                  themeId: widget.myBack,
+                  fanAngle: ang,
+                  selected: selected,
+                  onTap: myTurn
+                      ? () {
+                          if (!legal) {
+                            GameAudio.error();
+                          } else if (selected) {
+                            play();
+                          } else {
+                            GameAudio.click();
+                            setState(() => _selCardId = c.id);
+                          }
                         }
-                      }
-                    : null,
-              ),
-            ),
+                      : null,
+                  onDragPlay: myTurn
+                      ? (legal ? play : () => GameAudio.error())
+                      : null,
+                ),
+              );
+            }),
         ],
       ),
     );
@@ -601,6 +640,7 @@ class _TableViewState extends State<TableView> {
     final you = widget.you;
     final myTeam = teamOf(you);
     final winnerRel = g.trickWinner == null ? null : _rel(g.trickWinner!, you);
+    final hasArt = widget.tableArt != null;
 
     return LayoutBuilder(builder: (context, c) {
       final fw = c.maxWidth;
@@ -610,33 +650,36 @@ class _TableViewState extends State<TableView> {
           // felt surface + wooden rim
           Positioned.fill(
             child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(36),
-                gradient: RadialGradient(
-                  center: Alignment(0, -0.3), // ellipse 50% 35%
-                  radius: 1.6,
-                  colors: [f1, f2],
-                  stops: [0, 0.85],
-                ),
-                boxShadow: [
-                  BoxShadow(color: Color(0xFF3B2412), spreadRadius: 6, blurRadius: 0),
-                  BoxShadow(color: Color(0xFF1A0F07), spreadRadius: 8, blurRadius: 0),
-                  BoxShadow(
-                      color: Color(0x80000000),
-                      blurRadius: 16,
-                      offset: Offset(0, 12)),
-                ],
-              ),
+              decoration: hasArt
+                  ? const BoxDecoration()
+                  : BoxDecoration(
+                      borderRadius: BorderRadius.circular(36),
+                      gradient: RadialGradient(
+                        center: Alignment(0, -0.3), // ellipse 50% 35%
+                        radius: 1.6,
+                        colors: [f1, f2],
+                        stops: [0, 0.85],
+                      ),
+                      boxShadow: [
+                        BoxShadow(color: Color(0xFF3B2412), spreadRadius: 6, blurRadius: 0),
+                        BoxShadow(color: Color(0xFF1A0F07), spreadRadius: 8, blurRadius: 0),
+                        BoxShadow(
+                            color: Color(0x80000000),
+                            blurRadius: 16,
+                            offset: Offset(0, 12)),
+                      ],
+                    ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(36),
                 child: Stack(
                   children: [
-                    Positioned.fill(
-                      child: CustomPaint(
-                        painter: _FeltSheenPainter(),
-                        child: SizedBox.expand(),
+                    if (!hasArt)
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _FeltSheenPainter(),
+                          child: SizedBox.expand(),
+                        ),
                       ),
-                    ),
                     // inset vignette (inset 0 0 80px rgba(0,0,0,.55))
                     Positioned.fill(
                       child: DecoratedBox(
@@ -1237,6 +1280,9 @@ class _DealIn extends StatelessWidget {
   final bool dim;
   final VoidCallback? onTap;
   final String? themeId;
+  final double fanAngle;
+  final bool selected;
+  final VoidCallback? onDragPlay;
 
   const _DealIn({
     required this.index,
@@ -1246,6 +1292,9 @@ class _DealIn extends StatelessWidget {
     required this.dim,
     required this.onTap,
     this.themeId,
+    this.fanAngle = 0,
+    this.selected = false,
+    this.onDragPlay,
   });
 
   @override
@@ -1272,9 +1321,39 @@ class _DealIn extends StatelessWidget {
           ),
         );
       },
-      child: GestureDetector(
-        onTap: onTap,
-        child: CardFace(card: card, w: cw, legal: legal, dim: dim, themeId: themeId),
+      child: Draggable<Card>(
+        data: card,
+        maxSimultaneousDrags: onTap == null ? 0 : 1,
+        feedbackOffset: Offset(-cw * 0.54, -cw * 0.77),
+        feedback: Transform.rotate(
+          angle: fanAngle,
+          child: CardFace(
+              card: card, w: cw * 1.08, legal: true, themeId: themeId),
+        ),
+        childWhenDragging: Opacity(
+          opacity: 0.35,
+          child: CardFace(
+              card: card, w: cw, legal: legal, dim: dim, themeId: themeId),
+        ),
+        onDragEnd: (d) {
+          if (d.offset.dy < -90) onDragPlay?.call();
+        },
+        child: AnimatedRotation(
+          duration: Duration(milliseconds: 180),
+          turns: fanAngle / (2 * 3.14159),
+          child: Transform.scale(
+            scale: selected ? 1.06 : 1.0,
+            child: GestureDetector(
+              onTap: onTap,
+              child: CardFace(
+                  card: card,
+                  w: cw,
+                  legal: legal,
+                  dim: dim,
+                  themeId: themeId),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1336,7 +1415,7 @@ class _HakemRevealState extends State<_HakemReveal> {
     final done = _idx >= _reveal.length;
     final hk = mv.seats[g.hakem];
     final shown = _reveal.take(_idx).toList();
-    const cw = 38.0;
+    const cw = 46.0;
     final ch = cw * 1.42;
 
     Widget seatCards(int r) {
