@@ -8,6 +8,10 @@ pluginManagement {
     }
     includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
     repositories {
+        // Google's official Maven Central mirror first: repo.maven.apache.org
+        // rate-limits (HTTP 429) GitHub-hosted runners, which breaks plugin
+        // classpath resolution (AGP transitive deps).
+        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
         google()
         mavenCentral()
         gradlePluginPortal()
