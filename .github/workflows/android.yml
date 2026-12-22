@@ -242,9 +242,9 @@ jobs:
         run: |
           set -o pipefail
           flutter pub get
-          # TEMP bisect: video disabled (crash-before-splash investigation)
-          flutter build apk --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=DISABLE_VIDEO=true 2>&1 | tee /tmp/apk-build.log
-          flutter build appbundle --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=DISABLE_VIDEO=true 2>&1 | tee /tmp/aab-build.log
+          # Splash video enabled (no-VPN entry on Vercel confirmed in v0.3.42).
+          flutter build apk --release --dart-define=API_URL=${{ inputs.api_url }} 2>&1 | tee /tmp/apk-build.log
+          flutter build appbundle --release --dart-define=API_URL=${{ inputs.api_url }} 2>&1 | tee /tmp/aab-build.log
 
       - name: Stop Gradle daemons (free RAM for emulator)
         run: |
