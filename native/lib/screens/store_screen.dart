@@ -88,7 +88,7 @@ class _StoreScreenState extends State<StoreScreen> {
     } catch (_) {}
   }
 
-  Future<void> _act(String action, ShopItem item) async {
+  Future<void> _act(String action, ShopItem item, {VoidCallback? onDone}) async {
     try {
       await widget.api.storeAction(action, item.id);
       if (action == 'buy') {
@@ -99,6 +99,7 @@ class _StoreScreenState extends State<StoreScreen> {
       await Future.wait([_refreshMe(), _load()]);
       if (action == 'buy' && mounted) toastOk(s('owned'));
       if (mounted) setState(() => _sel = null);
+      onDone?.call();
     } on ApiException catch (e) {
       GameAudio.error();
       if (mounted) toastErr(errorFa(e.code));
@@ -111,6 +112,7 @@ class _StoreScreenState extends State<StoreScreen> {
     try {
       await widget.api
           .postJson('/api/store', {'action': 'purchase', 'productId': productId});
+      await Future.wait([_refreshMe(), _load()]);
     } on ApiException catch (e) {
       if (mounted) toastErr(errorFa(e.code));
     } catch (_) {
@@ -624,73 +626,84 @@ class _StoreScreenState extends State<StoreScreen> {
   }
 
   Future<void> _showPreview(ShopItem item) async {
-    final equipped = _equipped.contains(item.id);
-    final owned = _owned.contains(item.id);
+    var dlgAlive = true;
     await showGameModal<void>(
       context,
       title: item.name,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Column(
+      child: StatefulBuilder(
+        builder: (ctx, setDlg) {
+          // Live reads: after buy/equip/unequip the button flips
+          // Buy -> Equip -> Unequip in place (no stale already_owned).
+          final equipped = _equipped.contains(item.id);
+          final owned = _owned.contains(item.id);
+          void act(String action) => _act(action, item, onDone: () {
+                if (dlgAlive) setDlg(() {});
+              });
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(s('preview'),
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.6,
-                      color: Color(0x66FFFFFF))),
-              SizedBox(height: 12),
-              if (item.type == 'avatar')
-                AvatarWidget(avatar: item.id, frame: _me.frame, size: 110)
-              else if (item.type == 'frame')
-                AvatarWidget(avatar: _me.avatar, frame: item.id, size: 110)
-              else if (item.type == 'cardback')
-                ItemPreview(item: item, size: 120)
+              Column(
+                children: [
+                  Text(s('preview'),
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1.6,
+                          color: Color(0x66FFFFFF))),
+                  SizedBox(height: 12),
+                  if (item.type == 'avatar')
+                    AvatarWidget(avatar: item.id, frame: _me.frame, size: 110)
+                  else if (item.type == 'frame')
+                    AvatarWidget(avatar: _me.avatar, frame: item.id, size: 110)
+                  else if (item.type == 'cardback')
+                    ItemPreview(item: item, size: 120)
+                  else
+                    ItemPreview(item: item, size: 110),
+                ],
+              ),
+              SizedBox(height: 16),
+              if (owned)
+                if (equipped)
+                  GameButton.ghost(
+                    expand: true,
+                    onPressed: () => act('unequip'),
+                    child: Text(s('unequip')),
+                  )
+                else
+                  GameButton.gold(
+                    expand: true,
+                    onPressed: () => act('equip'),
+                    child: Text(s('equip')),
+                  )
+              else if (item.price != null && item.bundleId == null)
+                GameButton.gold(
+                  expand: true,
+                  onPressed:
+                      _me.coins >= item.price! ? () => act('buy') : null,
+                  child: _me.coins < item.price!
+                      ? Text(s('err_insufficient_coins'))
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(s('buy_prefix')),
+                            Text(faNum(item.price!)),
+                            SizedBox(width: 4),
+                            Coin(size: 16),
+                          ],
+                        ),
+                )
               else
-                ItemPreview(item: item, size: 110),
+                Text(item.bundleId != null ? s('exclusive') : s('reward_only'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 14, color: Color(0x99FFFFFF))),
             ],
-          ),
-          SizedBox(height: 16),
-          if (owned)
-            if (equipped)
-              GameButton.ghost(
-                expand: true,
-                onPressed: () => _act('unequip', item),
-                child: Text(s('unequip')),
-              )
-            else
-              GameButton.gold(
-                expand: true,
-                onPressed: () => _act('equip', item),
-                child: Text(s('equip')),
-              )
-          else if (item.price != null && item.bundleId == null)
-            GameButton.gold(
-              expand: true,
-              onPressed:
-                  _me.coins >= item.price! ? () => _act('buy', item) : null,
-              child: _me.coins < item.price!
-                  ? Text(s('err_insufficient_coins'))
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(s('buy_prefix')),
-                        Text(faNum(item.price!)),
-                        SizedBox(width: 4),
-                        Coin(size: 16),
-                      ],
-                    ),
-            )
-          else
-            Text(item.bundleId != null ? s('exclusive') : s('reward_only'),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: 14, color: Color(0x99FFFFFF))),
-        ],
+          );
+        },
       ),
     );
+    dlgAlive = false;
     if (mounted) setState(() => _sel = null);
   }
 }
