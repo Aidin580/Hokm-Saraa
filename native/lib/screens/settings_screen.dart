@@ -35,6 +35,7 @@ class SettingsScreen extends StatefulWidget {
   final Me me;
   final bool online;
   final ValueChanged<Me> onMeChanged;
+  final VoidCallback? onLoggedOut;
 
   const SettingsScreen({
     super.key,
@@ -42,6 +43,7 @@ class SettingsScreen extends StatefulWidget {
     required this.me,
     required this.online,
     required this.onMeChanged,
+    this.onLoggedOut,
   });
 
   @override

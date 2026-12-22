@@ -582,7 +582,7 @@ class PlayLabel extends StatelessWidget {
               fontSize: 11,
               fontWeight: FontWeight.w500,
               letterSpacing: 0.275,
-              color: Color(0xBFFFEB8),
+              color: Color(0xBFEBE9FF),
             )),
       ],
     );
@@ -751,7 +751,6 @@ class GameChip extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
-  finalColorOverride;
 
   const GameChip({
     super.key,
@@ -1137,7 +1136,7 @@ class ScreenScaffold extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                     color: GameColors.textMain)),
           ),
-          if (right != null) right!,
+          if (right != null) ...[const SizedBox(width: 8), right!],
         ],
       ),
     );

@@ -109,8 +109,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _openDaily() async {
-    final claimed = await showDailyDialog(context, widget.api,
-        fallbackRewards: widget.cfg?.daily);
+    final claimed = await showDailyDialog(context, widget.api);
     if (!mounted) return;
     if (claimed == true) await _refreshMe();
     _loadDaily();
@@ -592,6 +591,7 @@ class _HomeScreenState extends State<HomeScreen>
                     onMeChanged: (m) {
                       if (mounted) setState(() => _me = m);
                     },
+                    onLoggedOut: _handleLoggedOut,
                   )),
                   child: const Text('⚙️',
                       style: TextStyle(fontSize: 20, height: 1)),

@@ -46,7 +46,7 @@ class ChatMsg {
 
 int _rel(int seat, int you) => (seat - you + 4) % 4;
 
-const _dir = [
+const _dir = <List<double>>[
   [0.0, 1.0],
   [1.0, 0.0],
   [0.0, -1.0],
@@ -159,7 +159,7 @@ class _TableViewState extends State<TableView> {
     if (g.phase != Phase.trickDone && _collecting) {
       setState(() => _collecting = false);
     }
-    if (g.trick.length > _pTrick) GameAudio.play();
+    if (g.trick.length > _pTrick) GameAudio.playCard();
     if (g.handNo != _pHandNo && _pHandNo != 0) GameAudio.deal();
     if (g.trump != null && g.trump != _pTrump) {
       GameAudio.trump();
@@ -487,16 +487,6 @@ class _TableViewState extends State<TableView> {
                 ),
               ),
 
-            // ---- hakem reveal overlay ----
-            if (showReveal)
-              Positioned.fill(
-                child: _HakemReveal(
-                  model: this,
-                  onDone: () {
-                    if (mounted) setState(() => _revealDone = true);
-                  },
-                ),
-              ),
           ],
         );
       },
@@ -538,14 +528,14 @@ class _TableViewState extends State<TableView> {
                     for (final q in quickChat)
                       GameButton.ghost(
                         onPressed: () {
-                          widget.onChat!(q.id);
+                          widget.onChat!(q.$1);
                           setState(() => _chatOpen = false);
                         },
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 6),
                         minHeight: 0,
                         fontSize: 12,
-                        child: Text(q.fa,
+                        child: Text(quickChatText(q),
                             maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
                   ],
@@ -684,13 +674,14 @@ class _TableViewState extends State<TableView> {
                     for (final p in g.trick)
                       Builder(builder: (context) {
                         final r = _rel(p.seat, you);
-                        final (dx, dy) = _dir[r];
+                        final dx = _dir[r][0];
+                        final dy = _dir[r][1];
                         final offX = dx * tw * 0.62;
                         final offY = dy * tw * 0.62;
                         const rots = [-3.0, 7.0, 4.0, -8.0];
                         final rot = rots[r];
-                        final (cdx, cdy) =
-                            winnerRel != null ? _dir[winnerRel] : (0.0, 0.0);
+                        final cdx = winnerRel != null ? _dir[winnerRel][0] : 0.0;
+                        final cdy = winnerRel != null ? _dir[winnerRel][1] : 0.0;
                         return Positioned(
                           left: tw / 2 - tw / 2 + offX,
                           top: tw * 1.42 / 2 - tw * 1.42 / 2 + offY,
@@ -912,7 +903,7 @@ class _SeatView extends StatelessWidget {
                   child: _CrownBadge(),
                 ),
               if (info.ai)
-                const PositionedDirectional(
+                PositionedDirectional(
                   bottom: -6,
                   start: 0,
                   end: 0,
@@ -922,11 +913,10 @@ class _SeatView extends StatelessWidget {
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: GameColors.aiBg,
-                          borderRadius: BorderRadius.all(Radius.circular(6)),
-                          border:
-                              Border.all(color: Color(0x995FBF8F)),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: const Color(0x995FBF8F)),
                         ),
-                        child: Text('AI',
+                        child: const Text('AI',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                                 fontSize: 10,
@@ -1279,10 +1269,10 @@ class _DealIn extends StatelessWidget {
 /// Hakem reveal overlay (web HakemReveal): cards dealt per seat every
 /// 150ms; title switches when done; last 6 per seat shown.
 class _HakemReveal extends StatefulWidget {
-  final _TableViewState model;
+  final TableView mv;
   final VoidCallback onDone;
 
-  const _HakemReveal({required this.model, required this.onDone});
+  const _HakemReveal({required this.mv, required this.onDone});
 
   @override
   State<_HakemReveal> createState() => _HakemRevealState();
@@ -1307,7 +1297,7 @@ class _HakemRevealState extends State<_HakemReveal> {
           _timer?.cancel();
           _idx = len;
         } else {
-          if (_idx % 2 == 0) GameAudio.play();
+          if (_idx % 2 == 0) GameAudio.playCard();
           _idx++;
         }
       });
