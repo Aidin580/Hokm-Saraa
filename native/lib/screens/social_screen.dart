@@ -60,7 +60,7 @@ class FriendsScreen extends StatefulWidget {
 }
 
 class _FriendsScreenState extends State<FriendsScreen> {
-  final _pidCtrl = TextEditingController();
+  final _pidCtrl = NoComposingUnderlineController();
   List<_FriendRow>? _friends;
   List<_FriendRow> _incoming = const [];
   List<_FriendRow> _outgoing = const [];
@@ -141,7 +141,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                     Expanded(
                       child: Directionality(
                         textDirection: TextDirection.ltr,
-                        child: TextField(
+                        child: TextField(spellCheckConfiguration: const SpellCheckConfiguration.disabled(), 
                           controller: _pidCtrl,
                           enableSuggestions: false,
                           autocorrect: false,

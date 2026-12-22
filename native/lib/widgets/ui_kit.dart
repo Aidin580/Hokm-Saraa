@@ -13,6 +13,26 @@ import 'avatar_widget.dart';
 /// Shared game UI primitives ported 1:1 from web src/components/ui.tsx
 /// and src/app/globals.css (.btn, .btn-gold, .btn-play, .tab-btn, ...).
 
+/// TextEditingController that never paints the IME composing-range
+/// underline (Gboard/Samsung draw it in gold/red while typing) — the web
+/// app has no such underline anywhere.
+class NoComposingUnderlineController extends TextEditingController {
+  NoComposingUnderlineController({super.text});
+
+  @override
+  TextSpan buildTextSpan({
+    required BuildContext context,
+    TextStyle? style,
+    required bool withComposing,
+  }) {
+    return super.buildTextSpan(
+      context: context,
+      style: style,
+      withComposing: false,
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Top toast (web ToastCtx: fixed top-[92px] centered pill stack)
 // ---------------------------------------------------------------------------

@@ -57,7 +57,17 @@ class HokmSaraaApp extends StatelessWidget {
         final scale = mq.textScaler.scale(1).clamp(0.85, 1.15).toDouble();
         return MediaQuery(
           data: mq.copyWith(textScaler: TextScaler.linear(scale)),
-          child: ToastOverlay(child: child ?? const SizedBox.shrink()),
+          // App-wide text defaults (web parity): Vazirmatn everywhere and
+          // never an underline decoration (keyboard spellcheck/composing
+          // underlines are additionally disabled on every TextField).
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(
+              fontFamily: 'Vazirmatn',
+              decoration: TextDecoration.none,
+              decorationThickness: 0,
+            ),
+            child: ToastOverlay(child: child ?? const SizedBox.shrink()),
+          ),
         );
       },
       home: BootScreen(api: api),

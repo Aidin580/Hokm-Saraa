@@ -55,9 +55,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _sfx = true;
   bool _music = true;
   double _volume = 0.7;
-  final _nameCtrl = TextEditingController();
-  final _emailCtrl = TextEditingController();
-  final _pwCtrl = TextEditingController();
+  final _nameCtrl = NoComposingUnderlineController();
+  final _emailCtrl = NoComposingUnderlineController();
+  final _pwCtrl = NoComposingUnderlineController();
 
   @override
   void initState() {
@@ -309,7 +309,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Row(
             children: [
               Expanded(
-                child: TextField(
+                child: TextField(spellCheckConfiguration: const SpellCheckConfiguration.disabled(), 
                   controller: _nameCtrl,
                   maxLength: 16,
                   enableSuggestions: false,
@@ -362,7 +362,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 8),
                   Directionality(
                     textDirection: TextDirection.ltr,
-                    child: TextField(
+                    child: TextField(spellCheckConfiguration: const SpellCheckConfiguration.disabled(), 
                       controller: _emailCtrl,
                       enableSuggestions: false,
                       autocorrect: false,
@@ -375,7 +375,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 8),
                   Directionality(
                     textDirection: TextDirection.ltr,
-                    child: TextField(
+                    child: TextField(spellCheckConfiguration: const SpellCheckConfiguration.disabled(), 
                       controller: _pwCtrl,
                       enableSuggestions: false,
                       autocorrect: false,

@@ -314,7 +314,7 @@ class _ReportBody extends StatefulWidget {
 
 class _ReportBodyState extends State<_ReportBody> {
   String _cat = 'cheating';
-  final _note = TextEditingController();
+  final _note = NoComposingUnderlineController();
   bool _busy = false;
 
   static const _cats = <(String, String)>[
@@ -372,7 +372,7 @@ class _ReportBodyState extends State<_ReportBody> {
           const SizedBox(height: 6),
         ],
         const SizedBox(height: 6),
-        TextField(
+        TextField(spellCheckConfiguration: const SpellCheckConfiguration.disabled(), 
           controller: _note,
           maxLength: 300,
           maxLines: 2,

@@ -25,9 +25,9 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  final _nameCtrl = TextEditingController();
-  final _emailCtrl = TextEditingController();
-  final _pwCtrl = TextEditingController();
+  final _nameCtrl = NoComposingUnderlineController();
+  final _emailCtrl = NoComposingUnderlineController();
+  final _pwCtrl = NoComposingUnderlineController();
 
   String _nameState = 'idle'; // idle | checking | ok | <error code>
   String _avatar = 'av_cyrus';
@@ -205,7 +205,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             _label('نام کاربری خود را انتخاب کنید'),
-                            TextField(
+                            TextField(spellCheckConfiguration: const SpellCheckConfiguration.disabled(), 
                               controller: _nameCtrl,
                               maxLength: 16,
                               enableSuggestions: false,
@@ -281,7 +281,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           children: [
                             Directionality(
                               textDirection: TextDirection.ltr,
-                              child: TextField(
+                              child: TextField(spellCheckConfiguration: const SpellCheckConfiguration.disabled(), 
                                 controller: _emailCtrl,
                                 enableSuggestions: false,
                                 autocorrect: false,
@@ -292,7 +292,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             const SizedBox(height: 12),
                             Directionality(
                               textDirection: TextDirection.ltr,
-                              child: TextField(
+                              child: TextField(spellCheckConfiguration: const SpellCheckConfiguration.disabled(), 
                                 controller: _pwCtrl,
                                 enableSuggestions: false,
                                 autocorrect: false,
