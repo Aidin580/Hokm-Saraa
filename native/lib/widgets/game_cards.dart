@@ -1,0 +1,605 @@
+import 'package:flutter/material.dart' hide Card;
+
+import '../core/shop_catalog.dart';
+import '../core/theme.dart';
+import '../game/hokm_engine.dart';
+import 'avatar_widget.dart';
+import 'ui_kit.dart';
+import '../core/strings.dart';
+
+/// Playing-card and suit widgets ported 1:1 from web ui.tsx (PlayingCard,
+/// CardBack, SuitIcon) and globals.css (.pcard/.cardback): serif ranks,
+/// red #c3202b / black #111, legal glow, no dimension scaling tricks.
+
+bool isRedSuit(Suit s) => s == Suit.h || s == Suit.d;
+
+Widget suitIcon(Suit suit, double size) {
+  return _SuitShape(
+      suit, size, isRedSuit(suit) ? Color(0xFFC3202B) : Color(0xFF111111));
+}
+
+/// Vector suit pip (heart/spade/club/diamond paths). Text glyphs are
+/// avoided on purpose: Android renders the ♥/♦/♣ codepoints as
+/// multicolor emoji at unpredictable sizes, which destroyed pip
+/// placement/size consistency across ranks and screens.
+class _SuitShape extends StatelessWidget {
+  final Suit suit;
+  final double size;
+  final Color color;
+
+  const _SuitShape(this.suit, this.size, this.color);
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(painter: _SuitPainter(suit, color)),
+    );
+  }
+}
+
+class _SuitPainter extends CustomPainter {
+  final Suit suit;
+  final Color color;
+
+  const _SuitPainter(this.suit, this.color);
+
+  Path _heartPath(double w, double h) {
+    final u = w / 100, v = h / 100;
+    final p = Path();
+    p.moveTo(50 * u, 88 * v);
+    p.cubicTo(22 * u, 64 * v, 7 * u, 46 * v, 7 * u, 29 * v);
+    p.cubicTo(7 * u, 13 * v, 19 * u, 5 * v, 31 * u, 5 * v);
+    p.cubicTo(38 * u, 5 * v, 45 * u, 12 * v, 50 * u, 22 * v);
+    p.cubicTo(55 * u, 12 * v, 62 * u, 5 * v, 69 * u, 5 * v);
+    p.cubicTo(81 * u, 5 * v, 93 * u, 13 * v, 93 * u, 29 * v);
+    p.cubicTo(93 * u, 46 * v, 78 * u, 64 * v, 50 * u, 88 * v);
+    p.close();
+    return p;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+    final w = size.width, h = size.height;
+    final u = w / 100, v = h / 100;
+    switch (suit) {
+      case Suit.d:
+        final p = Path()
+          ..moveTo(50 * u, 5 * v)
+          ..lineTo(85 * u, 50 * v)
+          ..lineTo(50 * u, 95 * v)
+          ..lineTo(15 * u, 50 * v)
+          ..close();
+        canvas.drawPath(p, paint);
+      case Suit.h:
+        canvas.drawPath(_heartPath(w, h), paint);
+      case Suit.s:
+        canvas.save();
+        canvas.translate(w / 2, h / 2);
+        canvas.scale(1, -1);
+        canvas.translate(-w / 2, -h / 2);
+        canvas.drawPath(_heartPath(w, h), paint);
+        canvas.restore();
+        final stem = Path()
+          ..moveTo(43 * u, 72 * v)
+          ..lineTo(57 * u, 72 * v)
+          ..lineTo(63 * u, 95 * v)
+          ..lineTo(37 * u, 95 * v)
+          ..close();
+        canvas.drawPath(stem, paint);
+      case Suit.c:
+        for (final (cx, cy, r) in [
+          (50.0, 30.0, 16.0),
+          (31.0, 59.0, 16.0),
+          (69.0, 59.0, 16.0),
+          (50.0, 57.0, 15.0),
+        ]) {
+          canvas.drawOval(
+              Rect.fromCircle(center: Offset(cx * u, cy * v), radius: r * u),
+              paint);
+        }
+        final stem = Path()
+          ..moveTo(44 * u, 60 * v)
+          ..lineTo(56 * u, 60 * v)
+          ..lineTo(62 * u, 96 * v)
+          ..lineTo(38 * u, 96 * v)
+          ..close();
+        canvas.drawPath(stem, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SuitPainter old) =>
+      old.suit != suit || old.color != color;
+}
+
+/// Trump tile icon in the top bar (SuitIcon 26; '?' when none).
+Widget trumpTileIcon(Suit? trump) {
+  if (trump == null) {
+    return Text(s('ui_qmark'),
+        style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF111111)));
+  }
+  return suitIcon(trump, 26);
+}
+
+/// Card back (web CardBack): layered gradient bg, 2px white inset ring,
+/// accent inner border (inset 5%, or 8% royal), spade mask center.
+class CardBack extends StatelessWidget {
+  final double w;
+  final String backId;
+
+  CardBack({super.key, required this.w, required this.backId});
+
+  @override
+  Widget build(BuildContext context) {
+    LangScope.of(context);
+    final item = shopItemById[backId];
+    final c1 = parseHex(item?.color1 ?? '#0f4c3a');
+    final c2 = parseHex(item?.color2 ?? '#062a20');
+    final acc = parseHex(item?.accent ?? '#e8c767');
+    final h = w * 1.42;
+    // Designed artwork per card theme (assets/cardbacks/<id>.webp);
+    // the vector design remains as fallback for unknown themes.
+    return Container(
+      width: w,
+      height: h,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(9),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight, // 145deg
+          colors: [c1, c2],
+        ),
+        boxShadow: [
+          BoxShadow(
+              color: Color(0x80000000), blurRadius: 8, offset: Offset(0, 2)),
+          BoxShadow(
+              color: Colors.white.withAlpha(217),
+              blurRadius: 0,
+              spreadRadius: -0.5),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(9),
+        // Plain default deck for new players: simple vector back
+        // with no artwork until a card theme is bought/equipped.
+        child: backId == 'cb_classic'
+            ? _vectorBack(acc)
+            : Image.asset(
+                'assets/cardbacks/$backId.webp',
+                width: w,
+                height: h,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _vectorBack(acc),
+              ),
+      ),
+    );
+  }
+
+  Widget _vectorBack(Color acc) {
+    final royal = backId == 'cb_shah' || backId == 'cb_pari';
+    return SizedBox(
+      width: w,
+      height: w * 1.42,
+      child: Stack(
+        children: [
+          // radial accent glow + diagonal sheen
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(9),
+                gradient: RadialGradient(
+                  center: Alignment.center,
+                  radius: 0.9,
+                  colors: [
+                    acc.withAlpha(34), // acc22
+                    acc.withAlpha(0),
+                  ],
+                  stops: [0, 0.13],
+                ),
+              ),
+            ),
+          ),
+          if (backId != 'cb_classic')
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _DiagonalSheenPainter(),
+                child: SizedBox.expand(),
+              ),
+            ),
+          // ::before inner accent border
+          Positioned.fill(
+            child: Padding(
+              padding: EdgeInsets.all(w * (royal ? 0.08 : 0.05)),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(royal ? 5 : 6),
+                  border: Border.all(
+                      color: acc.withAlpha(230),
+                      width: royal ? 2 : 1.5),
+                ),
+              ),
+            ),
+          ),
+          // ::after spade
+          Center(
+            child: _SuitShape(
+                Suit.s, w * (royal ? 0.52 : 0.48), acc.withAlpha(230)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DiagonalSheenPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Color(0x0FFFFFFF) // rgba(255,255,255,.055)
+      ..strokeWidth = 2;
+    // repeating-linear-gradient(45deg, white .055 0 2px, transparent 2px 7px)
+    final step = 7.0;
+    final diag = size.width + size.height;
+    for (var d = -diag; d < diag; d += step) {
+      final p = Path()
+        ..moveTo(d, size.height)
+        ..lineTo(d + size.height, 0);
+      canvas.drawPath(p, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter old) => false;
+}
+
+const _dimMatrix = ColorFilter.matrix([
+  0.62, 0, 0, 0, 0, //
+  0, 0.62, 0, 0, 0, //
+  0, 0, 0.62, 0, 0, //
+  0, 0, 0, 1, 0,
+]);
+
+/// Front face (web PlayingCard): white gradient, radius 9, serif corners,
+/// pip/face/ace center treatments; [legal] adds the gold glow ring.
+class CardFace extends StatelessWidget {
+  final Card card;
+  final double w;
+  final bool legal;
+  final bool dim;
+  final bool isTrump;
+
+  /// Equipped card-theme item id: accents the front (border, inner
+  /// hairline, watermark, tint). Pips stay programmatic and exact.
+  final String? themeId;
+
+  CardFace({
+    super.key,
+    required this.card,
+    required this.w,
+    this.legal = false,
+    this.dim = false,
+    this.themeId,
+    this.isTrump = false,
+  });
+
+  String _rankLabel(int r) => switch (r) {
+        14 => 'A',
+        13 => 'K',
+        12 => 'Q',
+        11 => 'J',
+        _ => '$r',
+      };
+
+  /// Standard pip arrangements for ranks 2-10 (x, y fractions of the
+  /// card; third = bottom-half pips rotated 180 degrees).
+  Widget _pipGrid(int r, Suit suit, Color color, double w, double h) {
+    const layouts = <int, List<(double, double, bool)>>{
+      2: [(0.5, 0.20, false), (0.5, 0.80, true)],
+      3: [(0.5, 0.20, false), (0.5, 0.50, false), (0.5, 0.80, true)],
+      4: [
+        (0.30, 0.18, false), (0.70, 0.18, false),
+        (0.30, 0.82, true), (0.70, 0.82, true),
+      ],
+      5: [
+        (0.30, 0.18, false), (0.70, 0.18, false), (0.5, 0.50, false),
+        (0.30, 0.82, true), (0.70, 0.82, true),
+      ],
+      6: [
+        (0.30, 0.18, false), (0.70, 0.18, false),
+        (0.30, 0.50, false), (0.70, 0.50, false),
+        (0.30, 0.82, true), (0.70, 0.82, true),
+      ],
+      7: [
+        (0.30, 0.18, false), (0.70, 0.18, false), (0.5, 0.34, false),
+        (0.30, 0.50, false), (0.70, 0.50, false),
+        (0.30, 0.82, true), (0.70, 0.82, true),
+      ],
+      8: [
+        (0.30, 0.18, false), (0.70, 0.18, false),
+        (0.30, 0.50, false), (0.70, 0.50, false),
+        (0.30, 0.82, true), (0.70, 0.82, true),
+        (0.5, 0.34, false), (0.5, 0.66, true),
+      ],
+      9: [
+        (0.30, 0.16, false), (0.70, 0.16, false),
+        (0.30, 0.39, false), (0.70, 0.39, false),
+        (0.5, 0.50, false),
+        (0.30, 0.61, true), (0.70, 0.61, true),
+        (0.30, 0.84, true), (0.70, 0.84, true),
+      ],
+      10: [
+        (0.30, 0.16, false), (0.70, 0.16, false), (0.5, 0.27, false),
+        (0.30, 0.39, false), (0.70, 0.39, false),
+        (0.30, 0.61, true), (0.70, 0.61, true),
+        (0.5, 0.73, true),
+        (0.30, 0.84, true), (0.70, 0.84, true),
+      ],
+    };
+    final ps = switch (r) {
+      <= 3 => w * 0.32,
+      <= 5 => w * 0.27,
+      6 => w * 0.24,
+      <= 8 => w * 0.22,
+      _ => w * 0.20,
+    };
+    return SizedBox(
+      width: w,
+      height: h,
+      child: Stack(
+        children: [
+          for (final (fx, fy, flip) in layouts[r]!)
+            Positioned(
+              left: fx * w - ps / 2,
+              top: fy * h - ps / 2,
+              width: ps,
+              height: ps,
+              child: Transform.rotate(
+                angle: flip ? 3.14159 : 0,
+                child: Center(
+                  child: _SuitShape(suit, ps * 0.95, color),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    LangScope.of(context);
+    final h = w * 1.42;
+    final red = isRedSuit(card.s);
+    final color = red ? Color(0xFFC3202B) : Color(0xFF111111);
+    final rank = _rankLabel(card.r);
+    final themeItem = themeId == null ? null : shopItemById[themeId];
+    // cb_classic is the plain default deck every new player starts
+    // with: no plate artwork and no accent tint/border — just a
+    // clean white front until a card theme is bought/equipped.
+    final isPlainDefault = themeId == 'cb_classic';
+    final acc = themeItem == null || isPlainDefault
+        ? null
+        : parseHex(themeItem.accent);
+    final face = card.r >= 11 && card.r <= 13;
+    const serif = 'Georgia';
+
+    Widget corner() => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(rank,
+                style: TextStyle(
+                    fontSize: w * 0.21,
+                    height: 1,
+                    fontWeight: FontWeight.w800,
+                    fontFamily: serif,
+                    color: color)),
+            SizedBox(height: w * 0.015),
+            _SuitShape(card.s, w * 0.17, color),
+          ],
+        );
+
+    Widget center;
+    if (face) {
+      center = Container(
+        width: w * 0.5,
+        height: h * 0.5,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          border: Border.all(color: color, width: 1.5),
+          borderRadius: BorderRadius.circular(5),
+          color: Color(0x2EE8C767), // rgba(232,199,103,.18)
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(rank,
+                style: TextStyle(
+                    fontSize: w * 0.34,
+                    height: 1,
+                    fontWeight: FontWeight.w800,
+                    fontFamily: serif,
+                    color: color)),
+            _SuitShape(card.s, w * 0.24, color),
+          ],
+        ),
+      );
+    } else if (card.r == 14) {
+      center = _SuitShape(card.s, w * 0.5, color);
+    } else {
+      center = _pipGrid(card.r, card.s, color, w, h);
+    }
+
+    Widget body = Container(
+      width: w,
+      height: h,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(9),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white,
+            acc == null
+                ? Color(0xFFF2EFE6)
+                : Color.alphaBlend(acc.withAlpha(26), Colors.white),
+          ],
+        ),
+        border: isTrump
+            ? Border.all(color: GameColors.gold, width: 2)
+            : (acc == null ? null : Border.all(color: acc, width: 1.6)),
+        boxShadow: [
+          if (isTrump)
+            BoxShadow(color: GameColors.gold, blurRadius: 14, spreadRadius: 2),
+          if (legal)
+            BoxShadow(color: GameColors.gold, blurRadius: 0, spreadRadius: 1),
+          if (legal)
+            BoxShadow(
+                color: Color(0xB3E8C767), blurRadius: 12, spreadRadius: 1),
+          BoxShadow(
+              color: Color(0x80000000),
+              blurRadius: legal ? 8 : 5,
+              offset: legal ? Offset(0, 6) : Offset(0, 2)),
+          if (!legal)
+            BoxShadow(color: Color(0x1F000000), blurRadius: 0, spreadRadius: 0.5),
+        ],
+      ),
+      child: Stack(
+        children: [
+          // Designed front plate per card theme (border art matching
+          // the back); pips/corners render on top. The plain default
+          // theme (cb_classic) intentionally has no plate.
+          if (themeItem != null && !isPlainDefault)
+            Positioned.fill(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: Image.asset(
+                  'assets/cardfronts/$themeId.webp',
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          PositionedDirectional(
+            top: h * 0.04,
+            start: w * 0.08,
+            child: corner(),
+          ),
+          PositionedDirectional(
+            bottom: h * 0.04,
+            end: w * 0.08,
+            child: Transform.rotate(angle: 3.14159, child: corner()),
+          ),
+          Center(child: center),
+        ],
+      ),
+    );
+    if (dim) body = ColorFiltered(colorFilter: _dimMatrix, child: body);
+    return body;
+  }
+}
+
+/// ItemPreview (web ui.tsx): avatar → portrait; frame → av_fox framed;
+/// cardback → CardBack; badge → emoji disc; table → felt swatch.
+/// Card-theme preview: back + face fanned together with a slight
+/// overlap and tilt, so both sides of the theme are visible at once
+/// (Ace of spades shows the designed front plate + accent).
+class CardPairPreview extends StatelessWidget {
+  final String backId;
+  final double width;
+
+  const CardPairPreview({super.key, required this.backId, required this.width});
+
+  @override
+  Widget build(BuildContext context) {
+    final cw = width * 0.62;
+    final ch = cw * 1.42;
+    return SizedBox(
+      width: width,
+      height: ch * 1.14,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: 0,
+            top: ch * 0.10,
+            child: Transform.rotate(
+              angle: -0.15,
+              child: CardBack(w: cw, backId: backId),
+            ),
+          ),
+          Positioned(
+            right: 0,
+            top: 0,
+            child: Transform.rotate(
+              angle: 0.11,
+              child: CardFace(
+                card: const Card(Suit.s, 14),
+                w: cw,
+                themeId: backId,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ItemPreview extends StatelessWidget {
+  final ShopItem item;
+  final double size;
+
+  ItemPreview({super.key, required this.item, required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    LangScope.of(context);
+    switch (item.type) {
+      case 'avatar':
+        return AvatarPortrait(avatar: item.id, size: size);
+      case 'frame':
+        return AvatarWidget(avatar: 'av_fox', frame: item.id, size: size);
+      case 'cardback':
+        return CardPairPreview(backId: item.id, width: size);
+      case 'badge':
+        return Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: Color(0x4D000000),
+            shape: BoxShape.circle,
+            border: Border.all(color: GameColors.gold2, width: 2),
+          ),
+          child: ClipOval(
+            child: Image.asset(
+              'assets/badges/${item.id}.webp',
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Center(
+                child: Text(item.emoji,
+                    style: TextStyle(fontSize: size * 0.55, height: 1)),
+              ),
+            ),
+          ),
+        );
+      default:
+        return SizedBox(
+          width: size,
+          height: size,
+          child: Center(
+              child:
+                  Text('🎁', style: TextStyle(fontSize: size * 0.6, height: 1))),
+        );
+    }
+  }
+}

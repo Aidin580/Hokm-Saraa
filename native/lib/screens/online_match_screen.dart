@@ -1,0 +1,368 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/material.dart' hide Card;
+
+import '../core/api_client.dart';
+import '../core/game_audio.dart';
+import '../core/models.dart';
+import '../core/shop_catalog.dart';
+import '../core/theme.dart';
+import '../game/hokm_engine.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/game_background.dart';
+import '../widgets/table.dart';
+import '../widgets/ui_kit.dart';
+import 'result_screen.dart';
+
+/// Authoritative online match (web OnlineMatch): polls the server view
+/// every 2 seconds (fetch-guarded), posts play/trump/chat/resume/leave
+/// actions with actionIds, and shows the result 2.2s after it arrives.
+class OnlineMatchScreen extends StatefulWidget {
+  final ApiClient api;
+  final int matchId;
+  final Me? me;
+  final AppConfig? cfg;
+  final void Function(int publicId)? onProfile;
+  final VoidCallback? onRewarded;
+  final VoidCallback? onExitToHome;
+
+  const OnlineMatchScreen({
+    super.key,
+    required this.api,
+    required this.matchId,
+    this.me,
+    this.cfg,
+    this.onProfile,
+    this.onRewarded,
+    this.onExitToHome,
+  });
+
+  @override
+  State<OnlineMatchScreen> createState() => _OnlineMatchScreenState();
+}
+
+class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
+  Map<String, dynamic>? _view;
+  PlayerView? _game;
+  List<TableSeatInfo> _seats = const [];
+  List<ChatMsg> _chat = const [];
+  int _you = 0;
+  int _skew = 0;
+  int _turnStart = 0;
+  int? _deadline;
+  bool _canResume = false;
+  MatchResultData? _result;
+  bool _finishing = false;
+  bool _fetching = false;
+  bool _leaving = false;
+  bool _dead = false;
+
+  Timer? _poll;
+  Timer? _nowTimer;
+  Timer? _finishTimer;
+  int _nowMs = DateTime.now().millisecondsSinceEpoch;
+  final _rng = Random();
+
+  String _actionId() =>
+      '${DateTime.now().millisecondsSinceEpoch}${_rng.nextInt(1296).toRadixString(36)}';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _poll = Timer.periodic(const Duration(milliseconds: 2000), (_) => _load());
+    _nowTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (mounted) setState(() => _nowMs = DateTime.now().millisecondsSinceEpoch);
+    });
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    _nowTimer?.cancel();
+    _finishTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    if (_fetching || _dead || _leaving) return;
+    _fetching = true;
+    try {
+      final t0 = DateTime.now().millisecondsSinceEpoch;
+      final r = await widget.api.matchView(widget.matchId);
+      final t1 = DateTime.now().millisecondsSinceEpoch;
+      if (!mounted) return;
+      final gameMap = r['game'] is Map
+          ? Map<String, dynamic>.from(r['game'] as Map)
+          : null;
+      final seats = <TableSeatInfo>[
+        for (final e in (r['seats'] as List? ?? const []))
+          if (e is Map) _parseSeat(Map<String, dynamic>.from(e)),
+      ];
+      final chat = <ChatMsg>[
+        for (final e in (r['chat'] as List? ?? const []))
+          if (e is Map)
+            ChatMsg(
+              (e['id'] as num?)?.toInt() ?? 0,
+              (e['seat'] as num?)?.toInt() ?? 0,
+              '${e['code'] ?? ''}',
+            ),
+      ];
+      setState(() {
+        _skew = ((r['serverNow'] as num?)?.toInt() ?? t1) - ((t0 + t1) ~/ 2);
+        _view = r;
+        _game = gameMap == null ? null : _parseView(gameMap);
+        if (seats.length == 4) _seats = seats;
+        _chat = chat;
+        _you = (r['you'] as num?)?.toInt() ?? 0;
+        _turnStart = (r['turnStart'] as num?)?.toInt() ?? 0;
+        _deadline = (r['deadline'] as num?)?.toInt();
+        _canResume = r['canResume'] == true;
+      });
+      if (r['result'] != null && !_finishing) {
+        _finishing = true;
+        final result = MatchResultData.fromJson(r['result']);
+        _finishTimer = Timer(const Duration(milliseconds: 2200), () {
+          if (!mounted) return;
+          setState(() => _result = result);
+        });
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.status == 403 || e.status == 404) {
+        _dead = true;
+        toastErr(errorFa(e.code));
+        _goHome();
+      }
+      // other errors (incl. network): keep last view, retry next poll
+    } catch (_) {
+      // swallowed like web (status-0 network errors are silent)
+    } finally {
+      _fetching = false;
+    }
+  }
+
+  void _goHome() {
+    widget.onExitToHome?.call();
+    if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
+  Future<void> _act(Map<String, dynamic> body) async {
+    try {
+      await widget.api.matchAction(widget.matchId, {
+        ...body,
+        'actionId': _actionId(),
+      });
+    } on ApiException catch (e) {
+      if (!e.isNetwork) GameAudio.error();
+    } catch (_) {
+      // network errors swallowed (web behavior)
+    }
+    await _load();
+  }
+
+  Future<void> _menu() async {
+    if (_leaving) return;
+    setState(() => _leaving = true);
+    final leave = await showLeaveConfirm(context, online: true);
+    if (!mounted) return;
+    setState(() => _leaving = false);
+    if (!leave) return;
+    try {
+      await widget.api.matchAction(widget.matchId, {'type': 'leave'});
+    } catch (_) {}
+    _goHome();
+  }
+
+  TableSeatInfo _parseSeat(Map<String, dynamic> j) {
+    return TableSeatInfo(
+      seat: (j['seat'] as num?)?.toInt() ?? 0,
+      name: '${j['name'] ?? ''}',
+      avatar: '${j['avatar'] ?? 'av_cyrus'}',
+      frame: '${j['frame'] ?? 'fr_basic'}',
+      level: (j['level'] as num?)?.toInt() ?? 1,
+      publicId: (j['publicId'] as num?)?.toInt(),
+      bot: j['bot'] == true,
+      ai: j['ai'] == true,
+      cardBack: '${j['cardBack'] ?? 'cb_classic'}',
+    );
+  }
+
+  Card? _parseCard(dynamic v) {
+    if (v is String) return Card.tryParse(v.toUpperCase());
+    if (v is Map) {
+      final s = '${v['s'] ?? ''}'.toUpperCase();
+      final r = (v['r'] as num?)?.toInt();
+      if (r == null) return null;
+      return Card.tryParse('$s$r');
+    }
+    return null;
+  }
+
+  List<Card> _cards(dynamic v) => [
+        for (final e in (v as List? ?? const []))
+          if (_parseCard(e) != null) _parseCard(e)!,
+      ];
+
+  List<PlayedCard> _played(dynamic v) => [
+        for (final e in (v as List? ?? const []))
+          if (e is Map && _parseCard(e['card']) != null)
+            PlayedCard(
+              (e['seat'] as num?)?.toInt() ?? 0,
+              _parseCard(e['card'])!,
+            ),
+      ];
+
+  List<int> _ints(dynamic v) =>
+      [for (final e in (v as List? ?? const [])) (e as num?)?.toInt() ?? 0];
+
+  Phase _phase(String s) => switch (s) {
+        'play' => Phase.play,
+        'trickDone' => Phase.trickDone,
+        'handDone' => Phase.handDone,
+        'matchDone' => Phase.matchDone,
+        _ => Phase.trump,
+      };
+
+  PlayerView _parseView(Map<String, dynamic> j) {
+    Suit? trumpOf(dynamic t) {
+      if (t == null) return null;
+      final letter = '$t'.toUpperCase();
+      for (final s in suits) {
+        if (s.letter == letter) return s;
+      }
+      return null;
+    }
+
+    HandResult? hrOf(dynamic v) {
+      if (v is! Map) return null;
+      final m = Map<String, dynamic>.from(v);
+      final tricks = _ints(m['tricks']);
+      return HandResult(
+        handNo: (m['handNo'] as num?)?.toInt() ?? 0,
+        winnerTeam: (m['winnerTeam'] as num?)?.toInt() ?? 0,
+        tricks: [tricks.isNotEmpty ? tricks[0] : 0, tricks.length > 1 ? tricks[1] : 0],
+        hakemTeamWon: m['hakemTeamWon'] == true,
+      );
+    }
+
+    return PlayerView(
+      seat: (j['seat'] as num?)?.toInt() ?? _you,
+      handsLength: (j['handsLength'] as num?)?.toInt() ?? 3,
+      target: (j['target'] as num?)?.toInt() ?? 2,
+      phase: _phase('${j['phase'] ?? 'trump'}'),
+      hakem: (j['hakem'] as num?)?.toInt() ?? 0,
+      trump: trumpOf(j['trump']),
+      hand: _cards(j['hand']),
+      handCounts: _ints(j['handCounts']),
+      legal: _cards(j['legal']),
+      trick: _played(j['trick']),
+      turn: (j['turn'] as num?)?.toInt() ?? -1,
+      leader: (j['leader'] as num?)?.toInt() ?? 0,
+      tricksWon: _ints(j['tricksWon']),
+      handsWon: _ints(j['handsWon']),
+      handNo: (j['handNo'] as num?)?.toInt() ?? 1,
+      history: const [],
+      lastTrick: null,
+      trickWinner: (j['trickWinner'] as num?)?.toInt(),
+      hakemReveal: j['hakemReveal'] == null ? null : _played(j['hakemReveal']),
+      handResult: hrOf(j['handResult']),
+      winnerTeam: (j['winnerTeam'] as num?)?.toInt(),
+      seq: (j['seq'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final result = _result;
+    if (result != null) {
+      return ResultScreen(
+        result: result,
+        offline: false,
+        you: _you,
+        api: widget.api,
+        cfg: widget.cfg,
+        onRewarded: widget.onRewarded,
+        onBackHome: _goHome,
+      );
+    }
+    final game = _game;
+    if (game == null || _seats.length != 4) {
+      return const BodyGradient(
+        child: Center(child: GameSpinner()),
+      );
+    }
+    final feltItem = shopItemById[widget.me?.tableSkin ?? 'tb_classic'];
+    final felt = <(Color, Color)>[
+      (
+        feltItem == null ? const Color(0xFF1C7A52) : parseHex(feltItem.color1),
+        feltItem == null ? const Color(0xFF0D4A30) : parseHex(feltItem.color2),
+      )
+    ];
+    final startsIn = mathMax0(_turnStart - (_nowMs + _skew));
+    final confirming =
+        game.phase == Phase.matchDone && _result == null && !_finishing;
+
+    return BodyGradient(
+      child: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 512),
+            child: Stack(
+              children: [
+                TableView(
+                  you: _you,
+                  game: game,
+                  seats: _seats,
+                  felt2: felt,
+                  tableArt:
+                      'assets/tables/online_${[3, 5, 7].contains(game.target * 2 - 1) ? game.target * 2 - 1 : 5}.webp',
+                  myBack: widget.me?.cardBack.isNotEmpty == true
+                      ? widget.me!.cardBack
+                      : 'cb_classic',
+                  matchKey: '${widget.matchId}',
+                  startsInMs: startsIn,
+                  deadlineMs: _deadline,
+                  skewMs: _skew,
+                  chat: _chat,
+                  canResume: _canResume,
+                  showChat: true,
+                  onPlay: (c) => _act({'type': 'play', 'card': (c as dynamic).id}),
+                  onTrump: (s) => _act({'type': 'trump', 'suit': s.letter}),
+                  onProfile: (seat) {
+                    final pid = _seats[seat].publicId;
+                    if (pid != null) widget.onProfile?.call(pid);
+                  },
+                  onMenu: _menu,
+                  onChat: (code) => _act({'type': 'chat', 'code': code}),
+                  onResume: () => _act({'type': 'resume'}),
+                ),
+                if (confirming)
+                  PositionedDirectional(
+                    start: 0,
+                    end: 0,
+                    bottom: 96,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xB3000000),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: GameColors.line),
+                        ),
+                        child: const GameSpinner(size: 20),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+int mathMax0(int v) => v < 0 ? 0 : v;

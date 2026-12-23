@@ -10,7 +10,7 @@ on:
       api_url:
         description: "Public URL of the game server (the address people open in a browser), e.g. https://hokm-saraa.onrender.com"
         required: true
-        default: "https://hokm-saraa.onrender.com"
+        default: "https://hokm-saraa.vercel.app"
         type: string
       version_code:
         description: "Version code (integer, must increase on every store upload)"
@@ -22,9 +22,22 @@ on:
         required: true
         default: "1.0.0"
         type: string
+      flavor:
+        description: "capacitor = current web app · native = new Flutter app in native/"
+        required: true
+        default: "capacitor"
+        type: choice
+        options:
+          - capacitor
+          - native
+
+permissions:
+  contents: write
+  issues: write
 
 jobs:
   build:
+    if: ${{ inputs.flavor == 'capacitor' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -100,3 +113,234 @@ jobs:
             android/app/build/outputs/apk/debug/app-debug.apk
             android/app/build/outputs/apk/release/app-release.apk
             android/app/build/outputs/bundle/release/app-release.aab
+
+  # Full native Flutter rewrite (native/). Same application id and the same
+  # stable KEYSTORE_* signing secrets as the Capacitor build, so it updates
+  # the installed app in place — no uninstall, guest accounts preserved.
+  build-native:
+    if: ${{ inputs.flavor == 'native' }}
+    runs-on: ubuntu-latest
+    outputs:
+      smoke-diag: ${{ steps.smoke.outputs.diag }}
+      smoke-dex: ${{ steps.smoke.outputs.dex }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.27.4"
+          channel: stable
+          cache: true
+
+      # Our android/ scaffold is committed and pinned to Flutter 3.27.4
+      # defaults — it is NOT regenerated (that caused scaffold drift).
+      # Only the Gradle wrapper doesn't live in git, so generate a
+      # throwaway project and copy just the wrapper files from it.
+      - name: Copy Gradle wrapper from fresh template
+        working-directory: native
+        run: |
+          rm -rf /tmp/freshapp
+          flutter create --platforms=android --org ir.hokmsara --project-name hokm_saraa /tmp/freshapp
+          cp /tmp/freshapp/android/gradlew /tmp/freshapp/android/gradlew.bat android/
+          cp /tmp/freshapp/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/
+          chmod +x android/gradlew
+          ls -la android/gradle/wrapper/
+
+      - name: Set up signing with stable key (if secrets are configured)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > native/android/app/upload-keystore.jks
+            cat > native/android/keystore.properties <<EOF
+          storeFile=upload-keystore.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+            echo "SIGNED_RELEASE=true" >> "$GITHUB_ENV"
+            echo "✅ Stable-key signing configured for the native build."
+          else
+            echo "SIGNED_RELEASE=false" >> "$GITHUB_ENV"
+            echo "⚠️ No KEYSTORE_BASE64 secret: native release build falls back to the debug key."
+          fi
+
+      # Point the generated scaffold at the existing app id (ir.hokmsara.game),
+      # env-driven versioning, stable-key signing, activity package, label, icons.
+      - name: Patch app id, versioning, signing and icons
+        run: |
+          python3 - <<'PY'
+          import re, pathlib, shutil
+          p = pathlib.Path("native/android/app/build.gradle.kts")
+          s = p.read_text()
+          s = re.sub(r'namespace\s*=\s*"[^"]*"', 'namespace = "ir.hokmsara.game"', s)
+          s = re.sub(r'applicationId\s*=\s*"[^"]*"', 'applicationId = "ir.hokmsara.game"', s)
+          s = s.replace("versionCode = flutter.versionCode",
+                        'versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: flutter.versionCode')
+          s = s.replace("versionName = flutter.versionName",
+                        'versionName = System.getenv("VERSION_NAME") ?: flutter.versionName')
+          if "hasReleaseKeystore" not in s:
+              loader = ("import java.io.FileInputStream\n"
+                        "import java.util.Properties\n\n"
+                        "val keystoreProperties = Properties()\n"
+                        "val keystorePropsFile = rootProject.file(\"keystore.properties\")\n"
+                        "val hasReleaseKeystore = keystorePropsFile.exists()\n"
+                        "if (hasReleaseKeystore) {\n"
+                        "    keystoreProperties.load(FileInputStream(keystorePropsFile))\n"
+                        "}\n\n")
+              s = loader + s
+              signing = ("    signingConfigs {\n"
+                         "        if (hasReleaseKeystore) {\n"
+                         "            create(\"release\") {\n"
+                         "                keyAlias = keystoreProperties[\"keyAlias\"] as String\n"
+                         "                keyPassword = keystoreProperties[\"keyPassword\"] as String\n"
+                         "                storeFile = file(keystoreProperties[\"storeFile\"] as String)\n"
+                         "                storePassword = keystoreProperties[\"storePassword\"] as String\n"
+                         "            }\n"
+                         "        }\n"
+                         "    }\n\n")
+              s = s.replace("    buildTypes {", signing + "    buildTypes {", 1)
+          s = s.replace('signingConfig = signingConfigs.getByName("debug")',
+                        'signingConfig = if (hasReleaseKeystore) signingConfigs.getByName("release") else signingConfigs.getByName("debug")')
+          p.write_text(s)
+          m = pathlib.Path("native/android/app/src/main/AndroidManifest.xml")
+          t = m.read_text()
+          t = re.sub(r'android:label="[^"]*"', 'android:label="حکم‌سرا"', t, count=1)
+          m.write_text(t)
+          # Deterministic MainActivity: remove every generated copy and
+          # write the one correct file for ir.hokmsara.game.
+          kotlin_root = pathlib.Path("native/android/app/src/main/kotlin")
+          for act in list(kotlin_root.rglob("MainActivity.kt")):
+              print("removing", act)
+              act.unlink()
+          dest = kotlin_root / "ir/hokmsara/game/MainActivity.kt"
+          dest.parent.mkdir(parents=True, exist_ok=True)
+          dest.write_text("package ir.hokmsara.game\n\n"
+                          "import io.flutter.embedding.android.FlutterActivity\n\n"
+                          "class MainActivity : FlutterActivity()\n")
+          print("MainActivity.kt written:", dest)
+          print("namespace check:", [l.strip() for l in s.splitlines() if "namespace" in l])
+          print("native android scaffold patched")
+          PY
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            cp android/app/src/main/res/mipmap-$d/ic_launcher*.png native/android/app/src/main/res/mipmap-$d/ 2>/dev/null || true
+          done
+
+      # Maven Central rate-limits GitHub-hosted runners with HTTP 429
+      # ("Too Many Requests") in waves when resolving the Flutter
+      # gradle plugin's own dependencies. Point that build file at
+      # Google's official mirror instead of mavenCentral().
+      - name: Use Maven Central mirror in Flutter gradle plugin (avoid HTTP 429)
+        run: |
+          FLUTTER_ROOT="$(dirname "$(dirname "$(which flutter)")")"
+          export FLUTTER_ROOT
+          echo "FLUTTER_ROOT=$FLUTTER_ROOT"
+          python3 - <<'PY'
+          import glob, os, pathlib
+          root = pathlib.Path(os.environ["FLUTTER_ROOT"])
+          files = (glob.glob(str(root / "packages/flutter_tools/gradle/build.gradle*"))
+                   + glob.glob(str(root / "packages/flutter_tools/gradle/settings.gradle*")))
+          mirror = "https://maven-central.storage-download.googleapis.com/maven2"
+          for f in files:
+              p = pathlib.Path(f)
+              text = p.read_text()
+              if str(p).endswith(".kts"):
+                  replacement = 'maven { url = uri("' + mirror + '") }'
+              else:
+                  replacement = "maven { url '" + mirror + "' }"
+              new = text.replace("mavenCentral()", replacement)
+              if new != text:
+                  p.write_text(new)
+                  print("patched", p)
+          PY
+
+      - name: Build native release APK + AAB
+        working-directory: native
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+          VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          set -o pipefail
+          flutter pub get
+          # Splash video enabled (no-VPN entry on Vercel confirmed in v0.3.42).
+          flutter build apk --release --dart-define=API_URL=${{ inputs.api_url }} 2>&1 | tee /tmp/apk-build.log
+          flutter build appbundle --release --dart-define=API_URL=${{ inputs.api_url }} 2>&1 | tee /tmp/aab-build.log
+
+      - name: Stop Gradle daemons (free RAM for emulator)
+        run: |
+          cd native/android && ./gradlew --stop || true
+          pkill -f GradleDaemon || true
+
+      # GitHub runners need KVM access granted before the emulator can boot.
+      - name: Enable KVM for emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Launch the just-built APK on an emulator and dump the log —
+      # if the app dies on startup, the exact stack trace lands in the run log.
+      - name: Smoke-test launch on emulator (crash log capture)
+        id: smoke
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            echo "--- dex check for MainActivity ---"
+            "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" dex packages native/build/app/outputs/flutter-apk/app-release.apk 2>/dev/null | grep -i MainActivity > /tmp/dex.txt || echo "no MainActivity in dex" > /tmp/dex.txt
+            cat /tmp/dex.txt
+            { echo "dex<<EOF"; cat /tmp/dex.txt; echo "EOF"; } >> "$GITHUB_OUTPUT"
+            adb install -r native/build/app/outputs/flutter-apk/app-release.apk 2>&1 | tee /tmp/install.txt | tail -n 5 || true
+            adb shell am start -W -n ir.hokmsara.game/.MainActivity 2>&1 | tee /tmp/amstart1.txt | tail -n 20 || true
+            sleep 10
+            echo "--- process check ---"
+            bash -c 'if adb shell pidof ir.hokmsara.game >/dev/null 2>&1; then echo APP RUNNING; echo PASS > /tmp/smoke-verdict.txt; elif grep -q "Status: ok" /tmp/amstart1.txt && grep -q Complete /tmp/amstart1.txt; then echo APP LAUNCHED AND DISPLAYED; echo PASS > /tmp/smoke-verdict.txt; else echo APP EXITED; adb devices > /tmp/devices.txt 2>&1; adb shell dumpsys activity exit-info ir.hokmsara.game > /tmp/exitinfo.txt 2>&1; adb logcat -d -t 800 > /tmp/smoke.log 2>&1; echo FAIL > /tmp/smoke-verdict.txt; fi' || true
+            cat /tmp/smoke-verdict.txt 2>/dev/null || echo "no verdict file"
+            test "$(cat /tmp/smoke-verdict.txt 2>/dev/null)" = "PASS"
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hokm-saraa-native-${{ inputs.version_name }}-${{ inputs.version_code }}${{ env.SIGNED_RELEASE == 'true' && '-signed' || '-unsigned' }}
+          if-no-files-found: warn
+          path: |
+            native/build/app/outputs/flutter-apk/app-release.apk
+            native/build/app/outputs/bundle/release/app-release.aab
+
+      # Diagnostics channel: publish log tails as a release body
+      # (readable via the GitHub API even when run logs are not).
+      - name: Publish diagnostics release
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          {
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "--- dex check ---"; cat /tmp/dex.txt 2>/dev/null || true
+            echo "--- install ---"; cat /tmp/install.txt 2>/dev/null || true
+            echo "--- am start (first) ---"; cat /tmp/amstart1.txt 2>/dev/null || true
+            echo "--- adb devices ---"; cat /tmp/devices.txt 2>/dev/null || true
+            echo "--- am start ---"; cat /tmp/amstart.txt 2>/dev/null || true
+            echo "--- exit info ---"; cat /tmp/exitinfo.txt 2>/dev/null || true
+            echo "--- smoke logcat (filtered) ---"; grep -iE "fatal|exception|crash|signal|tombstone|abort|androidruntime|flutter|dlopen|backtrace|ir\.hokmsara|error" /tmp/smoke.log 2>/dev/null | tail -100 || true
+            echo "--- smoke logcat (tail) ---"; tail -n 60 /tmp/smoke.log 2>/dev/null || true
+            echo "--- all dart errors ---"; grep -n "Error:" /tmp/apk-build.log 2>/dev/null | head -120 || true
+            echo "--- apk build tail ---"; tail -n 40 /tmp/apk-build.log 2>/dev/null || true
+          } > /tmp/diag.txt
+          gh release create "diag-${{ github.run_id }}" --repo "${{ github.repository }}" --title "CI diagnostics run ${{ github.run_id }}" --notes-file /tmp/diag.txt || true
+

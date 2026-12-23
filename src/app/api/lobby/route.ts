@@ -1,10 +1,15 @@
 import { requireOnlineAccess, requireUser } from "@/server/auth";
 import { lobbyAction, lobbyState } from "@/server/lobby";
+import { maybeSweep } from "@/server/sweeper";
 import { handler, readJson } from "@/server/util";
 
 export const dynamic = "force-dynamic";
 
-export const GET = handler(async (req) => lobbyState(await requireUser(req)));
+export const GET = handler(async (req) => {
+  const u = await requireUser(req);
+  await maybeSweep();
+  return lobbyState(u);
+});
 
 export const POST = handler(async (req) => {
   const u = await requireUser(req);

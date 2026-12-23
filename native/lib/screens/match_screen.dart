@@ -1,0 +1,257 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/material.dart' hide Card;
+
+import '../core/game_audio.dart';
+import '../core/models.dart';
+import '../core/shop_catalog.dart';
+import '../core/theme.dart';
+import '../game/hokm_ai.dart';
+import '../game/hokm_engine.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/game_background.dart';
+import '../widgets/table.dart';
+import 'result_screen.dart';
+import '../core/strings.dart';
+
+List<(String, String)> get _botPool => <(String, String)>[
+  (s('name_bahram'), 'av_wolf'),
+  (s('name_shirin'), 'av_owl'),
+  (s('name_arash'), 'av_bear'),
+  (s('name_niloufar'), 'av_cat'),
+  (s('name_kaveh'), 'av_lion'),
+  (s('name_mehrnaz'), 'av_eagle'),
+];
+
+/// Offline match vs 3 AI (web OfflineMatch + useOfflineMatch): human is
+/// seat 0, partner seat 2; AI turns advance on a 120ms timer with
+/// human-paced pauses between plays.
+class OfflineMatchScreen extends StatefulWidget {
+  final Me me;
+  final int handsLength; // 3 | 5 | 7
+  final AiLevel level;
+  final VoidCallback? onProfileSelf;
+
+  OfflineMatchScreen({
+    super.key,
+    required this.me,
+    required this.handsLength,
+    required this.level,
+    this.onProfileSelf,
+  });
+
+  @override
+  State<OfflineMatchScreen> createState() => _OfflineMatchScreenState();
+}
+
+class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
+  late GameState _st;
+  late List<TableSeatInfo> _seats;
+  Timer? _timer;
+  DateTime _pauseUntil = DateTime.now();
+  bool _finished = false;
+  bool _leaving = false;
+
+  List<TableSeatInfo> _makeSeats() {
+    final pool = List<(String, String)>.from(_botPool)
+      ..shuffle(Random());
+    return [
+      TableSeatInfo(
+        seat: 0,
+        name: widget.me.username,
+        avatar: widget.me.avatar,
+        frame: widget.me.frame,
+        level: widget.me.level,
+        publicId: widget.me.publicId,
+        bot: false,
+        ai: false,
+        cardBack: widget.me.cardBack.isEmpty ? 'cb_classic' : widget.me.cardBack,
+      ),
+      for (var i = 0; i < 3; i++)
+        TableSeatInfo(
+          seat: i + 1,
+          name: pool[i].$1,
+          avatar: pool[i].$2,
+          frame: 'fr_basic',
+          level: 1,
+          bot: true,
+          ai: true,
+          cardBack: 'cb_classic',
+        ),
+    ];
+  }
+
+  void _newGame() {
+    _st = createGame(widget.handsLength);
+    _seats = _makeSeats();
+    _finished = false;
+    _pauseUntil = DateTime.now().add(Duration(
+        milliseconds: 3000 + (_st.hakemReveal?.length ?? 4) * 150));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _newGame();
+    _timer = Timer.periodic(Duration(milliseconds: 120), _tick);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _tick(Timer _) {
+    if (!mounted || _finished || _leaving) return;
+    final now = DateTime.now();
+    if (now.isBefore(_pauseUntil)) return;
+    final s = _st;
+    try {
+      if (s.phase == Phase.trickDone) {
+        resolveTrick(s);
+        if (s.phase == Phase.handDone) {
+          _pauseUntil = now.add(Duration(milliseconds: 4500));
+        } else if (s.phase == Phase.matchDone) {
+          _pauseUntil = now.add(Duration(milliseconds: 2200));
+        }
+      } else if (s.phase == Phase.handDone) {
+        nextHand(s);
+        _pauseUntil = now.add(Duration(milliseconds: 2600));
+      } else if (s.phase == Phase.matchDone) {
+        _finished = true;
+      } else if (s.phase == Phase.trump) {
+        if (s.hakem == 0) return; // waiting for the player
+        chooseTrump(s, s.hakem, aiTrump(s.hands[s.hakem], widget.level));
+        _pauseUntil = now.add(Duration(milliseconds: 1800));
+      } else if (s.phase == Phase.play) {
+        if (s.turn == 0 || s.turn == -1) return;
+        playCard(s, s.turn, aiPlay(viewFor(s, s.turn), widget.level));
+        _pauseUntil = now.add(Duration(
+            milliseconds: s.phase == Phase.trickDone ? 1500 : 650));
+      } else {
+        return;
+      }
+    } catch (_) {
+      return;
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _playCard(Card c) {
+    if (_finished) return;
+    final s = _st;
+    if (s.phase != Phase.play || s.turn != 0) return;
+    try {
+      playCard(s, 0, c);
+    } catch (_) {
+      return;
+    }
+    _pauseUntil = DateTime.now().add(
+        Duration(milliseconds: s.phase == Phase.trickDone ? 1500 : 650));
+    setState(() {});
+  }
+
+  void _chooseTrump(Suit suit) {
+    final s = _st;
+    if (s.phase != Phase.trump || s.hakem != 0) return;
+    try {
+      chooseTrump(s, 0, suit);
+    } catch (_) {
+      return;
+    }
+    _pauseUntil = DateTime.now().add(Duration(milliseconds: 1800));
+    setState(() {});
+  }
+
+  Future<void> _menu() async {
+    if (_leaving || _finished) return;
+    setState(() => _leaving = true);
+    final leave = await showLeaveConfirm(context, online: false);
+    if (!mounted) return;
+    setState(() => _leaving = false);
+    if (leave && mounted) Navigator.of(context).pop();
+  }
+
+  MatchResultData _result() {
+    final s = _st;
+    return MatchResultData(
+      winnerTeam: s.winnerTeam ?? 0,
+      handsWon: List<int>.from(s.handsWon),
+      players: [
+        for (final si in _seats)
+          ResultPlayer(
+            seat: si.seat,
+            name: si.name,
+            avatar: si.avatar,
+            frame: si.frame,
+            bot: si.bot,
+            won: teamOf(si.seat) == (s.winnerTeam ?? 0),
+            levelBefore: si.level,
+            levelAfter: si.level,
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    LangScope.of(context);
+    if (_finished) {
+      return ResultScreen(
+        result: _result(),
+        offline: true,
+        you: 0,
+        onBackHome: () => Navigator.of(context).pop(),
+      );
+    }
+    final now = DateTime.now();
+    final startsIn = _pauseUntil.difference(now).inMilliseconds;
+    final feltItem = shopItemById[widget.me.tableSkin];
+    final felt = <(Color, Color)>[
+      (
+        feltItem == null
+            ? Color(0xFF1C7A52)
+            : parseHexColor(feltItem.color1),
+        feltItem == null
+            ? Color(0xFF0D4A30)
+            : parseHexColor(feltItem.color2),
+      )
+    ];
+    return BodyGradient(
+      child: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 512),
+            child: TableView(
+              you: 0,
+              game: viewFor(_st, 0),
+              seats: _seats,
+              felt2: felt,
+              tableArt: 'assets/tables/offline.webp',
+              myBack: widget.me.cardBack.isEmpty
+                  ? 'cb_classic'
+                  : widget.me.cardBack,
+              matchKey: 'offline',
+              startsInMs: startsIn,
+              onPlay: _playCard,
+              onTrump: _chooseTrump,
+              onProfile: (seat) {
+                if (seat == 0) widget.onProfileSelf?.call();
+              },
+              onMenu: _menu,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// '#rrggbb' → Color (catalog felt colors).
+Color parseHexColor(String hex) {
+  var h = hex.replaceAll('#', '');
+  if (h.length == 6) h = 'FF$h';
+  return Color(int.parse(h, radix: 16));
+}
