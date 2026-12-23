@@ -637,65 +637,97 @@ class _TableViewState extends State<TableView> {
     );
   }
 
-  /// Tricks taken by [team] this hand, as bundles of 4 mini backs in
-  /// front of one partner seat. The first bundle carries the team's
-  /// match hands-won count.
-  Widget _capturedBundles(PlayerView g, int team, String backId, bool vertical) {
+  /// Tricks taken by [team] this hand, as one small stacked pile in
+  /// front of a partner seat (reference-game style): each taken trick
+  /// is one mini back rectangle; a newly taken trick slides UNDER the
+  /// pile, shifted left by 20% of the width so a sliver of every
+  /// layer below stays visible. The top rectangle (first taken trick)
+  /// carries the count badge: tricks taken this hand (1, 2, 3...).
+  Widget _capturedPile(PlayerView g, int team, String backId) {
     final n = g.tricksWon[team];
     if (n == 0) return const SizedBox.shrink();
-    const bw = 26.0;
-    Widget bundle(int i) {
-      return SizedBox(
-        width: bw + 14,
-        height: bw * 1.42 + 6,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            for (var j = 0; j < 4; j++)
-              Positioned(
-                left: j * 4.5,
-                top: (3 - j) * 1.5,
-                child: Transform.rotate(
-                  angle: (j - 1.5) * 0.07,
-                  child: CardBack(w: bw, backId: backId),
-                ),
-              ),
-            if (i == 0)
-              Positioned.fill(
-                child: Center(
-                  child: Container(
-                    width: 27,
-                    height: 27,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0xD9000000),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: GameColors.gold, width: 1.6),
-                    ),
-                    child: Text(faNum(g.handsWon[team]),
-                        style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w900,
-                            color: GameColors.gold,
-                            height: 1)),
-                  ),
-                ),
-              ),
+    final item = shopItemById[backId];
+    final c1 = parseHex(item?.color1 ?? '#0f4c3a');
+    final c2 = parseHex(item?.color2 ?? '#062a20');
+    final acc = parseHex(item?.accent ?? '#e8c767');
+    const bw = 30.0;
+    final bh = bw * 1.42;
+    const stepX = bw * 0.20; // 20% of each lower rectangle peeks out
+    const stepY = 2.5;
+    Widget layer(bool top) {
+      return Container(
+        width: bw,
+        height: bh,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(4),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [c1, c2],
+          ),
+          border: Border.all(color: acc.withAlpha(210), width: 1.2),
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x66000000), blurRadius: 3, offset: Offset(0, 1)),
           ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(2),
+              border: Border.all(color: acc.withAlpha(140), width: 0.8),
+            ),
+            child: top
+                ? Center(
+                    child: Text('♠',
+                        style: TextStyle(
+                            fontSize: bw * 0.45,
+                            height: 1,
+                            color: acc.withAlpha(230))),
+                  )
+                : null,
+          ),
         ),
       );
     }
 
-    final bundles = [for (var i = 0; i < n; i++) bundle(i)];
-    if (vertical) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [for (final b in bundles) ...[b, const SizedBox(height: 2)]],
-      );
-    }
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [for (final b in bundles) ...[b, const SizedBox(width: 2)]],
+    return SizedBox(
+      width: bw + (n - 1) * stepX,
+      height: bh + (n - 1) * stepY,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // Deepest (newest, underneath) painted first; the first
+          // taken trick stays on top at the right.
+          for (var i = n - 1; i >= 0; i--)
+            Positioned(
+              left: (n - 1 - i) * stepX,
+              top: i * stepY,
+              child: layer(i == 0),
+            ),
+          Positioned(
+            right: -6,
+            top: -6,
+            child: Container(
+              width: 20,
+              height: 20,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: const Color(0xD9000000),
+                shape: BoxShape.circle,
+                border: Border.all(color: GameColors.gold, width: 1.4),
+              ),
+              child: Text(faNum(n),
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      color: GameColors.gold,
+                      height: 1)),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -776,22 +808,20 @@ class _TableViewState extends State<TableView> {
           // seats
           for (var r = 0; r < 4; r++) _seatAt(r, (you + r) % 4, g, myTeam, turnSeat, frac, fh, fw),
 
-          // captured bundles: opponents under the top seat, ours in
-          // front of the right partner
+          // captured trick piles: opponents under the top seat,
+          // ours in front of the right partner
           Positioned(
             left: 0,
             right: 0,
             top: 112,
             child: Center(
-              child: _capturedBundles(
-                  g, 1 - myTeam, widget.seats[(you + 2) % 4].cardBack, false),
+              child: _capturedPile(g, 1 - myTeam, widget.seats[(you + 2) % 4].cardBack),
             ),
           ),
           Positioned(
             right: 52,
             top: fh * 0.30,
-            child: _capturedBundles(
-                g, myTeam, widget.seats[(you + 1) % 4].cardBack, true),
+            child: _capturedPile(g, myTeam, widget.seats[(you + 1) % 4].cardBack),
           ),
 
           // trick center
