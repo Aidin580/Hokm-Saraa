@@ -59,20 +59,37 @@ class GameAudio {
   static void win() => _play('win');
   static void lose() => _play('lose');
 
+  static Future<void> _syncChain = Future<void>.value();
+
   /// Starts/stops the looping background music according to prefs.
-  static Future<void> syncMusic() async {
+  /// All calls are serialized through [_syncChain]: overlapping calls
+  /// (rapid music toggle off/on, a sync racing a toggle) previously
+  /// interleaved their awaited platform calls — a slow stop() from an
+  /// earlier "off" would then dispose the freshly started player,
+  /// leaving music silently dead (_musicWanted=true, _music=null)
+  /// until the next toggle. The chain runs each sync to completion.
+  static Future<void> syncMusic() {
+    _syncChain = _syncChain.then((_) => _syncMusicNow()).catchError((_) {});
+    return _syncChain;
+  }
+
+  static Future<void> _syncMusicNow() async {
     if (!musicOn || volume <= 0) {
-      await _stopMusic();
+      await _stopMusicNow();
       return;
     }
-    if (_musicWanted && _music != null) {
+    final current = _music;
+    if (current != null && _musicWanted) {
       try {
-        await _music!.setVolume(volume);
+        await current.setVolume(volume);
       } catch (_) {}
       return;
     }
+    // Also covers _musicWanted==true with _music==null (player died):
+    // fall through and start a fresh one.
+    AudioPlayer? player;
     try {
-      final player = AudioPlayer();
+      player = AudioPlayer();
       await player.setVolume(volume);
       await player.setReleaseMode(ReleaseMode.loop);
       await player.play(AssetSource('sfx/music.wav'));
@@ -80,15 +97,24 @@ class GameAudio {
       _musicWanted = true;
     } catch (_) {
       _musicWanted = false;
+      if (player != null) {
+        try {
+          await player.dispose();
+        } catch (_) {}
+      }
     }
   }
 
-  static Future<void> _stopMusic() async {
-    _musicWanted = false;
-    try {
-      await _music?.stop();
-      await _music?.dispose();
-    } catch (_) {}
+  static Future<void> _stopMusicNow() async {
+    final player = _music;
     _music = null;
+    _musicWanted = false;
+    if (player == null) return;
+    try {
+      await player.stop();
+    } catch (_) {}
+    try {
+      await player.dispose();
+    } catch (_) {}
   }
 }
