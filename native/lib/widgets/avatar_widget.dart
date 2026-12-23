@@ -2,31 +2,32 @@ import 'package:flutter/material.dart';
 
 import '../core/avatar_catalog.dart';
 
-/// Effective hole radius of each 512px frame artwork: distance from the
-/// canvas center to the nearest solid frame pixel (alpha >= 128),
-/// floored at 0.82x the center-row hole radius. Sizing by this radius
-/// puts the closest frame art exactly at the portrait's edge — the
-/// frame begins where the avatar image ends and never covers the
-/// photo (only deep-hanging tips, e.g. the sword banner's, may touch
-/// the rim by design).
+/// Effective hole radius of each 512px frame artwork, used to size
+/// the frame so its inner edge lands exactly on the portrait circle:
+/// decorative frames use their main inner-edge radius (center-row
+/// hole), which renders them smaller/tighter than the old tip-based
+/// sizing while the wreath body starts where the photo ends (only
+/// inward leaf/flame tips may touch the rim). 13_sword_banner keeps
+/// its tip-based radius because its element is designed to overlap
+/// the portrait. The simple metal rings use their exact inner radius.
 const _frameHole = <String, int>{
-  '02_arcane_purple.webp': 77,
-  '03_celestial.webp': 77,
-  '04_woodland.webp': 79,
-  '05_royal_blue.webp': 80,
-  '06_infernal.webp': 79,
-  '07_laurel.webp': 75,
-  '08_ice_crystal.webp': 74,
-  '09_arcane_energy.webp': 77,
-  '10_dragon.webp': 76,
-  '12_blossom.webp': 71,
+  '02_arcane_purple.webp': 94,
+  '03_celestial.webp': 94,
+  '04_woodland.webp': 97,
+  '05_royal_blue.webp': 88,
+  '06_infernal.webp': 97,
+  '07_laurel.webp': 92,
+  '08_ice_crystal.webp': 90,
+  '09_arcane_energy.webp': 94,
+  '10_dragon.webp': 93,
+  '12_blossom.webp': 94,
   '13_sword_banner.webp': 75,
-  '14_mage_royal.webp': 78,
-  '15_emerald.webp': 77,
-  '16_champion.webp': 77,
-  'ring_bronze.webp': 117,
-  'ring_silver.webp': 117,
-  'ring_gold.webp': 117,
+  '14_mage_royal.webp': 95,
+  '15_emerald.webp': 94,
+  '16_champion.webp': 94,
+  'ring_bronze.webp': 100,
+  'ring_silver.webp': 100,
+  'ring_gold.webp': 100,
 };
 
 /// Circular portrait only (web AvatarPortrait).
