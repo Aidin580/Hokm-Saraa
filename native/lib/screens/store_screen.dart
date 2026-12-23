@@ -227,7 +227,7 @@ class _StoreScreenState extends State<StoreScreen> {
                   physics: NeverScrollableScrollPhysics(),
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
-                  childAspectRatio: 0.76,
+                  childAspectRatio: 0.66,
                   children: [
                     for (final item in _items) _itemCard(item),
                   ],
@@ -407,7 +407,7 @@ class _StoreScreenState extends State<StoreScreen> {
             child: Column(
               children: [
                 Container(
-                  height: 118,
+                  height: 132,
                   decoration: BoxDecoration(
                     gradient: RadialGradient(
                       center: Alignment(0, -0.1),
@@ -434,7 +434,7 @@ class _StoreScreenState extends State<StoreScreen> {
                           ),
                         ),
                       ),
-                      Center(child: ItemPreview(item: item, size: 92)),
+                      Center(child: ItemPreview(item: item, size: 74)),
                       PositionedDirectional(
                         top: 9,
                         start: 9,
