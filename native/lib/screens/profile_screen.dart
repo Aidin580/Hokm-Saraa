@@ -118,11 +118,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // Web ProfileModal: a centered popup floating over the page with a
     // dim barrier (tap outside to dismiss), panel hugging its content —
     // never a full-screen page with its own background.
-    return GestureDetector(
-      onTap: () => Navigator.of(context).pop(),
-      child: Container(
-        color: Color(0xB3000000), // black/70 barrier
-        alignment: Alignment.center,
+    // Dialog-route popup (opened from _openProfile): the route owns
+    // the barrier dim + tap-outside dismissal; build only the panel.
+    return Align(
+      alignment: Alignment.center,
+      child: Padding(
         padding: EdgeInsets.all(16),
         child: ConstrainedBox(
           constraints: BoxConstraints(

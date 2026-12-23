@@ -140,14 +140,31 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _open(Widget screen) => _nav(screen);
 
   void _openProfile(int publicId) {
-    _open(ProfileScreen(
-      api: widget.api,
-      publicId: publicId,
-      me: _me,
-      onMeChanged: (m) {
-        if (mounted) setState(() => _me = m);
+    // Real popup over the page (not a page route): the content behind
+    // stays visible under a slight dim; tap outside dismisses.
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'profile',
+      barrierColor: const Color(0x33000000),
+      transitionDuration: const Duration(milliseconds: 280),
+      transitionBuilder: (ctx, anim, _, child) {
+        final curved =
+            CurvedAnimation(parent: anim, curve: Cubic(0.2, 0.9, 0.3, 1.2));
+        return Opacity(
+          opacity: anim.value.clamp(0, 1),
+          child: Transform.scale(scale: 0.85 + 0.15 * curved.value, child: child),
+        );
       },
-    ));
+      pageBuilder: (ctx, _, __) => ProfileScreen(
+        api: widget.api,
+        publicId: publicId,
+        me: _me,
+        onMeChanged: (m) {
+          if (mounted) setState(() => _me = m);
+        },
+      ),
+    );
   }
 
   Future<void> _joinLobbyById(int lobbyId) async {
