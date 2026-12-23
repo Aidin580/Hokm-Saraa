@@ -128,9 +128,15 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
         _pauseUntil = now.add(Duration(milliseconds: 1800));
       } else if (s.phase == Phase.play) {
         if (s.turn == 0 || s.turn == -1) return;
-        playCard(s, s.turn, aiPlay(viewFor(s, s.turn), widget.level));
+        final botCard = aiPlay(viewFor(s, s.turn), widget.level);
+        playCard(s, s.turn, botCard);
+        // Cooldown between plays so cards never land
+        // back-to-back; a played trump gets extra airtime
+        // for its burst/shake effect.
         _pauseUntil = now.add(Duration(
-            milliseconds: s.phase == Phase.trickDone ? 1500 : 650));
+            milliseconds: s.phase == Phase.trickDone
+                ? 1700
+                : (botCard.s == s.trump ? 1150 : 950)));
       } else {
         return;
       }
@@ -149,8 +155,10 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
     } catch (_) {
       return;
     }
-    _pauseUntil = DateTime.now().add(
-        Duration(milliseconds: s.phase == Phase.trickDone ? 1500 : 650));
+    _pauseUntil = DateTime.now().add(Duration(
+        milliseconds: s.phase == Phase.trickDone
+            ? 1700
+            : (c.s == s.trump ? 1150 : 950)));
     setState(() {});
   }
 

@@ -489,19 +489,6 @@ class _TableViewState extends State<TableView> {
                 child: _chatButton(cw),
               ),
 
-            // ---- trump selection: full-screen dim + diamond picker
-            // (reference-game pattern), centered over the table ----
-            if (trumpPick)
-              Positioned.fill(
-                child: _TrumpPickerOverlay(
-                  reduceFx: reduceFx,
-                  onTrump: (suit) {
-                    GameAudio.click();
-                    widget.onTrump(suit);
-                  },
-                ),
-              ),
-
             // ---- hand result: full-screen dim + ribbon banner ----
             if (g.phase == Phase.handDone && g.handResult != null)
               Positioned.fill(
@@ -764,7 +751,12 @@ class _TableViewState extends State<TableView> {
     String? trumpShakeKey;
     if (g.trump != null) {
       for (final p in g.trick) {
-        if (p.card.s == g.trump) trumpShakeKey = '${g.handNo}-${p.card.id}';
+        if (p.card.s == g.trump) {
+          // Only the trick's FIRST trump shakes the table (once),
+          // not every trump played into the trick.
+          trumpShakeKey = '${g.handNo}-${p.card.id}';
+          break;
+        }
       }
     }
 
@@ -926,7 +918,8 @@ class _TableViewState extends State<TableView> {
                             cx: cdx * 220,
                             cy: cdy * 220,
                             themeId: widget.seats[p.seat].cardBack,
-                            isTrump: g.trump != null && p.card.s == g.trump,
+                            // Burst/pulse only on the trick's first trump.
+                            isTrump: trumpShakeKey == '${g.handNo}-${p.card.id}',
                             reduceFx: reduceFx,
                           ),
                         );
@@ -945,6 +938,22 @@ class _TableViewState extends State<TableView> {
               right: 0,
               top: fh * 0.44,
               child: Center(child: _waitingPill()),
+            ),
+
+          // Trump selection: dim + diamond picker over the FELT
+          // only. The player's hand sits below the felt and must
+          // stay bright so they can read their suits while
+          // choosing (this overlay used to be full-screen and
+          // darkened the hand too).
+          if (trumpPick)
+            Positioned.fill(
+              child: _TrumpPickerOverlay(
+                reduceFx: reduceFx,
+                onTrump: (suit) {
+                  GameAudio.click();
+                  widget.onTrump(suit);
+                },
+              ),
             ),
 
         ],
@@ -1299,21 +1308,21 @@ class _TrumpBurstPainter extends CustomPainter {
     final fade = (1 - t).clamp(0.0, 1.0);
     if (fade <= 0) return;
     final c = Offset(size.width / 2, size.height / 2);
-    final maxR = math.max(size.width, size.height) * 0.95;
+    final maxR = math.max(size.width, size.height) * 0.62;
     final ring = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1 + 3 * fade
-      ..color = Color(0xFFE8C767).withAlpha((230 * fade).round());
+      ..color = Color(0xFFE8C767).withAlpha((190 * fade).round());
     canvas.drawCircle(c, maxR * (0.45 + 0.55 * t), ring);
     final ray = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round
-      ..color = Color(0xFFFFD98A).withAlpha((220 * fade).round());
-    for (var i = 0; i < 12; i++) {
-      final a = i * math.pi / 6 + t * 0.6;
+      ..color = Color(0xFFFFD98A).withAlpha((170 * fade).round());
+    for (var i = 0; i < 8; i++) {
+      final a = i * math.pi / 4 + t * 0.6;
       final r1 = maxR * (0.55 + 0.35 * t);
-      final r2 = r1 + maxR * 0.22 * fade;
+      final r2 = r1 + maxR * 0.14 * fade;
       canvas.drawLine(
         Offset(c.dx + r1 * math.cos(a), c.dy + r1 * math.sin(a)),
         Offset(c.dx + r2 * math.cos(a), c.dy + r2 * math.sin(a)),
@@ -1720,7 +1729,6 @@ class _TrumpTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
-    final red = isRedSuit(suit);
     final tile = GestureDetector(
       onTap: onTap,
       child: Transform.rotate(
@@ -1730,14 +1738,15 @@ class _TrumpTile extends StatelessWidget {
           height: size,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(size * 0.18),
-            gradient: LinearGradient(
+            // Cream tile so the suit pip (natural red/black)
+            // stays readable — the old dark tiles made the
+            // pips vanish (dark on dark).
+            gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: red
-                  ? const [Color(0xFF8E2434), Color(0xFF571222)]
-                  : const [Color(0xFF3A3560), Color(0xFF1D1A3A)],
+              colors: [Color(0xFFF7ECD2), Color(0xFFE9D29B)],
             ),
-            border: Border.all(color: GameColors.gold, width: 2),
+            border: Border.all(color: const Color(0xFF8A6D2F), width: 2),
             boxShadow: const [
               BoxShadow(
                   color: Color(0x80000000),

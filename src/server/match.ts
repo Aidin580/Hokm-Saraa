@@ -23,7 +23,7 @@ const SPEED = Math.max(1, Number(process.env.HOKM_TEST_SPEED) || 1);
 const T = (ms: number) => Math.round(ms / SPEED);
 export const TURN_MS = T(15000);
 export const DISCONNECT_MS = T(10000);
-const STEP_MS = T(650);
+const STEP_MS = T(800); // calm pacing between automated steps
 const TRICK_MS = T(1500);
 const HAND_MS = T(4500);
 const DEAL_MS = T(2600);
