@@ -211,9 +211,9 @@ export function Home() {
 
   return (
     <div className="anim-fade mx-auto flex h-dvh w-full max-w-lg flex-col p-4">
-      <header className="grid grid-cols-[88px_1fr] items-start gap-x-3 gap-y-3">
+      <header className="grid grid-cols-[104px_1fr] items-start gap-x-4 gap-y-3">
         <button onClick={() => profile(me.publicId)} aria-label={me.username} className="mt-2 block justify-self-center rounded-full">
-          <Avatar avatar={me.avatar} frame={me.frame} size={76} />
+          <Avatar avatar={me.avatar} frame={me.frame} size={88} />
         </button>
 
         <div className="min-w-0 space-y-1.5 self-center">
@@ -237,7 +237,7 @@ export function Home() {
             <span className="chip !py-0 font-bold text-[var(--gold)]">
               {t("level")} {n(me.level)}
             </span>
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/20 ring-1 ring-inset ring-white/25">
+            <div className="h-2 w-28 overflow-hidden rounded-full bg-white/20 ring-1 ring-inset ring-white/25">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-[#e8c767] to-[#f3d77c]"
                 style={{ width: `${pct}%`, transition: "width .6s" }}
