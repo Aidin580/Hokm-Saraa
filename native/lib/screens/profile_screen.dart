@@ -177,7 +177,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             GestureDetector(
               onTap: isSelf ? _openInventory : null,
-              child: AvatarWidget(avatar: p.avatar, frame: p.frame, size: 96),
+              child: AvatarWidget(avatar: p.avatar, frame: p.frame, size: 76),
             ),
             if (isSelf) ...[
               SizedBox(height: 16),

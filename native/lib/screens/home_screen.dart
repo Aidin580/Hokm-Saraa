@@ -448,13 +448,13 @@ class _HomeScreenState extends State<HomeScreen>
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // avatar column (88px)
+            // avatar column (56px)
             GestureDetector(
               onTap: () => _openProfile(_me.publicId),
               child: Padding(
                 padding: EdgeInsets.only(top: 8),
                 child: AvatarWidget(
-                    avatar: _me.avatar, frame: _me.frame, size: 76),
+                    avatar: _me.avatar, frame: _me.frame, size: 56),
               ),
             ),
             SizedBox(width: 12),
