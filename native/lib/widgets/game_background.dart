@@ -29,7 +29,7 @@ class GameBackground extends StatelessWidget {
           'assets/art/bg-coffeehouse.jpg',
           fit: BoxFit.cover,
           cacheWidth: cw,
-          filterQuality: FilterQuality.medium,
+          filterQuality: FilterQuality.high,
           gaplessPlayback: true,
           errorBuilder: (_, __, ___) => const ColoredBox(color: GameColors.bg),
         ),
