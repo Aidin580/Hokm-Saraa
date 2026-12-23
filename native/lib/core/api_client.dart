@@ -148,7 +148,7 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>> getJson(String path,
-      {Duration timeout = Duration(seconds: 30)}) async {
+      {Duration timeout = const Duration(seconds: 30)}) async {
     final res = await _send(
         (client) =>
             client.get(Uri.parse('$baseUrl$path'), headers: _headers()),
@@ -158,7 +158,7 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>> postJson(String path, Map<String, dynamic> body,
-      {Duration timeout = Duration(seconds: 30)}) async {
+      {Duration timeout = const Duration(seconds: 30)}) async {
     final res = await _send(
         (client) => client.post(Uri.parse('$baseUrl$path'),
             headers: _headers(), body: jsonEncode(body)),
@@ -169,7 +169,7 @@ class ApiClient {
 
   Future<Map<String, dynamic>> patchJson(
       String path, Map<String, dynamic> body,
-      {Duration timeout = Duration(seconds: 30)}) async {
+      {Duration timeout = const Duration(seconds: 30)}) async {
     final res = await _send(
         (client) => client.patch(Uri.parse('$baseUrl$path'),
             headers: _headers(), body: jsonEncode(body)),

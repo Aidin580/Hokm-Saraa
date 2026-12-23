@@ -14,7 +14,7 @@ class AppLang {
   static Future<void> init(SharedPreferences prefs) async {
     _prefs = prefs;
     final v = prefs.getString('hs_lang');
-    if (v == 'en' || v == 'fa') notifier.value = v;
+    if (v == 'en' || v == 'fa') notifier.value = v!;
   }
 
   static Future<void> set(String v) async {

@@ -60,7 +60,7 @@ ThemeData buildGameTheme() {
     // the app-wide DefaultTextStyle, every Text without an explicit
     // color rendered RED on device.)
     textTheme: Typography.material2021()
-        .englishLike2021
+        .white
         .apply(
           bodyColor: GameColors.textMain,
           displayColor: GameColors.textMain,

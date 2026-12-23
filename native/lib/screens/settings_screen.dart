@@ -291,7 +291,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final free = _me.nameChangeFree;
     final statusText = free
         ? s('free_rename_avail')
-        : sf('cost_coins', [faNum(_me.nameChangeCost)])
+        : sf('cost_coins', [faNum(_me.nameChangeCost)]) +
             '${_me.nameChangeNextFreeAt != null ? ' · تغییر رایگان بعدی: ${faDateTime(parseServerDate(_me.nameChangeNextFreeAt) ?? DateTime.now().toUtc())}' : ''}';
     final canChange = _nameCtrl.text.trim().length >= 3;
     return _section(

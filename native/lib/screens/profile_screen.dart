@@ -582,7 +582,7 @@ class _MatchHistoryState extends State<_MatchHistory> {
                           SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              sf('hands_n', [faNum(it.length)])
+                              sf('hands_n', [faNum(it.length)]) +
                               '${it.mine != null && it.theirs != null ? ' · ${faNum(it.mine!)}–${faNum(it.theirs!)}' : ''}'
                               '${it.left ? ' · ترک زودهنگام' : ''}',
                               style: TextStyle(

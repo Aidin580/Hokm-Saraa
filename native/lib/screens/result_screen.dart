@@ -406,7 +406,7 @@ class _ResultScreenState extends State<ResultScreen>
                   ],
                 ),
                 Text(
-                  sf('level_n', [faNum(p.levelAfter)])
+                  sf('level_n', [faNum(p.levelAfter)]) +
                   '${p.levelAfter > p.levelBefore ? '  ⬆ ارتقای سطح!' : ''}',
                   style: TextStyle(
                     fontSize: 11,

@@ -1,5 +1,7 @@
 /// Avatar/frame asset mapping, copied from web src/components/ui.tsx.
 
+import 'strings.dart';
+
 const avatarFiles = <String, String>{
   'av_fox': '01.webp',
   'av_cat': '02.webp',
@@ -48,7 +50,6 @@ String? frameAsset(String frameId) {
   return f == null ? null : 'assets/frames/$f';
 }
 
-import 'strings.dart';
 
 class FreeAvatar {
   final String id;

@@ -356,7 +356,7 @@ class GameButton extends StatefulWidget {
     required this.child,
     required this.onPressed,
     this.variant = GameBtnVariant.gold,
-    this.padding = EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+    this.padding = const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
     this.minHeight = 48,
     this.fontSize = 16,
     this.expand = false,
@@ -367,7 +367,7 @@ class GameButton extends StatefulWidget {
     required VoidCallback? onPressed,
     required Widget child,
     EdgeInsetsGeometry padding =
-        EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
     double minHeight = 48,
     double fontSize = 16,
     bool expand = false,
@@ -387,7 +387,7 @@ class GameButton extends StatefulWidget {
     required VoidCallback? onPressed,
     required Widget child,
     EdgeInsetsGeometry padding =
-        EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
     double minHeight = 48,
     double fontSize = 16,
     bool expand = false,
@@ -407,7 +407,7 @@ class GameButton extends StatefulWidget {
     required VoidCallback? onPressed,
     required Widget child,
     EdgeInsetsGeometry padding =
-        EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
     double minHeight = 48,
     double fontSize = 16,
     bool expand = false,
@@ -427,7 +427,7 @@ class GameButton extends StatefulWidget {
     required VoidCallback? onPressed,
     required Widget child,
     EdgeInsetsGeometry padding =
-        EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
     double minHeight = 48,
     double fontSize = 16,
     bool expand = false,
@@ -788,7 +788,7 @@ class GameChip extends StatelessWidget {
   GameChip({
     super.key,
     required this.child,
-    this.padding = EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
     this.onTap,
   });
 
@@ -824,7 +824,7 @@ class CoinsChip extends StatelessWidget {
     this.coinSize = 16,
     this.fontSize = 14,
     this.fontWeight = FontWeight.w800,
-    this.padding = EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
   });
 
   @override
@@ -1119,7 +1119,7 @@ class ToggleSwitch extends StatelessWidget {
 /// Web Spinner (32px gold arc on white/20 track).
 class GameSpinner extends StatelessWidget {
   final double size;
-  GameSpinner({super.key, this.size = 32});
+  const GameSpinner({super.key, this.size = 32});
 
   @override
   Widget build(BuildContext context) {
@@ -1312,7 +1312,7 @@ Future<T?> showGameModal<T>(
 /// gold focus border. Counter hidden (web has none).
 InputDecoration gameInputDecoration(
   String hint, {
-  EdgeInsetsGeometry padding = EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+  EdgeInsetsGeometry padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
 }) {
   OutlineInputBorder border(Color c) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
@@ -1392,7 +1392,7 @@ class DashedFrame extends StatelessWidget {
     super.key,
     required this.child,
     this.radius = 18,
-    this.color = Color(0x4DFFFFFF),
+    this.color = const Color(0x4DFFFFFF),
   });
 
   @override
