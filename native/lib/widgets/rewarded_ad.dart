@@ -268,11 +268,14 @@ class RewardedAdGoldButton extends StatelessWidget {
 /// when the host becomes visible again.
 final adRouteObserver = RouteObserver<ModalRoute<dynamic>>();
 
-/// Banner slot (Tapsell Plus standard banner 320x50): shows the
-/// banner at the bottom of the screen, [bottomOffset] logical pixels
-/// above the bottom (e.g. above the Home tab bar), and reserves 58dp
-/// in the scroll content while filled so the last items can scroll
-/// clear of it. Collapses to nothing when no ad is filled.
+/// Banner slot (Tapsell Plus standard banner 320x50): the native
+/// banner is anchored at the bottom of the screen ([bottomOffset]
+/// logical pixels above the bottom edge, on top of the system
+/// inset), and this widget reserves a 58dp strip wherever it is
+/// placed in the layout while filled. Place it as the LAST element
+/// (below the Home tab bar / as the ScreenScaffold footer) so the
+/// strip pushes content up instead of the banner overlapping it.
+/// Collapses to nothing when no ad is filled.
 class BannerAdSlot extends StatefulWidget {
   final double bottomOffset;
 

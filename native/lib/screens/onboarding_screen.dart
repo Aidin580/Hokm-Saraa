@@ -190,7 +190,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       Image.asset(
                         'assets/art/logo.webp',
                         width: 120,
-                        filterQuality: FilterQuality.medium,
+                        filterQuality: FilterQuality.high,
                         errorBuilder: (_, __, ___) => SizedBox.shrink(),
                       ),
                       SizedBox.shrink(),

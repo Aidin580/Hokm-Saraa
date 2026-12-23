@@ -59,7 +59,7 @@ class AvatarPortrait extends StatelessWidget {
           width: size,
           height: size,
           fit: BoxFit.cover,
-          filterQuality: FilterQuality.medium,
+          filterQuality: FilterQuality.high,
           key: ValueKey(file),
           errorBuilder: (_, __, ___) => const Icon(Icons.person,
               color: Color(0xFFECBF62)),
@@ -110,7 +110,7 @@ class _FrameImage extends StatelessWidget {
         width: w,
         height: w,
         fit: BoxFit.contain,
-        filterQuality: FilterQuality.medium,
+        filterQuality: FilterQuality.high,
         errorBuilder: (_, __, ___) => Container(
           width: size * 1.08,
           height: size * 1.08,

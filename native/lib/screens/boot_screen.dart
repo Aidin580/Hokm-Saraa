@@ -241,7 +241,7 @@ class _BootScreenState extends State<BootScreen> {
             'assets/art/bg-coffeehouse.jpg',
             fit: BoxFit.cover,
             cacheWidth: cw,
-            filterQuality: FilterQuality.medium,
+            filterQuality: FilterQuality.high,
             gaplessPlayback: true,
             errorBuilder: (_, __, ___) =>
                 ColoredBox(color: GameColors.bg),
@@ -536,7 +536,7 @@ class _LogoIn extends StatelessWidget {
       child: Image.asset(
         'assets/art/logo.webp',
         width: 300,
-        filterQuality: FilterQuality.medium,
+        filterQuality: FilterQuality.high,
         errorBuilder: (_, __, ___) => SizedBox.shrink(),
       ),
     );

@@ -282,7 +282,7 @@ class _TableViewState extends State<TableView> {
                 child: Image.asset(
                   widget.tableArt!,
                   fit: BoxFit.cover,
-                  filterQuality: FilterQuality.medium,
+                  filterQuality: FilterQuality.high,
                   errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                 ),
               ),

@@ -397,16 +397,19 @@ class _HomeScreenState extends State<HomeScreen>
                                     ),
                                   ),
                                 ],
-                                // Banner overlay sits above the tab bar
-                                // (bottomOffset) and reserves scroll
-                                // space at the end while filled.
-                                BannerAdSlot(bottomOffset: 68),
                               ],
                             ),
                           ),
                         ),
                       ),
                       _bottomNav(),
+                      // Anchored banner strip BELOW the tab bar: as
+                      // the last column child it reserves its 58dp
+                      // here while filled, pushing tabs/content up;
+                      // the native banner (bottom margin = system
+                      // inset + 16dp outer padding) fills the strip
+                      // with zero overlap.
+                      BannerAdSlot(bottomOffset: 16),
                     ],
                   ),
                 ),
@@ -429,14 +432,19 @@ class _HomeScreenState extends State<HomeScreen>
   Widget _floatingLogo() {
     return AnimatedBuilder(
       animation: _floatCtrl,
-      builder: (_, child) {
+      builder: (context, child) {
         final t = Curves.easeInOut.transform(_floatCtrl.value);
-        return Transform.translate(offset: Offset(0, -6 * t), child: child);
+        // Snap the float offset to whole physical pixels: fractional
+        // offsets resampled the detailed logo every frame, which
+        // read as grainy shimmer while it drifted up/down.
+        final dpr = MediaQuery.of(context).devicePixelRatio;
+        final dy = (-6 * t * dpr).round() / dpr;
+        return Transform.translate(offset: Offset(0, dy), child: child);
       },
       child: Image.asset(
         'assets/art/logo.webp',
         width: 270,
-        filterQuality: FilterQuality.medium,
+        filterQuality: FilterQuality.high,
         errorBuilder: (_, __, ___) => SizedBox.shrink(),
       ),
     );
@@ -452,8 +460,9 @@ class _HomeScreenState extends State<HomeScreen>
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // avatar column (80px; wider gap + fixed-width level bar
-            // below shift the texts toward the left, freeing room)
+            // avatar column (80px; the gap before the texts leaves
+            // them breathing room next to the avatar, and the level
+            // bar below flexes all the way to the left edge)
             GestureDetector(
               onTap: () => _openProfile(_me.publicId),
               child: Padding(
@@ -462,10 +471,11 @@ class _HomeScreenState extends State<HomeScreen>
                     avatar: _me.avatar, frame: _me.frame, size: 80),
               ),
             ),
-            SizedBox(width: 16),
+            SizedBox(width: 22),
             Expanded(
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 6),
+                // texts nudged left (wider gap above) and up 3px
+                padding: EdgeInsets.fromLTRB(0, 3, 0, 6),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -536,8 +546,7 @@ class _HomeScreenState extends State<HomeScreen>
                                   color: GameColors.gold)),
                         ),
                         SizedBox(width: 8),
-                        SizedBox(
-                          width: 112,
+                        Expanded(
                           child: Container(
                             height: 8,
                             decoration: BoxDecoration(

@@ -10,7 +10,6 @@ import '../core/theme.dart';
 import '../widgets/avatar_widget.dart';
 import '../widgets/game_background.dart';
 import '../widgets/game_cards.dart';
-import '../widgets/rewarded_ad.dart';
 import '../widgets/ui_kit.dart';
 import '../core/strings.dart';
 
@@ -244,7 +243,8 @@ class _StoreScreenState extends State<StoreScreen> {
                     mainAxisExtent: _stageHeightFor(_type) + 124,
                   ),
                   itemCount: _items.length,
-                  itemBuilder: (context, i) => _itemCard(_items[i]),
+                  itemBuilder: (context, i) =>
+                      RepaintBoundary(child: _itemCard(_items[i])),
                 ),
               ],
               if (_tab == 'packs') ...[
@@ -258,7 +258,7 @@ class _StoreScreenState extends State<StoreScreen> {
                   childAspectRatio: 1.0,
                   children: [
                     for (var i = 0; i < coinPacks.length; i++)
-                      _packCard(coinPacks[i], i),
+                      RepaintBoundary(child: _packCard(coinPacks[i], i)),
                   ],
                 ),
                 SizedBox(height: 12),
@@ -269,14 +269,13 @@ class _StoreScreenState extends State<StoreScreen> {
               if (_tab == 'bundles') ...[
                 SizedBox(height: 12),
                 for (final b in catalog.where((i) => i.type == 'bundle')) ...[
-                  _bundleCard(b),
+                  RepaintBoundary(child: _bundleCard(b)),
                   SizedBox(height: 12),
                 ],
                 Text(s('paymentsOff'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: Color(0x80FFFFFF))),
               ],
-              BannerAdSlot(),
             ],
           ),
         ),
