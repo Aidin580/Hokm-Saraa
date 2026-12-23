@@ -11,7 +11,7 @@ export const ToastCtx = createContext<(msg: string, kind?: "ok" | "err" | "ad") 
 export const useToast = () => useContext(ToastCtx);
 
 /** Bump when an avatar/frame image is replaced under the same file name, so browsers drop their cached copy. */
-const ASSET_VERSION = 7;
+const ASSET_VERSION = 8;
 const AVATAR_IMAGES: Record<string, string> = {
   av_fox: "01.webp", av_cat: "02.webp", av_owl: "03.webp", av_bear: "04.webp",
   av_wolf: "05.webp", av_lion: "06.webp", av_eagle: "07.webp", av_tiger: "08.webp",
