@@ -84,7 +84,7 @@ const catalog = <ShopItem>[
   ShopItem(id: 'fr_ice', type: _fr, fa: 'کریستال یخی',  en: 'Ice Crystal',price: 2800, rarity: 'rare'),
   ShopItem(id: 'fr_dragon', type: _fr, fa: 'اژدها',  en: 'Dragon',price: 3500, rarity: 'epic'),
   ShopItem(id: 'fr_mage', type: _fr, fa: 'جادوگر',  en: 'Mage',price: 3000, rarity: 'rare'),
-  ShopItem(id: 'cb_classic', type: _cb, fa: 'زمرد سلطنتی',  en: 'Emerald Royal',price: 0, free: true, color1: '#0f4c3a', color2: '#062a20', accent: '#e8c767'),
+  ShopItem(id: 'cb_classic', type: _cb, fa: 'ساده',  en: 'Plain',price: 0, free: true, color1: '#0f4c3a', color2: '#062a20', accent: '#e8c767'),
   ShopItem(id: 'cb_royal', type: _cb, fa: 'سرخ شاهی',  en: 'Royal Crimson',price: 800, rarity: 'rare', color1: '#7f1d1d', color2: '#2a0a0a', accent: '#fcd34d'),
   ShopItem(id: 'cb_persian', type: _cb, fa: 'نگارستان',  en: 'Persian Miniature',price: 1200, rarity: 'rare', color1: '#1e3a8a', color2: '#0b1739', accent: '#67e8f9'),
   ShopItem(id: 'cb_midnight', type: _cb, fa: 'کهکشان',  en: 'Nebula',price: 1500, rarity: 'rare', color1: '#1e1b4b', color2: '#020617', accent: '#c4b5fd'),

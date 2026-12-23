@@ -14,14 +14,107 @@ import '../core/strings.dart';
 bool isRedSuit(Suit s) => s == Suit.h || s == Suit.d;
 
 Widget suitIcon(Suit suit, double size) {
-  return Text(
-    suitGlyph(suit),
-    style: TextStyle(
-      fontSize: size,
-      height: 1,
-      color: isRedSuit(suit) ? Color(0xFFC3202B) : Color(0xFF111111),
-    ),
-  );
+  return _SuitShape(
+      suit, size, isRedSuit(suit) ? Color(0xFFC3202B) : Color(0xFF111111));
+}
+
+/// Vector suit pip (heart/spade/club/diamond paths). Text glyphs are
+/// avoided on purpose: Android renders the ♥/♦/♣ codepoints as
+/// multicolor emoji at unpredictable sizes, which destroyed pip
+/// placement/size consistency across ranks and screens.
+class _SuitShape extends StatelessWidget {
+  final Suit suit;
+  final double size;
+  final Color color;
+
+  const _SuitShape(this.suit, this.size, this.color);
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(painter: _SuitPainter(suit, color)),
+    );
+  }
+}
+
+class _SuitPainter extends CustomPainter {
+  final Suit suit;
+  final Color color;
+
+  const _SuitPainter(this.suit, this.color);
+
+  Path _heartPath(double w, double h) {
+    final u = w / 100, v = h / 100;
+    final p = Path();
+    p.moveTo(50 * u, 88 * v);
+    p.cubicTo(22 * u, 64 * v, 7 * u, 46 * v, 7 * u, 29 * v);
+    p.cubicTo(7 * u, 13 * v, 19 * u, 5 * v, 31 * u, 5 * v);
+    p.cubicTo(38 * u, 5 * v, 45 * u, 12 * v, 50 * u, 22 * v);
+    p.cubicTo(55 * u, 12 * v, 62 * u, 5 * v, 69 * u, 5 * v);
+    p.cubicTo(81 * u, 5 * v, 93 * u, 13 * v, 93 * u, 29 * v);
+    p.cubicTo(93 * u, 46 * v, 78 * u, 64 * v, 50 * u, 88 * v);
+    p.close();
+    return p;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+    final w = size.width, h = size.height;
+    final u = w / 100, v = h / 100;
+    switch (suit) {
+      case Suit.d:
+        final p = Path()
+          ..moveTo(50 * u, 5 * v)
+          ..lineTo(85 * u, 50 * v)
+          ..lineTo(50 * u, 95 * v)
+          ..lineTo(15 * u, 50 * v)
+          ..close();
+        canvas.drawPath(p, paint);
+      case Suit.h:
+        canvas.drawPath(_heartPath(w, h), paint);
+      case Suit.s:
+        canvas.save();
+        canvas.translate(w / 2, h / 2);
+        canvas.scale(1, -1);
+        canvas.translate(-w / 2, -h / 2);
+        canvas.drawPath(_heartPath(w, h), paint);
+        canvas.restore();
+        final stem = Path()
+          ..moveTo(43 * u, 72 * v)
+          ..lineTo(57 * u, 72 * v)
+          ..lineTo(63 * u, 95 * v)
+          ..lineTo(37 * u, 95 * v)
+          ..close();
+        canvas.drawPath(stem, paint);
+      case Suit.c:
+        for (final (cx, cy, r) in [
+          (50.0, 30.0, 16.0),
+          (31.0, 59.0, 16.0),
+          (69.0, 59.0, 16.0),
+          (50.0, 57.0, 15.0),
+        ]) {
+          canvas.drawOval(
+              Rect.fromCircle(center: Offset(cx * u, cy * v), radius: r * u),
+              paint);
+        }
+        final stem = Path()
+          ..moveTo(44 * u, 60 * v)
+          ..lineTo(56 * u, 60 * v)
+          ..lineTo(62 * u, 96 * v)
+          ..lineTo(38 * u, 96 * v)
+          ..close();
+        canvas.drawPath(stem, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SuitPainter old) =>
+      old.suit != suit || old.color != color;
 }
 
 /// Trump tile icon in the top bar (SuitIcon 26; '?' when none).
@@ -75,13 +168,17 @@ class CardBack extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(9),
-        child: Image.asset(
-          'assets/cardbacks/$backId.webp',
-          width: w,
-          height: h,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _vectorBack(acc),
-        ),
+        // Plain default deck for new players: simple vector back
+        // with no artwork until a card theme is bought/equipped.
+        child: backId == 'cb_classic'
+            ? _vectorBack(acc)
+            : Image.asset(
+                'assets/cardbacks/$backId.webp',
+                width: w,
+                height: h,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _vectorBack(acc),
+              ),
       ),
     );
   }
@@ -110,12 +207,13 @@ class CardBack extends StatelessWidget {
               ),
             ),
           ),
-          Positioned.fill(
-            child: CustomPaint(
-              painter: _DiagonalSheenPainter(),
-              child: SizedBox.expand(),
+          if (backId != 'cb_classic')
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _DiagonalSheenPainter(),
+                child: SizedBox.expand(),
+              ),
             ),
-          ),
           // ::before inner accent border
           Positioned.fill(
             child: Padding(
@@ -132,19 +230,8 @@ class CardBack extends StatelessWidget {
           ),
           // ::after spade
           Center(
-            child: Text('♠',
-                style: TextStyle(
-                  fontSize: w * (royal ? 0.55 : 0.5),
-                  height: 1,
-                  color: acc.withAlpha(230),
-                  shadows: royal
-                      ? [
-                          Shadow(
-                              color: acc.withAlpha(255),
-                              blurRadius: 6),
-                        ]
-                      : null,
-                )),
+            child: _SuitShape(
+                Suit.s, w * (royal ? 0.52 : 0.48), acc.withAlpha(230)),
           ),
         ],
       ),
@@ -213,7 +300,7 @@ class CardFace extends StatelessWidget {
 
   /// Standard pip arrangements for ranks 2-10 (x, y fractions of the
   /// card; third = bottom-half pips rotated 180 degrees).
-  Widget _pipGrid(int r, String glyph, Color color, double w, double h) {
+  Widget _pipGrid(int r, Suit suit, Color color, double w, double h) {
     const layouts = <int, List<(double, double, bool)>>{
       2: [(0.5, 0.20, false), (0.5, 0.80, true)],
       3: [(0.5, 0.20, false), (0.5, 0.50, false), (0.5, 0.80, true)],
@@ -277,9 +364,7 @@ class CardFace extends StatelessWidget {
               child: Transform.rotate(
                 angle: flip ? 3.14159 : 0,
                 child: Center(
-                  child: Text(glyph,
-                      style: TextStyle(
-                          fontSize: ps * 0.86, height: 1, color: color)),
+                  child: _SuitShape(suit, ps * 0.95, color),
                 ),
               ),
             ),
@@ -295,9 +380,14 @@ class CardFace extends StatelessWidget {
     final red = isRedSuit(card.s);
     final color = red ? Color(0xFFC3202B) : Color(0xFF111111);
     final rank = _rankLabel(card.r);
-    final glyph = suitGlyph(card.s);
     final themeItem = themeId == null ? null : shopItemById[themeId];
-    final acc = themeItem == null ? null : parseHex(themeItem.accent);
+    // cb_classic is the plain default deck every new player starts
+    // with: no plate artwork and no accent tint/border — just a
+    // clean white front until a card theme is bought/equipped.
+    final isPlainDefault = themeId == 'cb_classic';
+    final acc = themeItem == null || isPlainDefault
+        ? null
+        : parseHex(themeItem.accent);
     final face = card.r >= 11 && card.r <= 13;
     const serif = 'Georgia';
 
@@ -306,17 +396,13 @@ class CardFace extends StatelessWidget {
           children: [
             Text(rank,
                 style: TextStyle(
-                    fontSize: w * 0.3,
+                    fontSize: w * 0.21,
                     height: 1,
                     fontWeight: FontWeight.w800,
                     fontFamily: serif,
                     color: color)),
-            SizedBox(height: w * 0.02),
-            Text(
-              glyph,
-              style: TextStyle(
-                  fontSize: w * 0.26, height: 1, color: color),
-            ),
+            SizedBox(height: w * 0.015),
+            _SuitShape(card.s, w * 0.17, color),
           ],
         );
 
@@ -341,17 +427,14 @@ class CardFace extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                     fontFamily: serif,
                     color: color)),
-            Text(glyph,
-                style: TextStyle(
-                    fontSize: w * 0.26, height: 1, color: color)),
+            _SuitShape(card.s, w * 0.24, color),
           ],
         ),
       );
     } else if (card.r == 14) {
-      center = Text(glyph,
-          style: TextStyle(fontSize: w * 0.62, height: 1, color: color));
+      center = _SuitShape(card.s, w * 0.5, color);
     } else {
-      center = _pipGrid(card.r, glyph, color, w, h);
+      center = _pipGrid(card.r, card.s, color, w, h);
     }
 
     Widget body = Container(
@@ -391,9 +474,9 @@ class CardFace extends StatelessWidget {
       child: Stack(
         children: [
           // Designed front plate per card theme (border art matching
-          // the back); pips/corners render on top. Missing art (e.g.
-          // the classic theme) falls back to the tinted gradient.
-          if (themeItem != null)
+          // the back); pips/corners render on top. The plain default
+          // theme (cb_classic) intentionally has no plate.
+          if (themeItem != null && !isPlainDefault)
             Positioned.fill(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(9),
