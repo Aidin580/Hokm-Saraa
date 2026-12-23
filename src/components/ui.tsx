@@ -11,7 +11,7 @@ export const ToastCtx = createContext<(msg: string, kind?: "ok" | "err" | "ad") 
 export const useToast = () => useContext(ToastCtx);
 
 /** Bump when an avatar/frame image is replaced under the same file name, so browsers drop their cached copy. */
-const ASSET_VERSION = 4;
+const ASSET_VERSION = 5;
 const AVATAR_IMAGES: Record<string, string> = {
   av_fox: "01.webp", av_cat: "02.webp", av_owl: "03.webp", av_bear: "04.webp",
   av_wolf: "05.webp", av_lion: "06.webp", av_eagle: "07.webp", av_tiger: "08.webp",
@@ -36,11 +36,12 @@ export function AvatarPortrait({ avatar, size = 56, className = "", style }: { a
 }
 // Inner (transparent) hole radius of each 512px frame artwork, measured from its alpha channel.
 const FRAME_HOLE: Record<string, number> = {
-  "02_arcane_purple.webp": 98, "03_celestial.webp": 96, "04_woodland.webp": 99, "05_royal_blue.webp": 99,
-  "06_infernal.webp": 105, "07_laurel.webp": 104, "08_ice_crystal.webp": 97, "09_arcane_energy.webp": 101, "10_dragon.webp": 97,
-  "12_blossom.webp": 97, "13_sword_banner.webp": 95, "14_mage_royal.webp": 101, "15_emerald.webp": 98, "16_champion.webp": 96,
-  // Plain metal rings (inner edge r=170 on the 512 canvas). 182 = 170 / 0.95 / 0.985: the ring starts ~1.5% under the portrait edge, never over its face.
-  "ring_bronze.webp": 182, "ring_silver.webp": 182, "ring_gold.webp": 182,
+  // Fitted inner-edge radius (80th percentile of a 2-degree radial alpha scan) / 0.95, matching native _frameHole so web and native render frames identically: wreath body on the portrait rim (no gap), outer diameter ~1.5-1.74x portrait.
+  "02_arcane_purple.webp": 109, "03_celestial.webp": 101, "04_woodland.webp": 108, "05_royal_blue.webp": 105,
+  "06_infernal.webp": 116, "07_laurel.webp": 119, "08_ice_crystal.webp": 111, "09_arcane_energy.webp": 109, "10_dragon.webp": 106,
+  "12_blossom.webp": 117, "13_sword_banner.webp": 79, "14_mage_royal.webp": 111, "15_emerald.webp": 105, "16_champion.webp": 101,
+  // Plain metal rings: same verified artwork as native (inner r=100, outer r=150 on the 512 canvas). 105*0.95=99.75 lands the inner edge right on the portrait rim.
+  "ring_bronze.webp": 105, "ring_silver.webp": 105, "ring_gold.webp": 105,
 };
 /** The portrait fills the complete avatar circle; every frame is rendered around its outer edge. */
 const PORTRAIT_RATIO = 1;
@@ -147,8 +148,9 @@ export function BackButton({ onClick }: { onClick: () => void }) {
   const { t, rtl } = useI18n();
   return (
     <button onClick={() => { sfx.click(); onClick(); }} className="btn-back" aria-label={t("back")}>
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style={{ transform: rtl ? "scaleX(-1)" : undefined }}>
-        <path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+      {/* fa (RTL): chevron points RIGHT, toward the top-right corner the button sits in; en: LEFT toward its corner. Explicit mirrored path (no transform flip). */}
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d={rtl ? "M9 4l8 8-8 8" : "M15 4l8 8-8 8"} fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </button>
   );
