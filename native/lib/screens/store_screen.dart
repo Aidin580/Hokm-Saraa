@@ -241,7 +241,7 @@ class _StoreScreenState extends State<StoreScreen> {
                   physics: NeverScrollableScrollPhysics(),
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
-                  childAspectRatio: 0.95,
+                  childAspectRatio: 1.0,
                   children: [
                     for (var i = 0; i < coinPacks.length; i++)
                       _packCard(coinPacks[i], i),
@@ -581,9 +581,10 @@ class _StoreScreenState extends State<StoreScreen> {
           clipBehavior: Clip.none,
           children: [
             Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(icons[i % icons.length],
-                    style: TextStyle(fontSize: 36)),
+                    style: TextStyle(fontSize: 46)),
                 SizedBox(height: 6),
                 Row(
                   mainAxisSize: MainAxisSize.min,
