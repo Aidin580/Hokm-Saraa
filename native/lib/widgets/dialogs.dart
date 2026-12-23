@@ -49,7 +49,10 @@ class _DailyBodyState extends State<_DailyBody> {
       setState(() => _status = status);
     } catch (_) {
       if (!mounted) return;
-      Navigator.of(context).pop(false);
+      // safePop: if the user already dismissed the dialog
+      // (barrier/X) while this load was in flight, a plain pop
+      // here would remove the page underneath -> black screen.
+      safePop(context, false);
     }
   }
 
@@ -67,7 +70,11 @@ class _DailyBodyState extends State<_DailyBody> {
       });
       await Future<void>.delayed(Duration(milliseconds: 900));
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      // The user may have dismissed the dialog (barrier/X)
+      // during the celebration delay; safePop turns this second
+      // close into a no-op instead of popping the home page
+      // underneath (which left a black screen).
+      safePop(context, true);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -239,35 +246,40 @@ Future<bool> showLeaveConfirm(
     context,
     barrierDismissible: false,
     showClose: false,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          online
-              ? s('leave_hand_warn')
-              : s('leave_offline_warn'),
-          style: TextStyle(fontSize: 14, height: 1.8, color: Colors.white),
-        ),
-        SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: GameButton.gold(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: Text(s('continuePlaying')),
+    // Builder: handlers must use the modal route's own context
+    // so safePop can tell when the dialog is already closing
+    // (a double-tap would otherwise pop the page underneath).
+    child: Builder(
+      builder: (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            online
+                ? s('leave_hand_warn')
+                : s('leave_offline_warn'),
+            style: TextStyle(fontSize: 14, height: 1.8, color: Colors.white),
+          ),
+          SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: GameButton.gold(
+                  onPressed: () => safePop(ctx, false),
+                  child: Text(s('continuePlaying')),
+                ),
               ),
-            ),
-            SizedBox(width: 12),
-            Expanded(
-              child: GameButton.red(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: Text(s('leave_btn')),
+              SizedBox(width: 12),
+              Expanded(
+                child: GameButton.red(
+                  onPressed: () => safePop(ctx, true),
+                  child: Text(s('leave_btn')),
+                ),
               ),
-            ),
-          ],
-        ),
-      ],
+            ],
+          ),
+        ],
+      ),
     ),
   ).then((v) => v ?? false);
 }

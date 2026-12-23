@@ -1221,6 +1221,32 @@ class ScreenScaffold extends StatelessWidget {
   }
 }
 
+/// Pops the current route only when it is safe to do so.
+///
+/// `Navigator.pop` while the top route is still animating out
+/// (a barrier tap just dismissed a dialog, a fast double-tap on
+/// a back button) skips the dying route and pops the one beneath
+/// it — when that is the root page, the navigator ends up empty
+/// and the app shows a black screen. Any pop that happens after
+/// an await/delay, or that could fire twice, must use this:
+///
+///  * `canPop()` is false while only the page under a dying
+///    dialog is still present, so the stray pop becomes a no-op;
+///  * if the context's own route is already animating out
+///    (reverse), the pop is likewise skipped — this needs the
+///    context of the route being popped (wrap dialog buttons in
+///    a `Builder` when the captured context is the caller's).
+bool safePop(BuildContext context, [Object? result]) {
+  final nav = Navigator.of(context);
+  if (!nav.canPop()) return false;
+  final anim = ModalRoute.of(context)?.animation;
+  if (anim != null && anim.status == AnimationStatus.reverse) {
+    return false;
+  }
+  nav.pop(result);
+  return true;
+}
+
 /// Web Modal: centered panel, black/70 barrier, pop-in animation.
 /// [sheet] gives the fixed-height inventory layout (min(736, dvh-32)).
 Future<T?> showGameModal<T>(
@@ -1270,7 +1296,7 @@ Future<T?> showGameModal<T>(
               if (showClose)
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => Navigator.of(ctx).pop(),
+                  onTap: () => safePop(ctx),
                   child: Container(
                     width: 32,
                     height: 32,

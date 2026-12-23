@@ -155,7 +155,7 @@ class _StoreScreenState extends State<StoreScreen> {
       child: SafeArea(
         child: ScreenScaffold(
           title: s('store'),
-          onBack: () => Navigator.of(context).pop(),
+          onBack: () => safePop(context),
           right: CoinsChip(coins: _me.coins),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

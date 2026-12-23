@@ -131,7 +131,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
       child: SafeArea(
         child: ScreenScaffold(
           title: s('friends'),
-          onBack: () => Navigator.of(context).pop(),
+          onBack: () => safePop(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -454,7 +454,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       child: SafeArea(
         child: ScreenScaffold(
           title: s('notifications'),
-          onBack: () => Navigator.of(context).pop(),
+          onBack: () => safePop(context),
           right: GameButton.ghost(
             onPressed: _readAll,
             padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -662,7 +662,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                         children: [
                           BackButton(
                               onPressed: () =>
-                                  Navigator.of(context).pop()),
+                                  safePop(context)),
                           SizedBox(width: 12),
                           Text(s('leaderboard'),
                               style: TextStyle(

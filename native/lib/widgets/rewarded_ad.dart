@@ -455,7 +455,7 @@ class _AdOverlayState extends State<_AdOverlay> {
         if (!mounted) return;
         GameAudio.coin();
         toastOk(sf('plus_coins', [faNum(widget.reward)]));
-        Navigator.of(context).pop();
+        safePop(context);
       }
     });
   }

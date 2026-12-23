@@ -97,7 +97,7 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
       child: SafeArea(
         child: ScreenScaffold(
           title: s('onlineTables'),
-          onBack: () => Navigator.of(context).pop(),
+          onBack: () => safePop(context),
           right: CoinsChip(coins: _me.coins),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

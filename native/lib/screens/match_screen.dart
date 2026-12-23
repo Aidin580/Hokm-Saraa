@@ -10,6 +10,7 @@ import '../core/theme.dart';
 import '../game/hokm_ai.dart';
 import '../game/hokm_engine.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/ui_kit.dart';
 import '../widgets/game_background.dart';
 import '../widgets/table.dart';
 import 'result_screen.dart';
@@ -171,7 +172,7 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
     final leave = await showLeaveConfirm(context, online: false);
     if (!mounted) return;
     setState(() => _leaving = false);
-    if (leave && mounted) Navigator.of(context).pop();
+    if (leave && mounted) safePop(context);
   }
 
   MatchResultData _result() {
@@ -203,7 +204,7 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
         result: _result(),
         offline: true,
         you: 0,
-        onBackHome: () => Navigator.of(context).pop(),
+        onBackHome: () => safePop(context),
       );
     }
     final now = DateTime.now();
