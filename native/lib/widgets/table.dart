@@ -260,6 +260,12 @@ class _TableViewState extends State<TableView> {
       frac = remaining / 15000;
     }
 
+    // Weak-phone mode (Settings > Reduce effects, or the OS
+    // animator setting): shake/pulse/burst effects off, plain
+    // short transitions everywhere on the table.
+    final reduceFx =
+        GameAudio.reduceFx || MediaQuery.of(context).disableAnimations;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
@@ -305,70 +311,93 @@ class _TableViewState extends State<TableView> {
                           fontSize: 18,
                           child: Text('☰', style: TextStyle(height: 1)),
                         ),
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 6),
-                          decoration: panelDecoration().copyWith(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(s('us'),
-                                      style: TextStyle(
-                                          fontSize: 10,
-                                          color: Color(0x99FFFFFF))),
-                                  Text(faNum(g.handsWon[myTeam]),
-                                      style: TextStyle(
-                                          fontSize: 30,
-                                          fontWeight: FontWeight.w900,
-                                          color: GameColors.gold,
-                                          height: 1.1)),
-                                ],
-                              ),
-                              SizedBox(width: 18),
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(s('them'),
-                                      style: TextStyle(
-                                          fontSize: 10,
-                                          color: Color(0x99FFFFFF))),
-                                  Text(faNum(g.handsWon[1 - myTeam]),
-                                      style: TextStyle(
-                                          fontSize: 30,
-                                          fontWeight: FontWeight.w900,
-                                          height: 1.1)),
-                                ],
-                              ),
-                            ],
+                        // Score pill centered, trump badge overlapping
+                        // its middle (pops in when trump is chosen).
+                        Expanded(
+                          child: Center(
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              alignment: Alignment.center,
+                              children: [
+                                Container(
+                                  padding: EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 6),
+                                  decoration: panelDecoration().copyWith(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(s('us'),
+                                              style: TextStyle(
+                                                  fontSize: 10,
+                                                  color: Color(0x99FFFFFF))),
+                                          Text(faNum(g.handsWon[myTeam]),
+                                              style: TextStyle(
+                                                  fontSize: 30,
+                                                  fontWeight: FontWeight.w900,
+                                                  color: GameColors.gold,
+                                                  height: 1.1)),
+                                        ],
+                                      ),
+                                      SizedBox(width: 62),
+                                      Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(s('them'),
+                                              style: TextStyle(
+                                                  fontSize: 10,
+                                                  color: Color(0x99FFFFFF))),
+                                          Text(faNum(g.handsWon[1 - myTeam]),
+                                              style: TextStyle(
+                                                  fontSize: 30,
+                                                  fontWeight: FontWeight.w900,
+                                                  height: 1.1)),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                TweenAnimationBuilder<double>(
+                                  key: ValueKey(g.trump?.letter ?? '?'),
+                                  tween: Tween(
+                                      begin: reduceFx ? 1 : 0.5, end: 1),
+                                  duration: Duration(
+                                      milliseconds: reduceFx ? 1 : 300),
+                                  curve: Curves.easeOutBack,
+                                  builder: (_, t, child) => Transform.scale(
+                                      scale: t, child: child),
+                                  child: Container(
+                                    width: 46,
+                                    height: 46,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      shape: BoxShape.circle,
+                                      boxShadow: const [
+                                        BoxShadow(
+                                            color: Color(0x66000000),
+                                            blurRadius: 6,
+                                            offset: Offset(0, 2)),
+                                      ],
+                                    ),
+                                    child: g.trump == null
+                                        ? Text(s('ui_qmark'),
+                                            style: TextStyle(
+                                                fontSize: 24,
+                                                fontWeight: FontWeight.w900,
+                                                color: Color(0xFF111111)))
+                                        : suitIcon(g.trump!, 28),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                        Container(
-                          width: 44,
-                          height: 44,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: [
-                              BoxShadow(
-                                  color: Color(0x40000000),
-                                  blurRadius: 4,
-                                  offset: Offset(0, 1)),
-                            ],
-                          ),
-                          child: g.trump == null
-                              ? Text(s('ui_qmark'),
-                                  style: TextStyle(
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.w900,
-                                      color: Color(0xFF111111)))
-                              : suitIcon(g.trump!, 26),
-                        ),
+                        const SizedBox(width: 44),
                       ],
                     ),
                   ),
@@ -380,7 +409,7 @@ class _TableViewState extends State<TableView> {
                     padding: EdgeInsets.fromLTRB(8, 8, 8, 4),
                     child: _felt(context, f1: f1, f2: f2, tw: tw,
                         turnSeat: turnSeat, frac: frac, showReveal: showReveal,
-                        trumpPick: trumpPick),
+                        trumpPick: trumpPick, reduceFx: reduceFx),
                   ),
                 ),
 
@@ -419,23 +448,32 @@ class _TableViewState extends State<TableView> {
                 // ---- hand fan ----
                 Container(
                   constraints:
-                      BoxConstraints(minHeight: cw * 1.42 + 100),
+                      BoxConstraints(minHeight: cw * 1.42 + 120),
                   padding: EdgeInsets.fromLTRB(0, 4, 0, 12),
                   child: Column(
                     children: [
+                      // Reserved 40px for the hint text at the top:
+                      // the selected card lifts 18px into this zone
+                      // and must never slide under the glyphs.
                       SizedBox(
-                        height: 20,
-                        child: myTurn
-                            ? Text(s('your_turn_tap'),
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: GameColors.gold))
-                            : null,
+                        height: 40,
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: Padding(
+                            padding: EdgeInsets.only(top: 2),
+                            child: myTurn
+                                ? Text(s('your_turn_tap'),
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: GameColors.gold))
+                                : const SizedBox.shrink(),
+                          ),
+                        ),
                       ),
                       Directionality(
                         textDirection: TextDirection.ltr,
-                        child: _handFan(g, cw, step, myTurn, g.handNo),
+                        child: _handFan(g, cw, step, myTurn, g.handNo, reduceFx),
                       ),
                     ],
                   ),
@@ -451,46 +489,26 @@ class _TableViewState extends State<TableView> {
                 child: _chatButton(cw),
               ),
 
-            // ---- trump selection ----
+            // ---- trump selection: full-screen dim + diamond picker
+            // (reference-game pattern), centered over the table ----
             if (trumpPick)
-              PositionedDirectional(
-                start: 0,
-                end: 0,
-                bottom: 0,
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(12, 0, 12, cw * 1.42 + 22),
-                  child: Container(
-                    padding: EdgeInsets.all(16),
-                    decoration: panelDecoration(),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(s('chooseTrump'),
-                            style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                color: GameColors.gold)),
-                        SizedBox(height: 12),
-                        Row(
-                          children: [
-                            for (final s in suits)
-                              Expanded(
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(
-                                      horizontal: 4),
-                                  child: GameButton.ghost(
-                                    onPressed: () => widget.onTrump(s),
-                                    padding: EdgeInsets.symmetric(
-                                        vertical: 12),
-                                    child: suitIcon(s, 36),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
+              Positioned.fill(
+                child: _TrumpPickerOverlay(
+                  reduceFx: reduceFx,
+                  onTrump: (suit) {
+                    GameAudio.click();
+                    widget.onTrump(suit);
+                  },
+                ),
+              ),
+
+            // ---- hand result: full-screen dim + ribbon banner ----
+            if (g.phase == Phase.handDone && g.handResult != null)
+              Positioned.fill(
+                child: _HandDoneBanner(
+                  hr: g.handResult!,
+                  myTeam: myTeam,
+                  reduceFx: reduceFx,
                 ),
               ),
 
@@ -554,7 +572,8 @@ class _TableViewState extends State<TableView> {
     );
   }
 
-  Widget _handFan(PlayerView g, double cw, double step, bool myTurn, int handNo) {
+  Widget _handFan(PlayerView g, double cw, double step, bool myTurn,
+      int handNo, bool reduceFx) {
     final legalSet = myTurn ? g.legal.map((c) => c.id).toSet() : <String>{};
     // Display sort: trump group at the right edge (descending when read
     // right-to-left), then alternating red/black suits. Cyclic order
@@ -607,20 +626,22 @@ class _TableViewState extends State<TableView> {
 
               return AnimatedPositioned(
                 key: ValueKey(c.id),
-                duration: Duration(milliseconds: 180),
+                duration: Duration(milliseconds: reduceFx ? 60 : 180),
                 curve: Curves.easeOut,
                 left: startX + i * step,
-                top: dy - (selected ? 26 : (myTurn && legal ? 10 : 0)),
+                top: dy - (selected ? 18 : (myTurn && legal ? 8 : 0)),
                 child: _DealIn(
                   index: i,
                   card: c,
                   cw: cw,
-                  legal: myTurn && legal,
-                  // Grayed when not your turn; on your turn only the
-                  // unplayable cards gray (trump-pick phase stays clear).
+                  // No halo/glow of any kind in hand (neither for
+                  // legal cards nor trump): unplayable cards gray
+                  // out, playable ones stay plain. The trump effect
+                  // only happens on the table. Trump-pick phase
+                  // stays clear.
                   dim: g.phase != Phase.trump && (!myTurn || !legal),
                   themeId: widget.myBack,
-                  isTrump: trump != null && c.s == trump,
+                  reduceFx: reduceFx,
                   fanAngle: ang,
                   selected: selected,
                   onTap: myTurn
@@ -646,73 +667,39 @@ class _TableViewState extends State<TableView> {
     );
   }
 
-  /// Tricks taken by [team] this hand, as one small stacked pile
-  /// (reference-game style): each taken trick is one mini back
-  /// rectangle and a newly taken trick slides UNDER the pile. The
-  /// top rectangle (first taken trick) stays fixed and carries the
-  /// count badge: tricks taken this hand (1, 2, 3...).
+  /// Tricks taken by [team] this hand as one small stack of mini
+  /// card backs (reference-game style, anchored at the table
+  /// corners): each taken trick is one mini back and a newly taken
+  /// trick slides UNDER the pile. The top card (first taken trick)
+  /// stays fixed at the pile's anchor end and carries the count
+  /// badge: tricks taken this hand (1, 2, 3...).
   ///
-  /// Ours ([opponent] false): the pile sits toward the right and
+  /// Ours ([opponent] false): anchored at the bottom-right corner,
   /// each newer trick shifts under it toward the left by only 20%
   /// of the width, so a sliver of every layer below stays visible.
-  /// Opponents (true): the pile grows mainly DOWNWARD — newer
-  /// tricks drift toward the left-down for the first few layers,
-  /// then continue straight down.
+  /// Opponents (true): hanging under the left profile, the pile
+  /// grows mainly DOWNWARD — newer tricks drift toward the
+  /// left-down for the first few layers, then continue straight
+  /// down. [maxHeight] caps the growth (short felts shrink the
+  /// step instead of running into the bottom profile).
   Widget _capturedPile(PlayerView g, int team, String backId,
-      {required bool opponent}) {
+      {required bool opponent, double maxHeight = 1e9}) {
     final n = g.tricksWon[team];
     if (n == 0) return const SizedBox.shrink();
-    final item = shopItemById[backId];
-    final c1 = parseHex(item?.color1 ?? '#0f4c3a');
-    final c2 = parseHex(item?.color2 ?? '#062a20');
-    final acc = parseHex(item?.accent ?? '#e8c767');
     const bw = 30.0;
     final bh = bw * 1.42;
-    const stepX = bw * 0.20; // 20% of each lower rectangle peeks out
+    const stepX = bw * 0.20; // 20% of each lower card peeks out
     const stepY = 2.5;
-    const oppStepY = 8.0; // opponent pile: downward step per trick
     const oppMaxShift = 12.0; // left drift caps, then straight down
+    final oppStepY = opponent
+        ? (n > 1
+            ? math.min(8.0, math.max(3.0, (maxHeight - bh) / (n - 1)))
+            : 8.0)
+        : 0.0;
     final maxOppShift =
         opponent ? math.min((n - 1) * 4.0, oppMaxShift) : 0.0;
     final pileW = opponent ? bw + maxOppShift : bw + (n - 1) * stepX;
     final pileH = opponent ? bh + (n - 1) * oppStepY : bh + (n - 1) * stepY;
-    Widget layer(bool top) {
-      return Container(
-        width: bw,
-        height: bh,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(4),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [c1, c2],
-          ),
-          border: Border.all(color: acc.withAlpha(210), width: 1.2),
-          boxShadow: const [
-            BoxShadow(
-                color: Color(0x66000000), blurRadius: 3, offset: Offset(0, 1)),
-          ],
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(3),
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(2),
-              border: Border.all(color: acc.withAlpha(140), width: 0.8),
-            ),
-            child: top
-                ? Center(
-                    child: Text('♠',
-                        style: TextStyle(
-                            fontSize: bw * 0.45,
-                            height: 1,
-                            color: acc.withAlpha(230))),
-                  )
-                : null,
-          ),
-        ),
-      );
-    }
 
     return SizedBox(
       width: pileW,
@@ -721,17 +708,17 @@ class _TableViewState extends State<TableView> {
         clipBehavior: Clip.none,
         children: [
           // Deepest (newest, underneath) painted first; the first
-          // taken trick stays on top at the right in both piles.
-          // Ours: each newer layer is one 20% step further left.
-          // Opponents: each newer layer steps down, drifting left
-          // only until the cap, then continuing straight down.
+          // taken trick stays on top at the anchor end in both
+          // piles. Ours: each newer layer is one 20% step further
+          // left. Opponents: each newer layer steps down, drifting
+          // left only until the cap, then continuing straight down.
           for (var i = n - 1; i >= 0; i--)
             Positioned(
               left: opponent
                   ? maxOppShift - math.min(i * 4.0, oppMaxShift)
                   : (n - 1 - i) * stepX,
               top: i * (opponent ? oppStepY : stepY),
-              child: layer(i == 0),
+              child: CardBack(w: bw, backId: backId),
             ),
           Positioned(
             right: -6,
@@ -765,16 +752,30 @@ class _TableViewState extends State<TableView> {
       required int turnSeat,
       required double? frac,
       required bool showReveal,
-      required bool trumpPick}) {
+      required bool trumpPick,
+      required bool reduceFx}) {
     final g = widget.game;
     final you = widget.you;
     final myTeam = teamOf(you);
     final winnerRel = g.trickWinner == null ? null : _rel(g.trickWinner!, you);
     final hasArt = widget.tableArt != null;
 
+    // Last trump played this trick (table-shake trigger identity).
+    String? trumpShakeKey;
+    if (g.trump != null) {
+      for (final p in g.trick) {
+        if (p.card.s == g.trump) trumpShakeKey = '${g.handNo}-${p.card.id}';
+      }
+    }
+
     return LayoutBuilder(builder: (context, c) {
       final fw = c.maxWidth;
       final fh = c.maxHeight;
+      // Opponent pile hangs under the left profile (worst-case
+      // profile height 86 with its turn ring); cap its height so
+      // even a 13-trick pile never reaches our bottom profile.
+      final oppPileTop = fh * 0.34 + 98;
+      final oppPileMaxH = math.max(48.0, (fh - 96) - oppPileTop);
       return Stack(
         children: [
           // felt surface + wooden rim
@@ -803,20 +804,20 @@ class _TableViewState extends State<TableView> {
                 borderRadius: BorderRadius.circular(36),
                 child: Stack(
                   children: [
-                    // table artwork, camera pulled back: the whole
-                    // picture fits inside the felt (contain) with a
-                    // small margin on every side, never cropped.
+                    // Table artwork in its 9:16 extended canvas:
+                    // cover fills the felt edge-to-edge (the pattern
+                    // continues into every corner) while the frame
+                    // keeps the same size/place as the old contain
+                    // render — only pattern margins crop on tall
+                    // felts, never the frame itself.
                     if (hasArt)
                       Positioned.fill(
-                        child: Padding(
-                          padding: const EdgeInsets.all(6),
-                          child: Image.asset(
-                            widget.tableArt!,
-                            fit: BoxFit.contain,
-                            filterQuality: FilterQuality.high,
-                            errorBuilder: (_, __, ___) =>
-                                const SizedBox.shrink(),
-                          ),
+                        child: Image.asset(
+                          widget.tableArt!,
+                          fit: BoxFit.cover,
+                          filterQuality: FilterQuality.high,
+                          errorBuilder: (_, __, ___) =>
+                              const SizedBox.shrink(),
                         ),
                       ),
                     if (!hasArt)
@@ -856,6 +857,7 @@ class _TableViewState extends State<TableView> {
             Positioned.fill(
               child: _HakemReveal(
                 mv: widget,
+                reduceFx: reduceFx,
                 onDone: () {
                   if (mounted) setState(() => _revealDone = true);
                 },
@@ -865,33 +867,35 @@ class _TableViewState extends State<TableView> {
           // seats
           for (var r = 0; r < 4; r++) _seatAt(r, (you + r) % 4, g, myTeam, turnSeat, frac, fh, fw),
 
-          // Captured trick piles. Opponents: below the top seat,
-          // slightly left of center, growing down-left then
-          // straight down, clear of the top trick card. Ours: in
-          // front of us toward the right side of the felt, below
-          // the right partner, clear of the trick cards.
+          // Captured trick piles anchored at the table corners
+          // (reference pattern): opponents hang under the left
+          // profile growing down; ours sits at the bottom-right
+          // corner growing left in 20% steps.
           Positioned(
-            left: fw * 0.32,
-            top: 94,
+            left: 24,
+            top: oppPileTop,
             child: _capturedPile(g, 1 - myTeam,
                 widget.seats[(you + 2) % 4].cardBack,
-                opponent: true),
+                opponent: true, maxHeight: oppPileMaxH),
           ),
           Positioned(
-            right: 100,
-            top: fh * 0.62,
+            right: 14,
+            bottom: 14,
             child: _capturedPile(g, myTeam,
                 widget.seats[(you + 1) % 4].cardBack,
                 opponent: false),
           ),
 
-          // trick center
+          // trick center (shakes subtly when a trump lands)
           Positioned(
             left: fw / 2,
             top: fh * 0.46,
             child: Transform.translate(
               offset: Offset(-tw / 2, -tw * 1.42 / 2),
-              child: SizedBox(
+              child: _TrickShake(
+                trigger: trumpShakeKey,
+                reduceFx: reduceFx,
+                child: SizedBox(
                 width: tw,
                 height: tw * 1.42,
                 child: Stack(
@@ -923,33 +927,24 @@ class _TableViewState extends State<TableView> {
                             cy: cdy * 220,
                             themeId: widget.seats[p.seat].cardBack,
                             isTrump: g.trump != null && p.card.s == g.trump,
+                            reduceFx: reduceFx,
                           ),
                         );
                       }),
                   ],
                 ),
               ),
+              ),
             ),
           ),
 
-          // trump waiting pill
+          // trump waiting pill (centered properly)
           if (g.phase == Phase.trump && !trumpPick && !showReveal)
             Positioned(
-              left: fw / 2,
+              left: 0,
+              right: 0,
               top: fh * 0.44,
-              child: Transform.translate(
-                offset: Offset(-0.5, -0.5), // replaced below
-                child: _waitingPill(),
-              ),
-            ),
-
-          // hand done panel
-          if (g.phase == Phase.handDone && g.handResult != null)
-            Positioned(
-              left: fw * 0.11,
-              width: fw * 0.78,
-              top: fh * 0.44 - 40,
-              child: _handDonePanel(g, myTeam),
+              child: Center(child: _waitingPill()),
             ),
 
         ],
@@ -967,30 +962,6 @@ class _TableViewState extends State<TableView> {
       child: Text(sf('choosing_trump', [widget.seats[widget.game.hakem].name]),
           style: TextStyle(
               fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white)),
-    );
-  }
-
-  Widget _handDonePanel(PlayerView g, int myTeam) {
-    final hr = g.handResult!;
-    final teamName = hr.winnerTeam == myTeam ? s('us') : s('them');
-    final a = hr.tricks[hr.winnerTeam];
-    final b = hr.tricks[1 - hr.winnerTeam];
-    return Container(
-      padding: EdgeInsets.all(16),
-      decoration: panelDecoration(),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(sf('hand_won', [faNum(hr.handNo), teamName, faNum(a), faNum(b)]),
-              style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                  color: GameColors.gold)),
-          SizedBox(height: 4),
-          Text(hr.hakemTeamWon ? s('hakemStays') : s('hakemPasses'),
-              style: TextStyle(fontSize: 12, color: Color(0xB3FFFFFF))),
-        ],
-      ),
     );
   }
 
@@ -1355,6 +1326,68 @@ class _TrumpBurstPainter extends CustomPainter {
   bool shouldRepaint(_TrumpBurstPainter old) => old.t != t;
 }
 
+/// Subtle decaying shake of the whole trick area when a trump
+/// card lands ([trigger] changes identity for every new trump).
+class _TrickShake extends StatefulWidget {
+  final String? trigger;
+  final bool reduceFx;
+  final Widget child;
+
+  const _TrickShake({
+    super.key,
+    required this.trigger,
+    required this.reduceFx,
+    required this.child,
+  });
+
+  @override
+  State<_TrickShake> createState() => _TrickShakeState();
+}
+
+class _TrickShakeState extends State<_TrickShake>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 380));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.trigger != null && !widget.reduceFx) _c.forward();
+  }
+
+  @override
+  void didUpdateWidget(_TrickShake old) {
+    super.didUpdateWidget(old);
+    if (widget.trigger != old.trigger &&
+        widget.trigger != null &&
+        !widget.reduceFx) {
+      _c.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, child) {
+        final t = _c.value;
+        if (t <= 0 || t >= 1 || widget.reduceFx) return child ?? widget.child;
+        final dx = math.sin(t * math.pi * 3) * (1 - t) * 3.2;
+        final dy = math.sin(t * math.pi * 2 + 0.8) * (1 - t) * 1.6;
+        return Transform.translate(
+            offset: Offset(dx, dy), child: child ?? widget.child);
+      },
+      child: widget.child,
+    );
+  }
+}
+
 /// Trick card with playFrom enter + collect exit animations.
 class _TrickCard extends StatefulWidget {
   final Card card;
@@ -1367,6 +1400,7 @@ class _TrickCard extends StatefulWidget {
   final double cy;
   final String themeId;
   final bool isTrump;
+  final bool reduceFx;
 
   const _TrickCard({
     super.key,
@@ -1379,6 +1413,7 @@ class _TrickCard extends StatefulWidget {
     required this.cx,
     required this.cy,
     required this.themeId,
+    required this.reduceFx,
     this.isTrump = false,
   });
 
@@ -1389,10 +1424,21 @@ class _TrickCard extends StatefulWidget {
 class _TrickCardState extends State<_TrickCard>
     with TickerProviderStateMixin {
   late final AnimationController _enter = AnimationController(
-      vsync: this, duration: Duration(milliseconds: 320))
+      vsync: this,
+      duration: Duration(milliseconds: widget.reduceFx ? 140 : 320))
     ..forward();
   late final AnimationController _collect = AnimationController(
-      vsync: this, duration: Duration(milliseconds: 500));
+      vsync: this,
+      duration: Duration(milliseconds: widget.reduceFx ? 200 : 500));
+  // Trump pulse ring while the card sits in the trick (table only).
+  late final AnimationController _pulse = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 900));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isTrump && !widget.reduceFx) _pulse.repeat(reverse: true);
+  }
 
   @override
   void didUpdateWidget(_TrickCard old) {
@@ -1405,6 +1451,7 @@ class _TrickCardState extends State<_TrickCard>
   void dispose() {
     _enter.dispose();
     _collect.dispose();
+    _pulse.dispose();
     super.dispose();
   }
 
@@ -1413,20 +1460,23 @@ class _TrickCardState extends State<_TrickCard>
     LangScope.of(context);
     final enterCurve = Cubic(0.2, 0.8, 0.3, 1);
     return AnimatedBuilder(
-      animation: Listenable.merge([_enter, _collect]),
+      animation: Listenable.merge([_enter, _collect, _pulse]),
       builder: (_, child) {
         final e = enterCurve.transform(_enter.value);
         final c = Curves.easeIn.transform(_collect.value);
-        final fromX = widget.dx * 150 * (1 - e);
-        final fromY = widget.dy * 150 * (1 - e);
+        final fx = widget.reduceFx ? 0.25 : 1.0;
+        final fromX = widget.dx * 150 * (1 - e) * fx;
+        final fromY = widget.dy * 150 * (1 - e) * fx;
         final scaleVal = 0.8 + 0.2 * e;
-        final pop = widget.isTrump ? 0.20 * math.sin(e * math.pi) : 0.0;
-        final rotDeg = widget.rot * 3 * (1 - e) + widget.rot * e;
+        final pop = widget.isTrump && !widget.reduceFx
+            ? 0.20 * math.sin(e * math.pi)
+            : 0.0;
+        final rotDeg = widget.rot + widget.rot * 2 * (1 - e) * fx;
         final opacity = 0.2 + 0.8 * e;
         final cx = widget.cx * c;
         final cy = widget.cy * c;
         final cScale = 1 - 0.5 * c;
-        final cRot = 25.0 * c;
+        final cRot = 25.0 * c * fx;
         final cOpacity = 1 - c;
         final core = Opacity(
           opacity: (opacity * cOpacity).clamp(0, 1),
@@ -1441,10 +1491,38 @@ class _TrickCardState extends State<_TrickCard>
             ),
           ),
         );
-        if (!widget.isTrump) return core;
+        if (!widget.isTrump || widget.reduceFx) return core;
+        // Trump on the table: pulsing gold ring around the card
+        // plus the landing burst ring/rays.
+        final pt = _pulse.value;
         return Stack(
           clipBehavior: Clip.none,
           children: [
+            Positioned(
+              left: -6,
+              top: -6,
+              width: widget.w + 12,
+              height: widget.w * 1.42 + 12,
+              child: Opacity(
+                opacity: (0.25 + 0.5 * pt).clamp(0.0, 1.0).toDouble(),
+                child: Transform.scale(
+                  scale: 1 + 0.05 * math.sin(pt * math.pi),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                          color: GameColors.gold.withAlpha(210), width: 2),
+                      boxShadow: [
+                        BoxShadow(
+                            color: GameColors.gold.withAlpha(120),
+                            blurRadius: 12,
+                            spreadRadius: 1),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
             core,
             Positioned.fill(
               child: IgnorePointer(
@@ -1463,15 +1541,16 @@ class _TrickCardState extends State<_TrickCard>
 }
 
 /// Hand card with dealIn entrance (web: .45s, stagger 45ms, from -260px).
+/// Hand cards render plain: no legal glow, no trump halo — the
+/// trump effect only plays on the table (see _TrickCard).
 class _DealIn extends StatelessWidget {
   final int index;
   final Card card;
   final double cw;
-  final bool legal;
   final bool dim;
   final VoidCallback? onTap;
   final String? themeId;
-  final bool isTrump;
+  final bool reduceFx;
   final double fanAngle;
   final bool selected;
   final VoidCallback? onDragPlay;
@@ -1480,11 +1559,10 @@ class _DealIn extends StatelessWidget {
     required this.index,
     required this.card,
     required this.cw,
-    required this.legal,
     required this.dim,
     required this.onTap,
+    required this.reduceFx,
     this.themeId,
-    this.isTrump = false,
     this.fanAngle = 0,
     this.selected = false,
     this.onDragPlay,
@@ -1493,6 +1571,34 @@ class _DealIn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    final child = Draggable<Card>(
+      data: card,
+      maxSimultaneousDrags: onTap == null ? 0 : 1,
+      feedbackOffset: Offset(-cw * 0.54, -cw * 0.77),
+      feedback: Transform.rotate(
+        angle: fanAngle,
+        child: CardFace(card: card, w: cw * 1.08, themeId: themeId),
+      ),
+      childWhenDragging: Opacity(
+        opacity: 0.35,
+        child: CardFace(card: card, w: cw, dim: dim, themeId: themeId),
+      ),
+      onDragEnd: (d) {
+        if (d.offset.dy < -90) onDragPlay?.call();
+      },
+      child: AnimatedRotation(
+        duration: Duration(milliseconds: reduceFx ? 60 : 180),
+        turns: fanAngle / (2 * 3.14159),
+        child: Transform.scale(
+          scale: selected ? 1.06 : 1.0,
+          child: GestureDetector(
+            onTap: onTap,
+            child: CardFace(card: card, w: cw, dim: dim, themeId: themeId),
+          ),
+        ),
+      ),
+    );
+    if (reduceFx) return child;
     final delay = Duration(milliseconds: math.min(index, 12) * 45);
     return TweenAnimationBuilder<double>(
       key: ValueKey('deal-${card.id}'),
@@ -1514,50 +1620,268 @@ class _DealIn extends StatelessWidget {
           ),
         );
       },
-      child: Draggable<Card>(
-        data: card,
-        maxSimultaneousDrags: onTap == null ? 0 : 1,
-        feedbackOffset: Offset(-cw * 0.54, -cw * 0.77),
-        feedback: Transform.rotate(
-          angle: fanAngle,
-          child: CardFace(
-              card: card,
-              w: cw * 1.08,
-              legal: true,
-              themeId: themeId,
-              isTrump: isTrump),
+      child: child,
+    );
+  }
+}
+
+/// Trump selection overlay (reference pattern): the whole table
+/// dims and four large diamond tiles sit in the empty center —
+/// diamonds top, spades left, clubs right, hearts bottom — with
+/// the prompt title above them, clear of every profile and card.
+class _TrumpPickerOverlay extends StatelessWidget {
+  final bool reduceFx;
+  final void Function(Suit) onTrump;
+
+  const _TrumpPickerOverlay(
+      {super.key, required this.reduceFx, required this.onTrump});
+
+  @override
+  Widget build(BuildContext context) {
+    LangScope.of(context);
+    // Shrink the diamond cluster on short screens so it never
+    // reaches the hand fan below.
+    final box =
+        math.min(252.0, MediaQuery.of(context).size.height * 0.38);
+    final tile = box * (88.0 / 252.0);
+    final o = (box - tile) / 2;
+    Widget at(Suit suit, int i,
+        {double? left, double? right, double? top, double? bottom}) {
+      return Positioned(
+        left: left,
+        right: right,
+        top: top,
+        bottom: bottom,
+        child: _TrumpTile(
+            suit: suit,
+            size: tile,
+            reduceFx: reduceFx,
+            index: i,
+            onTap: () => onTrump(suit)),
+      );
+    }
+
+    return Stack(
+      children: [
+        const Positioned.fill(child: ColoredBox(color: Color(0xA6000000))),
+        Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(s('chooseTrump'),
+                  style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                      shadows: [
+                        Shadow(
+                            color: Color(0xAA000000),
+                            blurRadius: 10,
+                            offset: Offset(0, 2)),
+                      ])),
+              const SizedBox(height: 26),
+              SizedBox(
+                width: box,
+                height: box,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    at(Suit.d, 0, left: o, top: 0),
+                    at(Suit.s, 1, left: 0, top: o),
+                    at(Suit.c, 2, right: 0, top: o),
+                    at(Suit.h, 3, left: o, bottom: 0),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-        childWhenDragging: Opacity(
-          opacity: 0.35,
-          child: CardFace(
-              card: card,
-              w: cw,
-              legal: legal,
-              dim: dim,
-              themeId: themeId,
-              isTrump: isTrump),
-        ),
-        onDragEnd: (d) {
-          if (d.offset.dy < -90) onDragPlay?.call();
-        },
-        child: AnimatedRotation(
-          duration: Duration(milliseconds: 180),
-          turns: fanAngle / (2 * 3.14159),
-          child: Transform.scale(
-            scale: selected ? 1.06 : 1.0,
-            child: GestureDetector(
-              onTap: onTap,
-              child: CardFace(
-                  card: card,
-                  w: cw,
-                  legal: legal,
-                  dim: dim,
-                  themeId: themeId,
-                  isTrump: isTrump),
+      ],
+    );
+  }
+}
+
+/// One diamond trump tile: rotated square, counter-rotated suit.
+class _TrumpTile extends StatelessWidget {
+  final Suit suit;
+  final double size;
+  final bool reduceFx;
+  final int index;
+  final VoidCallback onTap;
+
+  const _TrumpTile({
+    required this.suit,
+    required this.size,
+    required this.reduceFx,
+    required this.index,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    LangScope.of(context);
+    final red = isRedSuit(suit);
+    final tile = GestureDetector(
+      onTap: onTap,
+      child: Transform.rotate(
+        angle: math.pi / 4,
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(size * 0.18),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: red
+                  ? const [Color(0xFF8E2434), Color(0xFF571222)]
+                  : const [Color(0xFF3A3560), Color(0xFF1D1A3A)],
             ),
+            border: Border.all(color: GameColors.gold, width: 2),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x80000000),
+                  blurRadius: 10,
+                  offset: Offset(0, 4)),
+            ],
+          ),
+          child: Transform.rotate(
+            angle: -math.pi / 4,
+            child: Center(child: suitIcon(suit, size * 0.48)),
           ),
         ),
       ),
+    );
+    if (reduceFx) return tile;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 300 + index * 80),
+      curve: Curves.easeOutBack,
+      builder: (_, t, child) => Opacity(
+        opacity: t.clamp(0.0, 1.0).toDouble(),
+        child: Transform.scale(scale: 0.6 + 0.4 * t, child: child),
+      ),
+      child: tile,
+    );
+  }
+}
+
+/// Hand result banner (reference pattern): full dim + a wide
+/// animated ribbon across the upper table announcing the winner
+/// and the score line — no text sits under any card or profile.
+class _HandDoneBanner extends StatelessWidget {
+  final HandResult hr;
+  final int myTeam;
+  final bool reduceFx;
+
+  const _HandDoneBanner(
+      {super.key,
+      required this.hr,
+      required this.myTeam,
+      required this.reduceFx});
+
+  Widget _ornament(bool won, {double size = 20}) {
+    return Transform.rotate(
+      angle: math.pi / 4,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: won ? const Color(0xFF8FD07E) : const Color(0xFFD07E7E),
+          border: Border.all(color: GameColors.gold, width: 2),
+          borderRadius: BorderRadius.circular(5),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    LangScope.of(context);
+    final won = hr.winnerTeam == myTeam;
+    final teamName = won ? s('us') : s('them');
+    final a = hr.tricks[hr.winnerTeam];
+    final b = hr.tricks[1 - hr.winnerTeam];
+    final details =
+        '${sf('hand_won', [faNum(hr.handNo), teamName, faNum(a), faNum(b)])}'
+        ' • ${hr.hakemTeamWon ? s('hakemStays') : s('hakemPasses')}';
+    final ribbon = Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.center,
+      children: [
+        Container(
+          width: MediaQuery.of(context).size.width * 0.9,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: won
+                  ? const [Color(0xFF8FD07E), Color(0xFF4E9A44)]
+                  : const [Color(0xFFD07E7E), Color(0xFF9A4444)],
+            ),
+            border: Border.all(color: GameColors.gold, width: 2),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x80000000),
+                  blurRadius: 18,
+                  offset: Offset(0, 6)),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(won ? s('hand_won_us') : s('hand_lost_us'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 25,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                      shadows: [
+                        Shadow(
+                            color: Color(0x66000000),
+                            blurRadius: 6,
+                            offset: Offset(0, 2)),
+                      ])),
+              const SizedBox(height: 6),
+              Text(details,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 13, color: Colors.white.withAlpha(221))),
+            ],
+          ),
+        ),
+        PositionedDirectional(start: -12, child: _ornament(won)),
+        PositionedDirectional(end: -12, child: _ornament(won)),
+        PositionedDirectional(
+            top: -10,
+            start: 0,
+            end: 0,
+            child: Center(child: _ornament(won, size: 16))),
+      ],
+    );
+    return Stack(
+      children: [
+        const Positioned.fill(child: ColoredBox(color: Color(0x73000000))),
+        Align(
+          alignment: const Alignment(0, -0.38),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: Duration(milliseconds: reduceFx ? 150 : 550),
+            curve: Curves.easeOutBack,
+            builder: (_, t, child) {
+              if (reduceFx) return Opacity(opacity: t, child: child);
+              return Transform.translate(
+                offset: Offset(0, -26 * (1 - t)),
+                child: Transform.scale(
+                    scale: 0.92 + 0.08 * t, child: child),
+              );
+            },
+            child: ribbon,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1566,9 +1890,11 @@ class _DealIn extends StatelessWidget {
 /// 150ms; title switches when done; last 6 per seat shown.
 class _HakemReveal extends StatefulWidget {
   final TableView mv;
+  final bool reduceFx;
   final VoidCallback onDone;
 
-  const _HakemReveal({required this.mv, required this.onDone});
+  const _HakemReveal(
+      {required this.mv, required this.reduceFx, required this.onDone});
 
   @override
   State<_HakemReveal> createState() => _HakemRevealState();
@@ -1645,12 +1971,18 @@ class _HakemRevealState extends State<_HakemReveal> {
                 child: TweenAnimationBuilder<double>(
                   key: ValueKey('${last6[i].card.id}-$i'),
                   tween: Tween(begin: 0, end: 1),
-                  duration: Duration(milliseconds: 220),
+                  duration:
+                      Duration(milliseconds: widget.reduceFx ? 80 : 220),
                   curve: Curves.easeOut,
                   builder: (_, t, child) => Opacity(
                     opacity: t.clamp(0, 1),
                     child: Transform.translate(
-                        offset: Offset(0, -60 * (1 - t)), child: child),
+                        offset: Offset(
+                            0,
+                            -60 *
+                                (1 - t) *
+                                (widget.reduceFx ? 0.2 : 1.0)),
+                        child: child),
                   ),
                   // Privacy: only OUR dealt cards are face-up.
                   // Every other seat shows just the card back, so
@@ -1752,10 +2084,16 @@ class _HakemRevealState extends State<_HakemReveal> {
               child: Text(
                 done ? sf('became_hakem', [hk.name]) : s('dealing'),
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: GameColors.gold),
+                style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                    color: GameColors.gold,
+                    shadows: [
+                      Shadow(
+                          color: Color(0xAA000000),
+                          blurRadius: 8,
+                          offset: Offset(0, 2)),
+                    ]),
               ),
             ),
           ],

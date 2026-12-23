@@ -230,8 +230,11 @@ class ApiClient {
   Future<Map<String, dynamic>> lobbyState() => getJson('/api/lobby');
   Future<Map<String, dynamic>> lobbyAction(Map<String, dynamic> body) =>
       postJson('/api/lobby', body);
+  /// Match polls use a short timeout: a hung poll must fail fast so
+  /// the next 2s tick can retry instead of freezing the table for
+  /// up to ~50s (both stacks at 25s) on a flaky connection.
   Future<Map<String, dynamic>> matchView(int matchId) =>
-      getJson('/api/match/$matchId');
+      getJson('/api/match/$matchId', timeout: Duration(seconds: 12));
   Future<Map<String, dynamic>> matchAction(
           int matchId, Map<String, dynamic> body) =>
       postJson('/api/match/$matchId', body);

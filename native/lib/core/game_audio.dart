@@ -42,6 +42,7 @@ class GameAudio {
 
   static bool get sfxOn => _prefs?.getBool('hs_sfx') ?? true;
   static bool get musicOn => _prefs?.getBool('hs_music') ?? true;
+  static bool get reduceFx => _prefs?.getBool('hs_fx_reduced') ?? false;
   static double get volume => (_prefs?.getDouble('hs_volume') ?? 0.7)
       .clamp(0.0, 1.0)
       .toDouble();
@@ -53,6 +54,10 @@ class GameAudio {
   static void setMusic(bool v) {
     _prefs?.setBool('hs_music', v);
     syncMusic();
+  }
+
+  static void setReduceFx(bool v) {
+    _prefs?.setBool('hs_fx_reduced', v);
   }
 
   static void setVolume(double v) {

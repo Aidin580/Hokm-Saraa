@@ -7,6 +7,7 @@ import '../core/api_client.dart';
 import '../core/game_audio.dart';
 import '../core/models.dart';
 import '../core/shop_catalog.dart';
+import '../core/strings.dart';
 import '../core/theme.dart';
 import '../game/hokm_engine.dart';
 import '../widgets/dialogs.dart';
@@ -57,10 +58,17 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   bool _fetching = false;
   bool _leaving = false;
   bool _dead = false;
+  // Connection watchdog: last successful poll (client clock) and
+  // consecutive failures. Banners "retrying…" instead of silently
+  // freezing the table when the network drops (the server-side
+  // bots only advance while polls keep arriving).
+  int _lastOkMs = 0;
+  int _pollFails = 0;
 
   Timer? _poll;
   Timer? _nowTimer;
   Timer? _finishTimer;
+  Timer? _retryTimer;
   int _nowMs = DateTime.now().millisecondsSinceEpoch;
   final _rng = Random();
 
@@ -70,6 +78,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   @override
   void initState() {
     super.initState();
+    _lastOkMs = DateTime.now().millisecondsSinceEpoch;
     _load();
     _poll = Timer.periodic(const Duration(milliseconds: 2000), (_) => _load());
     _nowTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
@@ -82,7 +91,13 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
     _poll?.cancel();
     _nowTimer?.cancel();
     _finishTimer?.cancel();
+    _retryTimer?.cancel();
     super.dispose();
+  }
+
+  void _scheduleRetry() {
+    _retryTimer?.cancel();
+    _retryTimer = Timer(const Duration(milliseconds: 900), _load);
   }
 
   Future<void> _load() async {
@@ -110,6 +125,8 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
             ),
       ];
       setState(() {
+        _lastOkMs = t1;
+        _pollFails = 0;
         _skew = ((r['serverNow'] as num?)?.toInt() ?? t1) - ((t0 + t1) ~/ 2);
         _view = r;
         _game = gameMap == null ? null : _parseView(gameMap);
@@ -134,10 +151,19 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
         _dead = true;
         toastErr(errorFa(e.code));
         _goHome();
+      } else {
+        // network/server errors: keep the last view, mark the poll
+        // failed (shows the reconnect banner) and retry quickly
+        // instead of waiting for the next 2s tick.
+        _pollFails++;
+        _scheduleRetry();
       }
-      // other errors (incl. network): keep last view, retry next poll
     } catch (_) {
-      // swallowed like web (status-0 network errors are silent)
+      // status-0 network errors: same watchdog path as above.
+      if (mounted) {
+        _pollFails++;
+        _scheduleRetry();
+      }
     } finally {
       _fetching = false;
     }
@@ -303,6 +329,12 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
     final startsIn = mathMax0(_turnStart - (_nowMs + _skew));
     final confirming =
         game.phase == Phase.matchDone && _result == null && !_finishing;
+    // No successful poll for >6s while a view is on screen: the
+    // table is stale (server-side bots are paused too, since they
+    // advance on polls) — tell the player instead of freezing.
+    final stale = _pollFails > 0 &&
+        _lastOkMs > 0 &&
+        _nowMs - _lastOkMs > 6000;
 
     return BodyGradient(
       child: SafeArea(
@@ -338,6 +370,37 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
                   onChat: (code) => _act({'type': 'chat', 'code': code}),
                   onResume: () => _act({'type': 'resume'}),
                 ),
+                if (stale)
+                  PositionedDirectional(
+                    start: 0,
+                    end: 0,
+                    bottom: 222,
+                    child: IgnorePointer(
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xD91A0E07),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: GameColors.gold),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const GameSpinner(size: 14),
+                              const SizedBox(width: 8),
+                              Text(s('conn_lost'),
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (confirming)
                   PositionedDirectional(
                     start: 0,
