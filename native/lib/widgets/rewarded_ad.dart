@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:tapsell_mediation/tapsell.dart';
 
+import '../core/ad_config.dart';
 import '../core/api_client.dart';
 import '../core/game_audio.dart';
 import '../core/models.dart';
@@ -9,9 +12,21 @@ import '../core/theme.dart';
 import 'ui_kit.dart';
 import '../core/strings.dart';
 
-/// Rewarded ad flow (web RewardedAd): POST /api/ads {placement,action:start}
-/// → if mode != sandbox, toast `adUnavailable`; sandbox shows a full-screen
-/// overlay counting down `minSeconds+1`, then completes → coin sfx + toast.
+/// Rewarded ad flow: POST /api/ads {placement,action:start} creates a
+/// one-time nonce session on the server, then:
+///  - with a configured zone (lib/core/ad_config.dart) the Tapsell
+///    rewarded ad is requested and shown; `onAdRewarded` is the SDK's
+///    earned-reward signal;
+///  - sandbox server mode: the reward is confirmed via adComplete
+///    (the server enforces min watch time + daily cap) — this is also
+///    how the Tapsell TEST zones are exercised on device;
+///  - server_callback mode: the client never credits itself; coins are
+///    granted only by the verified network postback to /api/ads/callback
+///    (see ad_config.dart for the go-live checklist), so we just wait a
+///    moment for the postback to land and let the caller refresh.
+/// If no ad can be loaded and the server is in sandbox mode, the old
+/// countdown overlay is shown so the dev flow still works offline. A
+/// skipped ad (impression happened, no reward) never falls back.
 Future<bool> showRewardedAd(
   BuildContext context,
   ApiClient api, {
@@ -30,17 +45,64 @@ Future<bool> showRewardedAd(
     return false;
   }
   final mode = '${session['mode'] ?? 'sandbox'}';
-  if (mode != 'sandbox') {
-    GameAudio.error();
-    toastAd(s('no_ad'));
-    return false;
-  }
   final nonce = '${session['nonce'] ?? ''}';
   final minSeconds = (session['minSeconds'] as num?)?.toInt() ??
       cfg?.adMinSeconds ??
       5;
   final reward = (session['reward'] as num?)?.toInt() ?? cfg?.adReward ?? 150;
   if (!context.mounted) return false;
+
+  final startedAt = DateTime.now();
+  int? baselineCoins;
+  if (mode != 'sandbox') {
+    try {
+      baselineCoins = (await api.fetchMe()).me.coins;
+    } catch (_) {}
+  }
+
+  final zoneId = AdConfig.rewardedZoneId;
+  if (zoneId.isNotEmpty) {
+    final result = await _showTapsellRewarded(zoneId);
+    if (result.rewarded) {
+      if (mode == 'sandbox') {
+        // The server only honours completion after minSeconds from the
+        // session start; a short test ad must not lose the reward.
+        final elapsed = DateTime.now().difference(startedAt).inSeconds;
+        if (elapsed < minSeconds) {
+          await Future<void>.delayed(
+              Duration(seconds: minSeconds - elapsed + 1));
+        }
+        try {
+          await api.adComplete(nonce);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+      // Server-callback mode: wait (briefly) for the verified postback
+      // credit to land so the caller's refresh shows the new balance.
+      for (var i = 0; i < 8; i++) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        if (baselineCoins == null) break;
+        try {
+          final me = (await api.fetchMe()).me;
+          if (me.coins >= baselineCoins + reward) break;
+        } catch (_) {}
+      }
+      return true;
+    }
+    if (result.impression) return false; // skipped mid-ad: no reward
+    if (mode != 'sandbox') {
+      GameAudio.error();
+      toastAd(s('no_ad'));
+      return false;
+    }
+    // No fill in sandbox: fall through to the dev overlay below.
+  } else if (mode != 'sandbox') {
+    GameAudio.error();
+    toastAd(s('no_ad'));
+    return false;
+  }
 
   var credited = false;
   await showDialog<void>(
@@ -59,6 +121,51 @@ Future<bool> showRewardedAd(
     ),
   );
   return credited;
+}
+
+class _RewardedResult {
+  final bool rewarded;
+  final bool impression;
+
+  const _RewardedResult({required this.rewarded, required this.impression});
+}
+
+Future<_RewardedResult> _showTapsellRewarded(String zoneId) async {
+  String? adId;
+  try {
+    adId = await Tapsell.requestRewardedAd(zoneId);
+  } on PlatformException {
+    return const _RewardedResult(rewarded: false, impression: false);
+  } catch (_) {
+    return const _RewardedResult(rewarded: false, impression: false);
+  }
+  if (adId == null || adId.isEmpty) {
+    return const _RewardedResult(rewarded: false, impression: false);
+  }
+  var rewarded = false;
+  var impression = false;
+  final done = Completer<void>();
+  Tapsell.showRewardedAd(
+    adId,
+    onAdImpression: () {
+      impression = true;
+    },
+    onAdRewarded: () {
+      rewarded = true;
+    },
+    onAdClosed: (_) {
+      // The reward callback normally fires just before close; give it a
+      // brief grace window so ordering quirks can't drop a reward.
+      Future.delayed(const Duration(milliseconds: 300), () {
+        if (!done.isCompleted) done.complete();
+      });
+    },
+    onAdFailed: (_) {
+      if (!done.isCompleted) done.complete();
+    },
+  );
+  await done.future;
+  return _RewardedResult(rewarded: rewarded, impression: impression);
 }
 
 /// Compact variant used on Home (web RewardedAd compact): ghost pill.
@@ -125,6 +232,111 @@ class RewardedAdGoldButton extends StatelessWidget {
       },
       child: Text(s('watch_ad_reward')),
     );
+  }
+}
+
+/// Route observer for [BannerAdSlot] (registered in main.dart): the
+/// Tapsell banner is a native overlay on the Activity, so it must be
+/// destroyed while another route covers the host screen and re-shown
+/// when the host becomes visible again.
+final adRouteObserver = RouteObserver<ModalRoute<dynamic>>();
+
+/// Banner slot (Tapsell Mediation banner_320_50 overlay): shows the
+/// banner at the bottom of the screen, [bottomOffset] logical pixels
+/// above the bottom (e.g. above the Home tab bar), and reserves 58dp
+/// in the scroll content while filled so the last items can scroll
+/// clear of it. Collapses to nothing when no ad is filled.
+class BannerAdSlot extends StatefulWidget {
+  final double bottomOffset;
+
+  const BannerAdSlot({super.key, this.bottomOffset = 0});
+
+  @override
+  State<BannerAdSlot> createState() => _BannerAdSlotState();
+}
+
+class _BannerAdSlotState extends State<BannerAdSlot> with RouteAware {
+  String? _adId;
+  bool _filled = false;
+  bool _visible = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is ModalRoute<dynamic>) {
+      adRouteObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void dispose() {
+    adRouteObserver.unsubscribe(this);
+    final id = _adId;
+    _adId = null;
+    if (id != null) Tapsell.destroyBannerAd(id);
+    super.dispose();
+  }
+
+  @override
+  void didPush() {
+    _visible = true;
+    _show();
+  }
+
+  @override
+  void didPopNext() {
+    _visible = true;
+    _show();
+  }
+
+  @override
+  void didPushNext() {
+    _visible = false;
+    _hide();
+  }
+
+  @override
+  void didPop() {
+    _visible = false;
+    _hide();
+  }
+
+  Future<void> _show() async {
+    if (_adId != null || AdConfig.bannerZoneId.isEmpty) return;
+    String? adId;
+    try {
+      adId = await Tapsell.requestBannerAd(AdConfig.bannerZoneId,
+          bannerSize: BannerSize.banner_320_50);
+    } catch (_) {
+      return;
+    }
+    if (!mounted || !_visible || adId == null || adId.isEmpty) return;
+    _adId = adId;
+    final mq = MediaQuery.of(context);
+    final bottomPx = (mq.viewPadding.bottom + widget.bottomOffset) *
+        mq.devicePixelRatio;
+    Tapsell.showBannerAd(
+      adId,
+      bannerPosition: BannerPosition.bottom,
+      margin: EdgeInsets.only(bottom: bottomPx),
+      onAdFailed: (_) {
+        if (mounted) setState(() => _filled = false);
+      },
+    );
+    if (mounted) setState(() => _filled = true);
+  }
+
+  void _hide() {
+    final id = _adId;
+    _adId = null;
+    if (id != null) Tapsell.destroyBannerAd(id);
+    if (mounted && _filled) setState(() => _filled = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(height: _filled ? 58 : 0);
   }
 }
 

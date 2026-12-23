@@ -397,6 +397,10 @@ class _HomeScreenState extends State<HomeScreen>
                                     ),
                                   ),
                                 ],
+                                // Banner overlay sits above the tab bar
+                                // (bottomOffset) and reserves scroll
+                                // space at the end while filled.
+                                BannerAdSlot(bottomOffset: 68),
                               ],
                             ),
                           ),
