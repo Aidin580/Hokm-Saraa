@@ -55,6 +55,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late Me _me;
   bool _sfx = true;
   bool _music = true;
+  bool _reduceFx = false;
   double _volume = 0.7;
   final _nameCtrl = NoComposingUnderlineController();
   final _emailCtrl = NoComposingUnderlineController();
@@ -66,6 +67,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _me = widget.me;
     _sfx = GameAudio.sfxOn;
     _music = GameAudio.musicOn;
+    _reduceFx = GameAudio.reduceFx;
     _volume = GameAudio.volume;
   }
 
@@ -77,15 +79,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.dispose();
   }
 
-  void _upd({bool? sfx, bool? music, double? volume}) {
+  void _upd({bool? sfx, bool? music, double? volume, bool? reduceFx}) {
     setState(() {
       if (sfx != null) _sfx = sfx;
       if (music != null) _music = music;
       if (volume != null) _volume = volume;
+      if (reduceFx != null) _reduceFx = reduceFx;
     });
     if (sfx != null) GameAudio.setSfx(sfx);
     if (music != null) GameAudio.setMusic(music);
     if (volume != null) GameAudio.setVolume(volume);
+    if (reduceFx != null) GameAudio.setReduceFx(reduceFx);
   }
 
   Future<void> _refreshMe() async {
@@ -196,6 +200,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _toggleRow(s('sound_label'), _sfx, (v) => _upd(sfx: v)),
                     SizedBox(height: 12),
                     _toggleRow(s('music'), _music, (v) => _upd(music: v)),
+                    SizedBox(height: 12),
+                    _toggleRow(
+                        s('reduce_fx'), _reduceFx, (v) => _upd(reduceFx: v)),
+                    SizedBox(height: 4),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(s('reduce_fx_hint'),
+                          style: TextStyle(
+                              fontSize: 11, color: Color(0x80FFFFFF))),
+                    ),
                     SizedBox(height: 12),
                     Align(
                       alignment: AlignmentDirectional.centerStart,
