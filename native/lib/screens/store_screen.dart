@@ -434,7 +434,7 @@ class _StoreScreenState extends State<StoreScreen> {
                           ),
                         ),
                       ),
-                      Center(child: ItemPreview(item: item, size: 64)),
+                      Center(child: ItemPreview(item: item, size: item.type == 'cardback' ? 128 : 76)),
                       PositionedDirectional(
                         top: 9,
                         start: 9,
@@ -660,7 +660,7 @@ class _StoreScreenState extends State<StoreScreen> {
               children: [
                 for (final id in b.bundleItems)
                   if (shopItemById[id] != null)
-                    ItemPreview(item: shopItemById[id]!, size: 56),
+                    ItemPreview(item: shopItemById[id]!, size: 64),
               ],
             ),
             SizedBox(height: 12),

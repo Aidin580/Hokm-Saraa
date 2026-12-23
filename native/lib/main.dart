@@ -89,7 +89,15 @@ class _HokmSaraaAppState extends State<HokmSaraaApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) GameAudio.syncMusic();
+    if (state == AppLifecycleState.resumed) {
+      GameAudio.resumeMusic();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      // Music only while the game is in the foreground: leaving
+      // the app (Home / app switcher / screen off) pauses it
+      // instead of playing on in the background until force-close.
+      GameAudio.suspendMusic();
+    }
   }
 
   @override

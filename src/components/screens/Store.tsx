@@ -49,7 +49,7 @@ export function Store() {
           <div className="grid grid-cols-2 gap-3">
             {items.map((i) => (
               <button key={i.id} onClick={() => { sfx.click(); setSel(i); }} className={`store-item-card anim-pop ${equippedIds.has(i.id) ? "is-equipped" : ""}`}>
-                <div className="store-item-stage"><span className={`store-rarity rarity-${i.rarity}`}>{lang === "fa" ? ({common:"معمولی",rare:"کمیاب",epic:"حماسی",legendary:"افسانه‌ای"} as const)[i.rarity] : i.rarity}</span><div className="store-item-art"><ItemPreview item={i} size={60} /></div>{equippedIds.has(i.id) && <span className="store-equipped-mark">✓</span>}</div>
+                <div className="store-item-stage"><span className={`store-rarity rarity-${i.rarity}`}>{lang === "fa" ? ({common:"معمولی",rare:"کمیاب",epic:"حماسی",legendary:"افسانه‌ای"} as const)[i.rarity] : i.rarity}</span><div className="store-item-art"><ItemPreview item={i} size={i.type === "cardback" ? 120 : 72} /></div>{equippedIds.has(i.id) && <span className="store-equipped-mark">✓</span>}</div>
                 <div className="store-item-meta"><strong>{name(i)}</strong><div className="store-item-price">{owned.has(i.id) ? <span className="text-[#8ce0a7]">{equippedIds.has(i.id) ? t("equipped") : t("owned")}</span> : i.bundleId ? <span className="text-[#d7c0ff]">{t("exclusive")}</span> : i.price === null ? <span className="text-white/55">{t("reward_only")}</span> : price(i.price)}</div></div>
               </button>
             ))}
@@ -76,7 +76,7 @@ export function Store() {
             <div key={b.id} className="panel anim-pop p-4">
               <div className="mb-3 text-lg font-black text-[var(--gold)]">{name(b)}</div>
               <div className="flex items-end justify-between gap-1">
-                {(b.data.items as string[]).map((id) => <div key={id} className="grid place-items-center"><ItemPreview item={ITEM_MAP[id]} size={46} /></div>)}
+                {(b.data.items as string[]).map((id) => <div key={id} className="grid place-items-center"><ItemPreview item={ITEM_MAP[id]} size={52} /></div>)}
               </div>
               <div className="mt-3 flex items-center justify-between">
                 <span className="text-xs text-white/60">{t("exclusive")}</span>

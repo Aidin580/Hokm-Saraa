@@ -30,6 +30,12 @@ class GameAudio {
   static StreamSubscription<PlayerState>? _musicSub;
   static DateTime? _lastAutoHeal;
 
+  /// True while the app is in the background (lifecycle paused):
+  /// music must only play while the game is in the foreground.
+  /// syncMusic() honors this (pauses and stays paused), the
+  /// state-change self-heal ignores it, resumeMusic() clears it.
+  static bool _musicSuspended = false;
+
   static void init(SharedPreferences prefs) {
     _prefs = prefs;
   }
@@ -97,7 +103,38 @@ class GameAudio {
     return _syncChain;
   }
 
+  /// Pause the music because the app left the foreground. The
+  /// player is kept (not stopped/disposed) for a fast resume;
+  /// serialized through [_syncChain] like every other music op.
+  static Future<void> suspendMusic() {
+    _musicSuspended = true;
+    _syncChain = _syncChain.then((_) async {
+      final player = _music;
+      if (player == null) return;
+      try {
+        await player.pause();
+      } catch (_) {}
+    }).catchError((_) {});
+    return _syncChain;
+  }
+
+  /// Back in the foreground: clear the suspension and re-sync
+  /// (resumes the kept player via the normal ensure-playing path).
+  static Future<void> resumeMusic() {
+    _musicSuspended = false;
+    return syncMusic();
+  }
+
   static Future<void> _syncMusicNow() async {
+    if (_musicSuspended) {
+      final player = _music;
+      if (player != null) {
+        try {
+          await player.pause();
+        } catch (_) {}
+      }
+      return;
+    }
     if (!musicOn || volume <= 0) {
       await _stopMusicNow();
       return;
@@ -151,6 +188,7 @@ class GameAudio {
         // it fires on every loop wrap while playback continues.
         if (s != PlayerState.paused && s != PlayerState.stopped) return;
         if (!_musicWanted || !musicOn || volume <= 0) return;
+        if (_musicSuspended) return; // intentional background pause
         final now = DateTime.now();
         if (_lastAutoHeal != null &&
             now.difference(_lastAutoHeal!) <
@@ -159,7 +197,7 @@ class GameAudio {
         }
         _lastAutoHeal = now;
         Future.delayed(const Duration(milliseconds: 300), () {
-          if (_musicWanted) syncMusic();
+          if (_musicWanted && !_musicSuspended) syncMusic();
         });
       });
     } catch (_) {

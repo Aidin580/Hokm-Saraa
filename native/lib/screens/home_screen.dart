@@ -448,16 +448,17 @@ class _HomeScreenState extends State<HomeScreen>
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // avatar column (56px)
+            // avatar column (80px; wider gap + fixed-width level bar
+            // below shift the texts toward the left, freeing room)
             GestureDetector(
               onTap: () => _openProfile(_me.publicId),
               child: Padding(
                 padding: EdgeInsets.only(top: 8),
                 child: AvatarWidget(
-                    avatar: _me.avatar, frame: _me.frame, size: 56),
+                    avatar: _me.avatar, frame: _me.frame, size: 80),
               ),
             ),
-            SizedBox(width: 12),
+            SizedBox(width: 16),
             Expanded(
               child: Padding(
                 padding: EdgeInsets.symmetric(vertical: 6),
@@ -531,7 +532,8 @@ class _HomeScreenState extends State<HomeScreen>
                                   color: GameColors.gold)),
                         ),
                         SizedBox(width: 8),
-                        Expanded(
+                        SizedBox(
+                          width: 112,
                           child: Container(
                             height: 8,
                             decoration: BoxDecoration(
