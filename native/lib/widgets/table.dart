@@ -260,16 +260,15 @@ class _TableViewState extends State<TableView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
-        final cw = math.min(92.0, (w - 16) / 6.2);
-        final step = math.min(
-            cw * 0.74, (w - 16 - cw) / math.max(1, g.hand.length - 1));
-        final tw = math.min(78.0, w * 0.19);
+        final availW = w - 16;
+        final nCards = g.hand.isEmpty ? 1 : g.hand.length;
+        final cw = math.min(92.0, availW / (1 + (nCards - 1) * 0.32));
+        final step = nCards > 1 ? (availW - cw) / (nCards - 1) : 0.0;
+        final tw = math.min(86.0, w * 0.215);
         final (f1, f2) = widget.felt2.isNotEmpty
             ? widget.felt2.first
             : (Color(0xFF1C7A52), Color(0xFF0D4A30));
 
-        final tricksUs = g.tricksWon[myTeam];
-        final tricksThem = g.tricksWon[1 - myTeam];
 
         return Stack(
           children: [
@@ -321,31 +320,13 @@ class _TableViewState extends State<TableView> {
                                           color: Color(0x99FFFFFF))),
                                   Text(faNum(g.handsWon[myTeam]),
                                       style: TextStyle(
-                                          fontSize: 20,
+                                          fontSize: 30,
                                           fontWeight: FontWeight.w900,
                                           color: GameColors.gold,
                                           height: 1.1)),
                                 ],
                               ),
-                              SizedBox(width: 12),
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(sf('hand_of', [faNum(g.handNo), faNum(g.handsLength)]),
-                                      style: TextStyle(
-                                          fontSize: 11,
-                                          color: Color(0xB3FFFFFF),
-                                          height: 1.2)),
-                                  Text(
-                                      sf('hands_score', [faNum(tricksUs), faNum(tricksThem)]),
-                                      style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                          color: Color(0xB3FFFFFF),
-                                          height: 1.2)),
-                                ],
-                              ),
-                              SizedBox(width: 12),
+                              SizedBox(width: 18),
                               Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -355,7 +336,7 @@ class _TableViewState extends State<TableView> {
                                           color: Color(0x99FFFFFF))),
                                   Text(faNum(g.handsWon[1 - myTeam]),
                                       style: TextStyle(
-                                          fontSize: 20,
+                                          fontSize: 30,
                                           fontWeight: FontWeight.w900,
                                           height: 1.1)),
                                 ],
@@ -608,8 +589,8 @@ class _TableViewState extends State<TableView> {
               final legal = legalSet.contains(c.id);
               final selected = selId == c.id;
               final off = i - mid;
-              final ang = off * 0.045; // fan rotation (rad)
-              final dy = off * off * 1.5; // arc drop toward the ends
+              final ang = off * 0.03; // fan rotation (rad)
+              final dy = off * off * 1.1; // arc drop toward the ends
               void play() {
                 setState(() => _selCardId = null);
                 widget.onPlay(c);
@@ -653,6 +634,68 @@ class _TableViewState extends State<TableView> {
             }),
         ],
       ),
+    );
+  }
+
+  /// Tricks taken by [team] this hand, as bundles of 4 mini backs in
+  /// front of one partner seat. The first bundle carries the team's
+  /// match hands-won count.
+  Widget _capturedBundles(PlayerView g, int team, String backId, bool vertical) {
+    final n = g.tricksWon[team];
+    if (n == 0) return const SizedBox.shrink();
+    const bw = 26.0;
+    Widget bundle(int i) {
+      return SizedBox(
+        width: bw + 14,
+        height: bw * 1.42 + 6,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            for (var j = 0; j < 4; j++)
+              Positioned(
+                left: j * 4.5,
+                top: (3 - j) * 1.5,
+                child: Transform.rotate(
+                  angle: (j - 1.5) * 0.07,
+                  child: CardBack(w: bw, backId: backId),
+                ),
+              ),
+            if (i == 0)
+              Positioned.fill(
+                child: Center(
+                  child: Container(
+                    width: 27,
+                    height: 27,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: const Color(0xD9000000),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: GameColors.gold, width: 1.6),
+                    ),
+                    child: Text(faNum(g.handsWon[team]),
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w900,
+                            color: GameColors.gold,
+                            height: 1)),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    final bundles = [for (var i = 0; i < n; i++) bundle(i)];
+    if (vertical) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [for (final b in bundles) ...[b, const SizedBox(height: 2)]],
+      );
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [for (final b in bundles) ...[b, const SizedBox(width: 2)]],
     );
   }
 
@@ -733,6 +776,24 @@ class _TableViewState extends State<TableView> {
           // seats
           for (var r = 0; r < 4; r++) _seatAt(r, (you + r) % 4, g, myTeam, turnSeat, frac, fh, fw),
 
+          // captured bundles: opponents under the top seat, ours in
+          // front of the right partner
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 112,
+            child: Center(
+              child: _capturedBundles(
+                  g, 1 - myTeam, widget.seats[(you + 2) % 4].cardBack, false),
+            ),
+          ),
+          Positioned(
+            right: 52,
+            top: fh * 0.30,
+            child: _capturedBundles(
+                g, myTeam, widget.seats[(you + 1) % 4].cardBack, true),
+          ),
+
           // trick center
           Positioned(
             left: fw / 2,
@@ -750,8 +811,8 @@ class _TableViewState extends State<TableView> {
                         final r = _rel(p.seat, you);
                         final dx = _dir[r][0];
                         final dy = _dir[r][1];
-                        final offX = dx * tw * 0.62;
-                        final offY = dy * tw * 0.62;
+                        final offX = dx * tw * 0.85;
+                        final offY = dy * tw * 0.85;
                         const rots = [-3.0, 7.0, 4.0, -8.0];
                         final rot = rots[r];
                         final cdx = winnerRel != null ? _dir[winnerRel][0] : 0.0;
