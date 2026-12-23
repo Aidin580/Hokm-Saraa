@@ -321,6 +321,21 @@ jobs:
             native/build/app/outputs/flutter-apk/app-release.apk
             native/build/app/outputs/bundle/release/app-release.aab
 
+      # Direct APK download: artifact zips proved unreliable to
+      # extract on the test phone (truncated downloads), so also
+      # publish the APK itself as a Release asset (tag vc<N>) —
+      # one tap downloads the .apk, no unzip step involved.
+      - name: Publish APK release asset
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          ASSET="hokm-saraa-${{ inputs.version_name }}-${{ inputs.version_code }}${{ env.SIGNED_RELEASE == 'true' && '-signed' || '-unsigned' }}.apk"
+          cp native/build/app/outputs/flutter-apk/app-release.apk "$ASSET"
+          TAG="vc${{ inputs.version_code }}"
+          gh release create "$TAG" "$ASSET" --target "$GITHUB_SHA" --title "Hokm Saraa vc${{ inputs.version_code }}" --notes "Signed release APK (version ${{ inputs.version_name }}+${{ inputs.version_code }}). Installs directly — no extraction needed." || gh release upload "$TAG" "$ASSET" --clobber
+
       # Diagnostics channel: publish log tails as a release body
       # (readable via the GitHub API even when run logs are not).
       - name: Publish diagnostics release
