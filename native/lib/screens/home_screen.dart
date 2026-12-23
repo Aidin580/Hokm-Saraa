@@ -675,10 +675,15 @@ class _HomeScreenState extends State<HomeScreen>
         ));
       }),
     ];
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Padding(
+    // Height includes the floating ? button's band: placed outside the
+    // Stack's bounds it would paint (Clip.none) but never receive taps.
+    return SizedBox(
+      height: 168,
+      child: Stack(
+        alignment: Alignment.bottomCenter,
+        clipBehavior: Clip.none,
+        children: [
+          Padding(
           padding: EdgeInsets.only(bottom: 4),
           child: Row(
             children: [
@@ -721,7 +726,8 @@ class _HomeScreenState extends State<HomeScreen>
             ),
           ),
         ),
-      ],
+        ],
+      ),
     );
   }
 }
