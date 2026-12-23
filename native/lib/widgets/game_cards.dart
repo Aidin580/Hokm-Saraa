@@ -425,6 +425,51 @@ class CardFace extends StatelessWidget {
 
 /// ItemPreview (web ui.tsx): avatar → portrait; frame → av_fox framed;
 /// cardback → CardBack; badge → emoji disc; table → felt swatch.
+/// Card-theme preview: back + face fanned together with a slight
+/// overlap and tilt, so both sides of the theme are visible at once
+/// (Ace of spades shows the designed front plate + accent).
+class CardPairPreview extends StatelessWidget {
+  final String backId;
+  final double width;
+
+  const CardPairPreview({super.key, required this.backId, required this.width});
+
+  @override
+  Widget build(BuildContext context) {
+    final cw = width * 0.62;
+    final ch = cw * 1.42;
+    return SizedBox(
+      width: width,
+      height: ch * 1.14,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: 0,
+            top: ch * 0.10,
+            child: Transform.rotate(
+              angle: -0.15,
+              child: CardBack(w: cw, backId: backId),
+            ),
+          ),
+          Positioned(
+            right: 0,
+            top: 0,
+            child: Transform.rotate(
+              angle: 0.11,
+              child: CardFace(
+                card: const Card(Suit.s, 14),
+                w: cw,
+                themeId: backId,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class ItemPreview extends StatelessWidget {
   final ShopItem item;
   final double size;
@@ -440,7 +485,7 @@ class ItemPreview extends StatelessWidget {
       case 'frame':
         return AvatarWidget(avatar: 'av_fox', frame: item.id, size: size);
       case 'cardback':
-        return CardBack(w: size * 0.7, backId: item.id);
+        return CardPairPreview(backId: item.id, width: size);
       case 'badge':
         return Container(
           width: size,
