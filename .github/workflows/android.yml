@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       api_url:
-        description: "Public URL of the game server (the address people open in a browser), e.g. https://hokm-saraa.onrender.com"
+        description: "Public URL of the game server (the address people open in a browser), e.g. https://hokm-saraa.vercel.app"
         required: true
         default: "https://hokm-saraa.vercel.app"
         type: string
