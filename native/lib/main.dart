@@ -27,6 +27,8 @@ Future<void> main() async {
 
     final prefs = await SharedPreferences.getInstance();
     GameAudio.init(prefs);
+    // Music from the very start (loading/boot screen), not only Home.
+    GameAudio.syncMusic();
     await AppLang.init(prefs);
     final api = ApiClient(prefs: prefs);
     runApp(HokmSaraaApp(api: api));
@@ -35,9 +37,60 @@ Future<void> main() async {
   });
 }
 
-class HokmSaraaApp extends StatelessWidget {
+class HokmSaraaApp extends StatefulWidget {
   final ApiClient api;
   HokmSaraaApp({super.key, required this.api});
+
+  @override
+  State<HokmSaraaApp> createState() => _HokmSaraaAppState();
+}
+
+/// Keeps the background music alive across the whole app: every page
+/// push/pop re-runs the idempotent, serialized music sync. Previously
+/// syncMusic was only called from Home.initState (once, ever), so
+/// after anything paused the player (an SFX stealing Android audio
+/// focus, backgrounding) the music stayed dead on every later page
+/// until the user toggled it off/on in Settings.
+class _MusicRouteObserver extends RouteObserver<PageRoute<dynamic>> {
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    super.didPush(route, previousRoute);
+    GameAudio.syncMusic();
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    super.didPop(route, previousRoute);
+    GameAudio.syncMusic();
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    super.didReplace(newRoute: newRoute, oldRoute: oldRoute);
+    GameAudio.syncMusic();
+  }
+}
+
+final _musicRouteObserver = _MusicRouteObserver();
+
+class _HokmSaraaAppState extends State<HokmSaraaApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) GameAudio.syncMusic();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +138,8 @@ class HokmSaraaApp extends StatelessWidget {
           ),
         );
       },
-      home: BootScreen(api: api),
+      navigatorObservers: [_musicRouteObserver],
+      home: BootScreen(api: widget.api),
     );
   }
 }

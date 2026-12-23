@@ -5,6 +5,7 @@ import 'package:video_player/video_player.dart';
 
 import '../core/api_client.dart';
 import '../core/error_store.dart';
+import '../core/game_audio.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/game_background.dart';
@@ -48,6 +49,8 @@ class _BootScreenState extends State<BootScreen> {
   @override
   void initState() {
     super.initState();
+    // Background music already on the loading screen.
+    GameAudio.syncMusic();
     _splashTimer = Timer.periodic(Duration(milliseconds: 80), (_) {
       if (!mounted) return;
       final e = _sw.elapsedMilliseconds;
