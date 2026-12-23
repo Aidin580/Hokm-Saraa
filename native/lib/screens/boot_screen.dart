@@ -133,12 +133,14 @@ class _BootScreenState extends State<BootScreen> {
         setState(() => _status = s('signing_in'));
         final result = await api.fetchMe();
         if (!mounted) return;
+        if (!await _waitMinSplash()) return;
         _goHome(result.me, result.unread, online: true, cfg: cfg);
         return;
       } on ApiException catch (e) {
         if (e.status == 401) {
           await api.setToken(null);
           if (!mounted) return;
+          if (!await _waitMinSplash()) return;
           _goOnboarding(cfg);
           return;
         }
@@ -155,9 +157,25 @@ class _BootScreenState extends State<BootScreen> {
     _enterOfflineOrOnboarding(cfg: cfg);
   }
 
-  void _enterOfflineOrOnboarding({AppConfig? cfg}) {
+  /// Waits until the splash has been up for its full 5s window
+  /// (web Splash parity) before routing onward. Returns false if
+  /// this screen went away meanwhile.
+  Future<bool> _waitMinSplash() async {
+    final remaining = 5000 - _sw.elapsedMilliseconds;
+    if (remaining > 0) {
+      await Future.delayed(Duration(milliseconds: remaining));
+    }
+    return mounted;
+  }
+
+  Future<void> _enterOfflineOrOnboarding({AppConfig? cfg}) async {
     final cached = widget.api.readCachedMe();
     final effectiveCfg = cfg ?? _cfg;
+    // Full 5s loading before routing onward; the network blocker
+    // (no config and no cached profile) shows immediately instead.
+    if (cached != null || effectiveCfg != null) {
+      if (!await _waitMinSplash()) return;
+    }
     if (cached != null) {
       _goHome(cached, 0, online: false, cfg: effectiveCfg);
     } else if (effectiveCfg == null) {
