@@ -116,7 +116,7 @@ class GameError implements Exception {
 
 class GameState {
   int handsLength;
-  int target; // hands needed to win the match
+  int target; // legacy threshold (matches always play full handsLength)
   Phase phase;
   int hakem;
   Suit? trump;
@@ -316,9 +316,11 @@ void resolveTrick(GameState st) {
       hakemTeamWon: winner == teamOf(st.hakem),
     );
     st.turn = -1;
-    if (st.handsWon[winner] >= st.target) {
+    // Always play the full length: reaching the target early no
+    // longer ends the match; winner is whoever took more hands.
+    if (st.handNo >= st.handsLength) {
       st.phase = Phase.matchDone;
-      st.winnerTeam = winner;
+      st.winnerTeam = st.handsWon[0] > st.handsWon[1] ? 0 : 1;
     } else {
       st.phase = Phase.handDone;
     }

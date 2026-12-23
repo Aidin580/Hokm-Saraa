@@ -331,7 +331,7 @@ class _TableViewState extends State<TableView> {
                               Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(sf('first_to', [faNum(g.target)]),
+                                  Text(sf('hand_of', [faNum(g.handNo), faNum(g.handsLength)]),
                                       style: TextStyle(
                                           fontSize: 11,
                                           color: Color(0xB3FFFFFF),
