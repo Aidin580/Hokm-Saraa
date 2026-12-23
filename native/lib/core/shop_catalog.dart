@@ -56,8 +56,6 @@ const _bd = 'badge';
 const catalog = <ShopItem>[
   ShopItem(id: 'av_cyrus', type: _av, fa: 'آقا',  en: 'Man',price: 0, free: true, emoji: '🧔'),
   ShopItem(id: 'av_tiger', type: _av, fa: 'خانم',  en: 'Lady',price: 0, free: true, emoji: '🌹'),
-  ShopItem(id: 'av_ninja', type: _av, fa: 'آقا ۲',  en: 'Man 2',price: 500, rarity: 'rare', emoji: '🧔'),
-  ShopItem(id: 'av_khanom2', type: _av, fa: 'خانم ۲',  en: 'Lady 2',price: 500, rarity: 'rare', emoji: '🌸'),
   ShopItem(id: 'av_eagle', type: _av, fa: 'لوتی',  en: 'Luti',price: 1500, rarity: 'rare', emoji: '🧔'),
   ShopItem(id: 'av_dragon', type: _av, fa: 'داش‌مشتی',  en: 'Dash Mashti',price: 4000, rarity: 'epic', emoji: '🕶️'),
   ShopItem(id: 'av_fox', type: _av, fa: 'جنگجو',  en: 'Warrior',price: 800, rarity: 'rare', emoji: '⚔️'),
