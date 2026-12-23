@@ -1017,7 +1017,12 @@ class _BackButtonState extends State<BackButton> {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
+    // Chevron points toward the corner the button sits in: in fa the
+    // header is RTL (button at the top-right corner) so the arrow
+    // must point right, toward that corner; in en (top-left) it
+    // points left. Picked explicitly from the UI language (rather
+    // than mirroring a left chevron) so it always renders correct.
+    final rtl = AppLang.isFa;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (_) => setState(() => _pressed = true),
@@ -1054,11 +1059,8 @@ class _BackButtonState extends State<BackButton> {
         ),
         child: Transform.translate(
           offset: Offset(0, _pressed ? 3 : 0),
-          child: Transform.scale(
-            scaleX: rtl ? -1 : 1,
-            child: Icon(Icons.chevron_left,
-                size: 22, color: Color(0xFFF2D48A)),
-          ),
+          child: Icon(rtl ? Icons.chevron_right : Icons.chevron_left,
+              size: 22, color: Color(0xFFF2D48A)),
         ),
       ),
     );
