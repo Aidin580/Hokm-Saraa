@@ -4,30 +4,31 @@ import '../core/avatar_catalog.dart';
 
 /// Effective hole radius of each 512px frame artwork, used to size
 /// the frame so its inner edge lands exactly on the portrait circle.
-/// Decorative frames use the 80th-percentile radius of their inner
+/// Decorative frames use the 85th-percentile radius of their inner
 /// alpha edge (radial scan, 2-degree steps): the wreath body then
-/// sits right on the portrait rim with no visible gap at most
-/// angles (only sparse inward leaf/flame tips overlap the rim),
-/// and the outer diameter shrinks to ~1.5-1.74x the portrait so
-/// frames fit their containers without clipping. (The previous
+/// sits right on the portrait rim with no visible gap at nearly
+/// every angle (only sparse inward leaf/flame tips overlap the
+/// rim), and the outer diameter is ~1.44-1.71x the portrait so
+/// frames fit their containers with margin around them. (Earlier
 /// median/center-row sizing left a visible gap — frames looked
 /// loose and oversized around the avatar.) 13_sword_banner keeps
 /// its tip-based radius because its element is designed to overlap
-/// the portrait. The simple metal rings use their exact inner radius.
+/// the portrait. The simple metal rings (thin band, inner r100 /
+/// outer r132) use their exact inner radius.
 const _frameHole = <String, int>{
-  '02_arcane_purple.webp': 104,
+  '02_arcane_purple.webp': 105,
   '03_celestial.webp': 96,
-  '04_woodland.webp': 103,
+  '04_woodland.webp': 105,
   '05_royal_blue.webp': 100,
-  '06_infernal.webp': 110,
-  '07_laurel.webp': 113,
-  '08_ice_crystal.webp': 105,
-  '09_arcane_energy.webp': 104,
-  '10_dragon.webp': 101,
-  '12_blossom.webp': 111,
+  '06_infernal.webp': 113,
+  '07_laurel.webp': 116,
+  '08_ice_crystal.webp': 107,
+  '09_arcane_energy.webp': 105,
+  '10_dragon.webp': 103,
+  '12_blossom.webp': 117,
   '13_sword_banner.webp': 75,
-  '14_mage_royal.webp': 105,
-  '15_emerald.webp': 100,
+  '14_mage_royal.webp': 106,
+  '15_emerald.webp': 102,
   '16_champion.webp': 96,
   'ring_bronze.webp': 100,
   'ring_silver.webp': 100,
