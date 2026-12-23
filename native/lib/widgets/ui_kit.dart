@@ -1059,8 +1059,16 @@ class _BackButtonState extends State<BackButton> {
         ),
         child: Transform.translate(
           offset: Offset(0, _pressed ? 3 : 0),
-          child: Icon(rtl ? Icons.chevron_right : Icons.chevron_left,
-              size: 22, color: Color(0xFFF2D48A)),
+          child: Icon(
+              // matchTextDirection:false is essential: Material
+              // chevron IconData auto-mirrors under RTL, which flipped
+              // this explicit per-language choice back (fa rendered
+              // pointing left on device). With mirroring off the
+              // chosen glyph renders as-is: fa=› right, en=‹ left.
+              rtl ? Icons.chevron_right : Icons.chevron_left,
+              matchTextDirection: false,
+              size: 22,
+              color: Color(0xFFF2D48A)),
         ),
       ),
     );
