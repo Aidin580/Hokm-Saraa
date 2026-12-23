@@ -264,7 +264,7 @@ class _TableViewState extends State<TableView> {
         final nCards = g.hand.isEmpty ? 1 : g.hand.length;
         final cw = math.min(92.0, availW / (1 + (nCards - 1) * 0.32));
         final step = nCards > 1 ? (availW - cw) / (nCards - 1) : 0.0;
-        final tw = math.min(86.0, w * 0.215);
+        final tw = math.min(74.0, w * 0.19);
         final (f1, f2) = widget.felt2.isNotEmpty
             ? widget.felt2.first
             : (Color(0xFF1C7A52), Color(0xFF0D4A30));
@@ -813,14 +813,14 @@ class _TableViewState extends State<TableView> {
           Positioned(
             left: 0,
             right: 0,
-            top: 112,
+            top: 148,
             child: Center(
               child: _capturedPile(g, 1 - myTeam, widget.seats[(you + 2) % 4].cardBack),
             ),
           ),
           Positioned(
-            right: 52,
-            top: fh * 0.30,
+            right: 104,
+            top: fh * 0.38,
             child: _capturedPile(g, myTeam, widget.seats[(you + 1) % 4].cardBack),
           ),
 
@@ -841,8 +841,8 @@ class _TableViewState extends State<TableView> {
                         final r = _rel(p.seat, you);
                         final dx = _dir[r][0];
                         final dy = _dir[r][1];
-                        final offX = dx * tw * 0.85;
-                        final offY = dy * tw * 0.85;
+                        final offX = dx * tw * 0.65;
+                        final offY = dy * tw * 0.65;
                         const rots = [-3.0, 7.0, 4.0, -8.0];
                         final rot = rots[r];
                         final cdx = winnerRel != null ? _dir[winnerRel][0] : 0.0;
@@ -961,13 +961,13 @@ class _TableViewState extends State<TableView> {
     );
     switch (r) {
       case 0:
-        return Positioned(left: 10, bottom: 8, child: seatView);
+        return Positioned(left: 6, bottom: 6, child: seatView);
       case 1:
-        return Positioned(right: 6, top: fh * 0.3, child: seatView);
+        return Positioned(right: 6, top: fh * 0.34, child: seatView);
       case 2:
-        return Positioned(left: fw / 2 - 48, top: 10, child: seatView);
+        return Positioned(left: fw / 2 - 42, top: 8, child: seatView);
       default:
-        return Positioned(left: 6, top: fh * 0.3, child: seatView);
+        return Positioned(left: 6, top: fh * 0.34, child: seatView);
     }
   }
 }
@@ -1030,7 +1030,7 @@ class _SeatView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
-    const size = 54.0;
+    const size = 46.0;
     Widget avatarBtn = GestureDetector(
       onTap: onTap,
       child: Stack(
@@ -1048,7 +1048,7 @@ class _SeatView extends StatelessWidget {
       ),
     );
     return SizedBox(
-      width: 96,
+      width: 84,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1099,7 +1099,7 @@ class _SeatView extends StatelessWidget {
           ),
           SizedBox(height: 6),
           Container(
-            constraints: BoxConstraints(maxWidth: 96),
+            constraints: BoxConstraints(maxWidth: 84),
             padding: EdgeInsets.symmetric(horizontal: 8, vertical: 1),
             decoration: BoxDecoration(
               color: mine
