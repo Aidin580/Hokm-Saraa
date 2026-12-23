@@ -36,6 +36,11 @@ android {
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "ir.hokmsara.game"
+        // Tapsell Mediation App Key — TEST key; replace with the real
+        // key from the Tapsell panel before release (see
+        // lib/core/ad_config.dart).
+        manifestPlaceholders["TapsellMediationAppKey"] =
+            "76798342-99a7-4a5f-bf5a-60a088d5dcfb"
         // You can update the following values to match your target actual values:
         // https://developer.android.com/studio/build/configure-app-module#set-default-config-values
         minSdk = 24 // cronet_http requires API 24+

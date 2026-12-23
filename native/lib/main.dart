@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tapsell_mediation/tapsell.dart';
 
 import 'core/api_client.dart';
 import 'core/error_store.dart';
@@ -10,6 +11,7 @@ import 'core/game_audio.dart';
 import 'core/theme.dart';
 import 'screens/boot_screen.dart';
 import 'widgets/ui_kit.dart';
+import 'widgets/rewarded_ad.dart';
 import 'core/strings.dart';
 
 Future<void> main() async {
@@ -29,6 +31,10 @@ Future<void> main() async {
     GameAudio.init(prefs);
     // Music from the very start (loading/boot screen), not only Home.
     GameAudio.syncMusic();
+    // Tapsell Mediation auto-initializes from the manifest App Key;
+    // grant the ad-consent up-front (the game's default, as in the
+    // Tapsell sample) — no extra data collection is introduced.
+    Tapsell.setUserConsent(true);
     await AppLang.init(prefs);
     final api = ApiClient(prefs: prefs);
     runApp(HokmSaraaApp(api: api));
@@ -146,7 +152,7 @@ class _HokmSaraaAppState extends State<HokmSaraaApp>
           ),
         );
       },
-      navigatorObservers: [_musicRouteObserver],
+      navigatorObservers: [_musicRouteObserver, adRouteObserver],
       home: BootScreen(api: widget.api),
     );
   }

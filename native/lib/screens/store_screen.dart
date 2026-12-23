@@ -10,6 +10,7 @@ import '../core/theme.dart';
 import '../widgets/avatar_widget.dart';
 import '../widgets/game_background.dart';
 import '../widgets/game_cards.dart';
+import '../widgets/rewarded_ad.dart';
 import '../widgets/ui_kit.dart';
 import '../core/strings.dart';
 
@@ -275,6 +276,7 @@ class _StoreScreenState extends State<StoreScreen> {
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: Color(0x80FFFFFF))),
               ],
+              BannerAdSlot(),
             ],
           ),
         ),
