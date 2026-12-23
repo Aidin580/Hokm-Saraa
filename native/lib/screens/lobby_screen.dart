@@ -105,10 +105,22 @@ class _LobbyScreenState extends State<LobbyScreen> {
   Timer? _poll;
   Timer? _tick;
   int _nowMs = DateTime.now().millisecondsSinceEpoch;
+  int? _myCoins;
+  // In-place invite panel (same page, no route push): opens instantly
+  // with a spinner while friends load in the same page, then rows
+  // fade/slide in staggered; close animates back out in place.
+  bool _inviteOpen = false;
+  bool _inviteClosing = false;
+  bool _inviteLoading = false;
+  List<_Friend> _inviteFriends = [];
+  int _inviteGen = 0;
+  Timer? _inviteCloseTimer;
 
   @override
   void initState() {
     super.initState();
+    _myCoins = widget.me?.coins;
+    _refreshCoins();
     _load();
     _poll = Timer.periodic(Duration(milliseconds: 1200), (_) => _load());
     _tick = Timer.periodic(Duration(milliseconds: 500), (_) {
@@ -122,7 +134,18 @@ class _LobbyScreenState extends State<LobbyScreen> {
   void dispose() {
     _poll?.cancel();
     _tick?.cancel();
+    _inviteCloseTimer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _refreshCoins() async {
+    try {
+      final r = await widget.api.fetchMe();
+      if (!mounted) return;
+      setState(() => _myCoins = r.me.coins);
+    } catch (_) {
+      // Header chip keeps the passed-in balance (or fee fallback).
+    }
   }
 
   Future<void> _load() async {
@@ -193,96 +216,79 @@ class _LobbyScreenState extends State<LobbyScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
-  Future<void> _invite() async {
-    List<_Friend> friends = [];
+  void _invite() {
+    if (_inviteOpen) return;
+    _inviteCloseTimer?.cancel();
+    final gen = ++_inviteGen;
+    setState(() {
+      _inviteOpen = true;
+      _inviteClosing = false;
+      _inviteLoading = true;
+      _inviteFriends = [];
+    });
+    _loadInviteFriends(gen);
+  }
+
+  Future<void> _loadInviteFriends(int gen) async {
     try {
       final r = await widget.api.friendsState();
-      friends = [
-        for (final e in (r['friends'] as List? ?? []))
-          if (e is Map) _Friend.fromJson(Map<String, dynamic>.from(e)),
-      ];
+      if (!mounted || gen != _inviteGen || !_inviteOpen) return;
+      setState(() {
+        _inviteFriends = [
+          for (final e in (r['friends'] as List? ?? []))
+            if (e is Map) _Friend.fromJson(Map<String, dynamic>.from(e)),
+        ];
+        _inviteLoading = false;
+      });
     } on ApiException catch (e) {
+      if (!mounted || gen != _inviteGen) return;
+      _inviteGen++;
+      setState(() {
+        _inviteOpen = false;
+        _inviteLoading = false;
+      });
       toastErr(errorFa(e.code));
-      return;
     } catch (_) {
+      if (!mounted || gen != _inviteGen) return;
+      _inviteGen++;
+      setState(() {
+        _inviteOpen = false;
+        _inviteLoading = false;
+      });
       toastErr(errorFa('network'));
-      return;
     }
-    if (!mounted) return;
-    await showGameModal<void>(
-      context,
-      title: s('inviteById'),
-      child: friends.isEmpty
-          ? Text(s('noFriends'),
-              style: TextStyle(fontSize: 14, color: Color(0x99FFFFFF)))
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final f in friends) ...[
-                  Container(
-                    padding: EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Color(0x40000000),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        AvatarWidget(
-                            avatar: f.avatar, frame: f.frame, size: 40),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(f.username,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold)),
-                              Text(
-                                f.inMatch
-                                    ? s('inMatch')
-                                    : f.online
-                                        ? s('online')
-                                        : s('offline'),
-                                style: TextStyle(
-                                    fontSize: 11,
-                                    color: f.online
-                                        ? Color(0xFF7BE0A8)
-                                        : Color(0x66FFFFFF)),
-                              ),
-                            ],
-                          ),
-                        ),
-                        GameButton.gold(
-                          onPressed: (!f.online || f.inMatch)
-                              ? null
-                              : () async {
-                                  try {
-                                    await widget.api.lobbyAction({
-                                      'action': 'invite',
-                                      'publicId': f.publicId,
-                                    });
-                                    toastOk(s('invited'));
-                                  } on ApiException catch (e) {
-                                    toastErr(errorFa(e.code));
-                                  }
-                                },
-                          padding: EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 6),
-                          minHeight: 0,
-                          fontSize: 12,
-                          child: Text(s('invite')),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: 8),
-                ],
-              ],
-            ),
-    );
+  }
+
+  void _closeInvite() {
+    if (!_inviteOpen || _inviteClosing) return;
+    _inviteGen++;
+    setState(() {
+      _inviteClosing = true;
+      _inviteLoading = false;
+    });
+    _inviteCloseTimer?.cancel();
+    _inviteCloseTimer = Timer(Duration(milliseconds: 220), () {
+      if (!mounted) return;
+      setState(() {
+        _inviteOpen = false;
+        _inviteClosing = false;
+      });
+    });
+  }
+
+  Future<void> _sendInvite(_Friend f) async {
+    try {
+      await widget.api.lobbyAction({
+        'action': 'invite',
+        'publicId': f.publicId,
+      });
+      if (!mounted) return;
+      toastOk(s('invited'));
+    } on ApiException catch (e) {
+      if (mounted) toastErr(errorFa(e.code));
+    } catch (_) {
+      if (mounted) toastErr(errorFa('network'));
+    }
   }
 
   @override
@@ -301,12 +307,20 @@ class _LobbyScreenState extends State<LobbyScreen> {
         ? null
         : ((_searchUntil! - (_nowMs + _skew)) / 1000).ceil().clamp(0, 9999);
 
-    return GameBackground(
-      child: SafeArea(
-        child: ScreenScaffold(
+    return PopScope(
+      canPop: !_inviteOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeInvite();
+      },
+      child: GameBackground(
+        child: Stack(
+          children: [
+            SafeArea(
+              child: ScreenScaffold(
           title: sf('lobby_hands', [faNum(_length)]),
           onBack: _back,
-          right: CoinsChip(coins: _fee),
+          // Header chip is the player's own balance, not the table fee.
+          right: CoinsChip(coins: _myCoins ?? _fee),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -374,6 +388,185 @@ class _LobbyScreenState extends State<LobbyScreen> {
               ),
             ],
           ),
+              ),
+            ),
+            if (_inviteOpen) _inviteOverlay(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Invite panel overlaid on the lobby page itself (not a pushed
+  /// page or popped modal): the lobby stays behind a slight dim,
+  /// the panel slides/fades up in place, shows its spinner while
+  /// the friend list loads in the same page, then each friend row
+  /// cascades in. Close (barrier, X, or system back) reverses it.
+  Widget _inviteOverlay() {
+    final mq = MediaQuery.of(context);
+    return Positioned.fill(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: _inviteClosing ? 0 : 1),
+        duration: Duration(milliseconds: _inviteClosing ? 220 : 260),
+        curve: Curves.easeOut,
+        builder: (context, t, child) {
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _closeInvite,
+                  child: ColoredBox(
+                      color: Color.fromRGBO(0, 0, 0, 0.45 * t)),
+                ),
+              ),
+              Align(
+                alignment: Alignment.center,
+                child: Padding(
+                  padding: EdgeInsets.all(16),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: 448,
+                      maxHeight: mq.size.height * 0.78,
+                    ),
+                    child: Opacity(
+                      opacity: t,
+                      child: Transform.translate(
+                        offset: Offset(0, 36 * (1 - t)),
+                        child: child,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+        child: _invitePanel(),
+      ),
+    );
+  }
+
+  Widget _invitePanel() {
+    return Container(
+      padding: EdgeInsets.all(20),
+      decoration: panelDecoration(),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(s('inviteById'),
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: GameColors.gold)),
+              ),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _closeInvite,
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Color(0x1AFFFFFF),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text('✕',
+                      style:
+                          TextStyle(fontSize: 14, color: Colors.white70)),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 12),
+          Flexible(child: _inviteContent()),
+        ],
+      ),
+    );
+  }
+
+  Widget _inviteContent() {
+    if (_inviteLoading) {
+      return Padding(
+        padding: EdgeInsets.symmetric(vertical: 28),
+        child: Center(child: GameSpinner()),
+      );
+    }
+    if (_inviteFriends.isEmpty) {
+      return Text(s('noFriends'),
+          style: TextStyle(fontSize: 14, color: Color(0x99FFFFFF)));
+    }
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < _inviteFriends.length; i++) ...[
+            _inviteRow(_inviteFriends[i], i),
+            SizedBox(height: 8),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _inviteRow(_Friend f, int index) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 260 + index * 70),
+      curve: Curves.easeOut,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+            offset: Offset(0, 18 * (1 - t)), child: child),
+      ),
+      child: Container(
+        padding: EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: Color(0x40000000),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            AvatarWidget(avatar: f.avatar, frame: f.frame, size: 40),
+            SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(f.username,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.bold)),
+                  Text(
+                    f.inMatch
+                        ? s('inMatch')
+                        : f.online
+                            ? s('online')
+                            : s('offline'),
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: f.online
+                            ? Color(0xFF7BE0A8)
+                            : Color(0x66FFFFFF)),
+                  ),
+                ],
+              ),
+            ),
+            GameButton.gold(
+              onPressed: (!f.online || f.inMatch)
+                  ? null
+                  : () => _sendInvite(f),
+              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              minHeight: 0,
+              fontSize: 12,
+              child: Text(s('invite')),
+            ),
+          ],
         ),
       ),
     );
