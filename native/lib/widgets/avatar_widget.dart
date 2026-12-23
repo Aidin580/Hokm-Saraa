@@ -24,9 +24,9 @@ const _frameHole = <String, int>{
   '14_mage_royal.webp': 78,
   '15_emerald.webp': 77,
   '16_champion.webp': 77,
-  'ring_bronze.webp': 169,
-  'ring_silver.webp': 169,
-  'ring_gold.webp': 169,
+  'ring_bronze.webp': 77,
+  'ring_silver.webp': 77,
+  'ring_gold.webp': 77,
 };
 
 /// Circular portrait only (web AvatarPortrait).
