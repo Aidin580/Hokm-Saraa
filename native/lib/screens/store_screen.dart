@@ -221,16 +221,21 @@ class _StoreScreenState extends State<StoreScreen> {
                     ],
                   ),
                 ),
-                GridView.count(
-                  crossAxisCount: 2,
+                // Fixed card height (not aspect-ratio) so the card hugs
+                // its content: preview 132 + name/button block, with
+                // no empty void left below the buy button at any
+                // screen width.
+                GridView.builder(
                   shrinkWrap: true,
                   physics: NeverScrollableScrollPhysics(),
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 0.66,
-                  children: [
-                    for (final item in _items) _itemCard(item),
-                  ],
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    mainAxisExtent: 256,
+                  ),
+                  itemCount: _items.length,
+                  itemBuilder: (context, i) => _itemCard(_items[i]),
                 ),
               ],
               if (_tab == 'packs') ...[
