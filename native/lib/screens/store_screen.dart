@@ -660,7 +660,7 @@ class _StoreScreenState extends State<StoreScreen> {
               children: [
                 for (final id in b.bundleItems)
                   if (shopItemById[id] != null)
-                    ItemPreview(item: shopItemById[id]!, size: 46),
+                    ItemPreview(item: shopItemById[id]!, size: 56),
               ],
             ),
             SizedBox(height: 12),
