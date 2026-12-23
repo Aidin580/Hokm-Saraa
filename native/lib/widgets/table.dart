@@ -262,8 +262,13 @@ class _TableViewState extends State<TableView> {
         final w = constraints.maxWidth;
         final availW = w - 16;
         final nCards = g.hand.isEmpty ? 1 : g.hand.length;
-        final cw = math.min(92.0, availW / (1 + (nCards - 1) * 0.32));
-        final step = nCards > 1 ? (availW - cw) / (nCards - 1) : 0.0;
+        // Card size/spacing are FIXED for the whole hand (based on a
+        // full 13-card hand), never recomputed from the remaining
+        // count — otherwise every played card re-spreads/re-sizes
+        // the rest of the fan like a fresh deal.
+        final refN = nCards > 13 ? nCards : 13;
+        final cw = math.min(92.0, availW / (1 + (refN - 1) * 0.32));
+        final step = refN > 1 ? (availW - cw) / (refN - 1) : 0.0;
         final tw = math.min(74.0, w * 0.19);
         final (f1, f2) = widget.felt2.isNotEmpty
             ? widget.felt2.first
@@ -574,11 +579,17 @@ class _TableViewState extends State<TableView> {
     if (hand.isEmpty) return SizedBox(height: cw * 1.42);
     final totalW = cw + step * (hand.length - 1);
     final n = hand.length;
+    // The fan lives in a fixed 13-slot-wide box and stays centered in
+    // it: when a card is played, every remaining card slides half a
+    // step toward the gap (left cards right, right cards left) via
+    // AnimatedPositioned, and the hand simply compacts by one step.
+    final fixedW = math.max(totalW, cw + step * 12);
+    final startX = (fixedW - totalW) / 2;
     final mid = (n - 1) / 2;
     final selId = myTurn ? _selCardId : null;
     return SizedBox(
       key: ValueKey('hand-$handNo'),
-      width: totalW,
+      width: fixedW,
       height: cw * 1.42 + 62,
       child: Stack(
         clipBehavior: Clip.none,
@@ -600,7 +611,7 @@ class _TableViewState extends State<TableView> {
                 key: ValueKey(c.id),
                 duration: Duration(milliseconds: 180),
                 curve: Curves.easeOut,
-                left: i * step,
+                left: startX + i * step,
                 top: dy - (selected ? 26 : (myTurn && legal ? 10 : 0)),
                 child: _DealIn(
                   index: i,
