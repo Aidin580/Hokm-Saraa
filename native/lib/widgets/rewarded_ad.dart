@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:tapsell_mediation/tapsell.dart';
+import 'package:tapsell_plus/tapsell_plus.dart';
 
 import '../core/ad_config.dart';
 import '../core/api_client.dart';
@@ -27,7 +26,27 @@ import '../core/strings.dart';
 /// If no ad can be loaded and the server is in sandbox mode, the old
 /// countdown overlay is shown so the dev flow still works offline. A
 /// skipped ad (impression happened, no reward) never falls back.
+bool _rewardedBusy = false;
+
+/// Guarded entry point: rapid double-taps used to spawn parallel
+/// sessions/dialogs (seen on device as stacked error toasts).
 Future<bool> showRewardedAd(
+  BuildContext context,
+  ApiClient api, {
+  String placement = 'home',
+  AppConfig? cfg,
+}) async {
+  if (_rewardedBusy) return false;
+  _rewardedBusy = true;
+  try {
+    return await _showRewardedAdInner(context, api,
+        placement: placement, cfg: cfg);
+  } finally {
+    _rewardedBusy = false;
+  }
+}
+
+Future<bool> _showRewardedAdInner(
   BuildContext context,
   ApiClient api, {
   String placement = 'home',
@@ -131,40 +150,48 @@ class _RewardedResult {
 }
 
 Future<_RewardedResult> _showTapsellRewarded(String zoneId) async {
-  String? adId;
+  // Tapsell Plus: request returns a responseId (empty/throws when
+  // there is no fill); showing is by responseId with callbacks.
+  String responseId;
   try {
-    adId = await Tapsell.requestRewardedAd(zoneId);
-  } on PlatformException {
-    return const _RewardedResult(rewarded: false, impression: false);
+    responseId = await TapsellPlus.instance.requestRewardedVideoAd(zoneId);
   } catch (_) {
     return const _RewardedResult(rewarded: false, impression: false);
   }
-  if (adId == null || adId.isEmpty) {
+  if (responseId.isEmpty) {
     return const _RewardedResult(rewarded: false, impression: false);
   }
   var rewarded = false;
   var impression = false;
   final done = Completer<void>();
-  Tapsell.showRewardedAd(
-    adId,
-    onAdImpression: () {
-      impression = true;
-    },
-    onAdRewarded: () {
-      rewarded = true;
-    },
-    onAdClosed: (_) {
-      // The reward callback normally fires just before close; give it a
-      // brief grace window so ordering quirks can't drop a reward.
-      Future.delayed(const Duration(milliseconds: 300), () {
-        if (!done.isCompleted) done.complete();
-      });
-    },
-    onAdFailed: (_) {
-      if (!done.isCompleted) done.complete();
-    },
-  );
-  await done.future;
+  void finish() {
+    if (!done.isCompleted) done.complete();
+  }
+
+  try {
+    await TapsellPlus.instance.showRewardedVideoAd(
+      responseId,
+      onOpened: (_) {
+        impression = true;
+      },
+      onRewarded: (_) {
+        rewarded = true;
+      },
+      onClosed: (_) {
+        // The reward callback normally fires just before close; give
+        // it a brief grace window so ordering quirks can't drop a
+        // reward.
+        Future.delayed(const Duration(milliseconds: 300), finish);
+      },
+      onError: (_) => finish(),
+    );
+  } catch (_) {
+    finish();
+  }
+  // Never hang the tap forever if a callback is lost.
+  try {
+    await done.future.timeout(const Duration(minutes: 3));
+  } catch (_) {}
   return _RewardedResult(rewarded: rewarded, impression: impression);
 }
 
@@ -241,7 +268,7 @@ class RewardedAdGoldButton extends StatelessWidget {
 /// when the host becomes visible again.
 final adRouteObserver = RouteObserver<ModalRoute<dynamic>>();
 
-/// Banner slot (Tapsell Mediation banner_320_50 overlay): shows the
+/// Banner slot (Tapsell Plus standard banner 320x50): shows the
 /// banner at the bottom of the screen, [bottomOffset] logical pixels
 /// above the bottom (e.g. above the Home tab bar), and reserves 58dp
 /// in the scroll content while filled so the last items can scroll
@@ -259,6 +286,7 @@ class _BannerAdSlotState extends State<BannerAdSlot> with RouteAware {
   String? _adId;
   bool _filled = false;
   bool _visible = false;
+  bool _requesting = false;
 
   @override
   void didChangeDependencies() {
@@ -274,7 +302,7 @@ class _BannerAdSlotState extends State<BannerAdSlot> with RouteAware {
     adRouteObserver.unsubscribe(this);
     final id = _adId;
     _adId = null;
-    if (id != null) Tapsell.destroyBannerAd(id);
+    if (id != null) TapsellPlus.instance.destroyStandardBanner(id);
     super.dispose();
   }
 
@@ -303,34 +331,79 @@ class _BannerAdSlotState extends State<BannerAdSlot> with RouteAware {
   }
 
   Future<void> _show() async {
-    if (_adId != null || AdConfig.bannerZoneId.isEmpty) return;
-    String? adId;
+    if (_requesting) return;
+    _requesting = true;
     try {
-      adId = await Tapsell.requestBannerAd(AdConfig.bannerZoneId,
-          bannerSize: BannerSize.banner_320_50);
+      await _showInner();
+    } finally {
+      _requesting = false;
+    }
+  }
+
+  Future<void> _showInner() async {
+    if (_adId != null || AdConfig.bannerZoneId.isEmpty) return;
+    // Tapsell Plus standard banner: request is callback-based and
+    // hands back a responseId via onResponse.
+    final completer = Completer<String?>();
+    try {
+      await TapsellPlus.instance.requestStandardBannerAd(
+        AdConfig.bannerZoneId,
+        TapsellPlusBannerType.BANNER_320x50,
+        onResponse: (map) {
+          if (!completer.isCompleted) {
+            completer.complete(map['response_id']);
+          }
+        },
+        onError: (_) {
+          if (!completer.isCompleted) completer.complete(null);
+        },
+      );
     } catch (_) {
       return;
     }
-    if (!mounted || !_visible || adId == null || adId.isEmpty) return;
-    _adId = adId;
+    String? responseId;
+    try {
+      responseId =
+          await completer.future.timeout(const Duration(seconds: 30));
+    } catch (_) {
+      return;
+    }
+    if (!mounted ||
+        !_visible ||
+        responseId == null ||
+        responseId.isEmpty) {
+      if (responseId != null && responseId.isNotEmpty) {
+        TapsellPlus.instance.destroyStandardBanner(responseId);
+      }
+      return;
+    }
+    _adId = responseId;
     final mq = MediaQuery.of(context);
     final bottomPx = (mq.viewPadding.bottom + widget.bottomOffset) *
         mq.devicePixelRatio;
-    Tapsell.showBannerAd(
-      adId,
-      bannerPosition: BannerPosition.bottom,
-      margin: EdgeInsets.only(bottom: bottomPx),
-      onAdFailed: (_) {
-        if (mounted) setState(() => _filled = false);
-      },
-    );
+    try {
+      await TapsellPlus.instance.showStandardBannerAd(
+        responseId,
+        TapsellPlusHorizontalGravity.BOTTOM,
+        TapsellPlusVerticalGravity.CENTER,
+        margin: EdgeInsets.only(bottom: bottomPx),
+        onOpened: (_) {
+          if (mounted) setState(() => _filled = true);
+        },
+        onError: (_) {
+          if (mounted) setState(() => _filled = false);
+        },
+      );
+    } catch (_) {
+      return;
+    }
     if (mounted) setState(() => _filled = true);
   }
 
   void _hide() {
     final id = _adId;
     _adId = null;
-    if (id != null) Tapsell.destroyBannerAd(id);
+    if (id != null) TapsellPlus.instance.destroyStandardBanner(id);
     if (mounted && _filled) setState(() => _filled = false);
   }
 

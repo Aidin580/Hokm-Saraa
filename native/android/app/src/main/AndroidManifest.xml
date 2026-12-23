@@ -6,6 +6,14 @@
         android:label="حکم‌سرا"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- google_mobile_ads (pulled in by tapsell_plus) requires an
+             APPLICATION_ID. Google's public test ID is used: no AdMob
+             account is configured in the Tapsell panel and Tapsell-
+             network ads are unaffected. Replace with the real AdMob
+             app ID before ever enabling an AdMob network in a zone. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3940256099942544~3347511713"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"

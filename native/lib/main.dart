@@ -3,8 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tapsell_mediation/tapsell.dart';
+import 'package:tapsell_plus/tapsell_plus.dart';
 
+import 'core/ad_config.dart';
 import 'core/api_client.dart';
 import 'core/error_store.dart';
 import 'core/game_audio.dart';
@@ -31,10 +32,12 @@ Future<void> main() async {
     GameAudio.init(prefs);
     // Music from the very start (loading/boot screen), not only Home.
     GameAudio.syncMusic();
-    // Tapsell Mediation auto-initializes from the manifest App Key;
-    // grant the ad-consent up-front (the game's default, as in the
-    // Tapsell sample) — no extra data collection is introduced.
-    Tapsell.setUserConsent(true);
+    // Tapsell Plus: initialize with the panel app key and grant ad
+    // consent up-front (the game's default, as in the Tapsell
+    // sample) — no extra data collection is introduced.
+    // Fire-and-forget: boot must not block on the ad SDK.
+    unawaited(TapsellPlus.instance.initialize(AdConfig.appKey));
+    unawaited(TapsellPlus.instance.setGDPRConsent(true));
     await AppLang.init(prefs);
     final api = ApiClient(prefs: prefs);
     runApp(HokmSaraaApp(api: api));
