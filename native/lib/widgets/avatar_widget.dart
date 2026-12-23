@@ -62,7 +62,9 @@ class AvatarPortrait extends StatelessWidget {
 }
 
 /// Frame artwork sized so its transparent hole matches the portrait
-/// circle (web AvatarFrame): w = size*512 / (2*hole*0.95).
+/// circle (web AvatarFrame): w = size*512 / (2*hole), rendered
+/// unclamped via OverflowBox so the artwork truly overflows the
+/// portrait box and its hole lands exactly on the portrait circle.
 class _FrameImage extends StatelessWidget {
   final String frame;
   final double size;
@@ -73,30 +75,41 @@ class _FrameImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final path = frameAsset(frame);
     if (path == null) {
-      return Container(
-        width: size * 1.08,
-        height: size * 1.08,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFFD6B66E), width: 3),
+      // OverflowBox: Stack children are clamped to the stack's size,
+      // which would shrink the frame into the portrait instead of
+      // around it (the on-device bug: ring rendered inside the photo).
+      return OverflowBox(
+        maxWidth: size * 1.08,
+        maxHeight: size * 1.08,
+        child: Container(
+          width: size * 1.08,
+          height: size * 1.08,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: const Color(0xFFD6B66E), width: 3),
+          ),
         ),
       );
     }
     final file = path.split('/').last;
-    final hole = (_frameHole[file] ?? 98) * 0.95;
+    final hole = _frameHole[file] ?? 98;
     final w = (size * 512) / (2 * hole);
-    return Image.asset(
-      path,
-      width: w,
-      height: w,
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.medium,
-      errorBuilder: (_, __, ___) => Container(
-        width: size * 1.08,
-        height: size * 1.08,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFFD6B66E), width: 3),
+    return OverflowBox(
+      maxWidth: w,
+      maxHeight: w,
+      child: Image.asset(
+        path,
+        width: w,
+        height: w,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, __, ___) => Container(
+          width: size * 1.08,
+          height: size * 1.08,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: const Color(0xFFD6B66E), width: 3),
+          ),
         ),
       ),
     );
