@@ -509,25 +509,6 @@ class ItemPreview extends StatelessWidget {
             ),
           ),
         );
-      case 'table':
-        final f1 = parseHex(item.color1);
-        final f2 = parseHex(item.color2);
-        return Container(
-          width: size * 1.4,
-          height: size,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            gradient: RadialGradient(
-              center: Alignment(0, -0.24),
-              radius: 1.3,
-              colors: [f1, f2],
-            ),
-            border: Border.all(color: Color(0xFF6B4727), width: 5),
-            boxShadow: [
-              BoxShadow(color: Color(0x59000000), blurRadius: 6),
-            ],
-          ),
-        );
       default:
         return SizedBox(
           width: size,

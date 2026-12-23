@@ -657,7 +657,6 @@ List<(String, String, String)> get _slots => <(String, String, String)>[
   ('frame', s('frames'), '◉'),
   ('cardback', s('cardBacks'), '▤'),
   ('badge', s('badges'), '✦'),
-  ('table', s('tables'), '▱'),
 ];
 
 const _previewSize = <String, double>{
@@ -665,7 +664,6 @@ const _previewSize = <String, double>{
   'frame': 40,
   'cardback': 58,
   'badge': 58,
-  'table': 58,
 };
 
 class _InventoryBody extends StatefulWidget {
@@ -687,7 +685,6 @@ class _InventoryBodyState extends State<_InventoryBody> {
         _me.avatar,
         _me.frame,
         _me.cardBack,
-        _me.tableSkin,
         ..._me.badges,
       };
 

@@ -38,7 +38,6 @@ Map<String, String> get _typeLabels => <String, String>{
   'frame': s('frames'),
   'cardback': s('cardBacks'),
   'badge': s('badges'),
-  'table': s('tables'),
 };
 
 Map<String, String> get _rarityFa => <String, String>{
@@ -59,7 +58,6 @@ class _StoreScreenState extends State<StoreScreen> {
         _me.avatar,
         _me.frame,
         _me.cardBack,
-        _me.tableSkin,
         ..._me.badges,
       };
 

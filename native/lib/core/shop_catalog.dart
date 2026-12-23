@@ -52,7 +52,6 @@ const _av = 'avatar';
 const _fr = 'frame';
 const _cb = 'cardback';
 const _bd = 'badge';
-const _tb = 'table';
 
 const catalog = <ShopItem>[
   ShopItem(id: 'av_cyrus', type: _av, fa: 'آقا',  en: 'Man',price: 0, free: true, emoji: '🧔'),
@@ -101,15 +100,6 @@ const catalog = <ShopItem>[
   ShopItem(id: 'bd_legend', type: _bd, fa: 'قهرمان',  en: 'Champion',rarity: 'legendary', emoji: '🏆'),
   ShopItem(id: 'bd_shah', type: _bd, fa: 'عقاب شاهی',  en: 'Royal Eagle',bundleId: 'bundle_shah', rarity: 'legendary', emoji: '🔱'),
   ShopItem(id: 'bd_pari', type: _bd, fa: 'پروانه پری',  en: 'Fairy Butterfly',bundleId: 'bundle_pari', rarity: 'legendary', emoji: '🦋'),
-  ShopItem(id: 'tb_classic', type: _tb, fa: 'نمد سبز کلاسیک',  en: 'Classic Green Felt',price: 0, free: true, color1: '#1c7a52', color2: '#0d4a30'),
-  ShopItem(id: 'tb_blue', type: _tb, fa: 'نمد آبی',  en: 'Blue Felt',price: 0, free: true, color1: '#1f5f9c', color2: '#0c2f55'),
-  ShopItem(id: 'tb_slate', type: _tb, fa: 'نمد خاکستری',  en: 'Slate Felt',price: 0, free: true, color1: '#4b5563', color2: '#1f2937'),
-  ShopItem(id: 'tb_wine', type: _tb, fa: 'نمد زرشکی',  en: 'Wine Felt',price: 0, free: true, color1: '#8c2f46', color2: '#3d0f1c'),
-  ShopItem(id: 'tb_emerald', type: _tb, fa: 'نمد زمردی',  en: 'Emerald Felt',price: 1200, rarity: 'rare', color1: '#0f9d73', color2: '#055040'),
-  ShopItem(id: 'tb_sand', type: _tb, fa: 'نمد ماسه‌ای',  en: 'Desert Felt',price: 1800, rarity: 'rare', color1: '#b8893f', color2: '#5e3d12'),
-  ShopItem(id: 'tb_night', type: _tb, fa: 'نمد شب',  en: 'Midnight Felt',price: 2500, rarity: 'rare', color1: '#27306b', color2: '#0a0f2e'),
-  ShopItem(id: 'tb_shah', type: _tb, fa: 'نمد شاهی',  en: 'Royal Felt',bundleId: 'bundle_shah', rarity: 'legendary', color1: '#6d1a2a', color2: '#2d0710'),
-  ShopItem(id: 'tb_pari', type: _tb, fa: 'نمد شبانه',  en: 'Twilight Felt',bundleId: 'bundle_pari', rarity: 'legendary', color1: '#3b1a63', color2: '#150629'),
   ShopItem(
       id: 'bundle_shah',
       type: 'bundle',
@@ -118,7 +108,7 @@ const catalog = <ShopItem>[
       rarity: 'legendary',
       premiumPrice: 290000,
       emoji: '🎁',
-      bundleItems: ['av_shah', 'fr_shah', 'cb_shah', 'tb_shah', 'bd_shah']),
+      bundleItems: ['av_shah', 'fr_shah', 'cb_shah', 'bd_shah']),
   ShopItem(
       id: 'bundle_pari',
       type: 'bundle',
@@ -127,7 +117,7 @@ const catalog = <ShopItem>[
       rarity: 'legendary',
       premiumPrice: 290000,
       emoji: '🎁',
-      bundleItems: ['av_pari', 'fr_pari', 'cb_pari', 'tb_pari', 'bd_pari']),
+      bundleItems: ['av_pari', 'fr_pari', 'cb_pari', 'bd_pari']),
 ];
 
 final shopItemById = <String, ShopItem>{for (final i in catalog) i.id: i};
