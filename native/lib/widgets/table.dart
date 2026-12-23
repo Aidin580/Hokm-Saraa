@@ -62,8 +62,11 @@ class TableView extends StatefulWidget {
   final List<TableSeatInfo> seats; // indexed by absolute seat
   final List<(Color, Color)> felt2; // [f1, f2]
   final String myBack;
-  /// Full-bleed table artwork asset for this mode (offline /
-  /// online match length); null keeps the gradient felt.
+  /// Table artwork asset for this mode (offline / online match
+  /// length), shown zoomed out (fit: contain) inside the felt so
+  /// the whole table picture is visible with breathing room around
+  /// the play area instead of being cropped full-bleed; null keeps
+  /// the gradient felt.
   final String? tableArt;
   final String matchKey;
   final int startsInMs;
@@ -277,15 +280,10 @@ class _TableViewState extends State<TableView> {
 
         return Stack(
           children: [
-            if (widget.tableArt != null)
-              Positioned.fill(
-                child: Image.asset(
-                  widget.tableArt!,
-                  fit: BoxFit.cover,
-                  filterQuality: FilterQuality.high,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                ),
-              ),
+            // (Table artwork is drawn zoomed-out inside the felt
+            // below; the area behind the top bar / hand fan is the
+            // page gradient, so the table reads as one object in
+            // the play area with room around it.)
             Column(
               children: [
                 // ---- top bar (dir ltr) ----
@@ -648,13 +646,20 @@ class _TableViewState extends State<TableView> {
     );
   }
 
-  /// Tricks taken by [team] this hand, as one small stacked pile in
-  /// front of a partner seat (reference-game style): each taken trick
-  /// is one mini back rectangle; a newly taken trick slides UNDER the
-  /// pile, shifted left by 20% of the width so a sliver of every
-  /// layer below stays visible. The top rectangle (first taken trick)
-  /// carries the count badge: tricks taken this hand (1, 2, 3...).
-  Widget _capturedPile(PlayerView g, int team, String backId) {
+  /// Tricks taken by [team] this hand, as one small stacked pile
+  /// (reference-game style): each taken trick is one mini back
+  /// rectangle and a newly taken trick slides UNDER the pile. The
+  /// top rectangle (first taken trick) stays fixed and carries the
+  /// count badge: tricks taken this hand (1, 2, 3...).
+  ///
+  /// Ours ([opponent] false): the pile sits toward the right and
+  /// each newer trick shifts under it toward the left by only 20%
+  /// of the width, so a sliver of every layer below stays visible.
+  /// Opponents (true): the pile grows mainly DOWNWARD — newer
+  /// tricks drift toward the left-down for the first few layers,
+  /// then continue straight down.
+  Widget _capturedPile(PlayerView g, int team, String backId,
+      {required bool opponent}) {
     final n = g.tricksWon[team];
     if (n == 0) return const SizedBox.shrink();
     final item = shopItemById[backId];
@@ -665,6 +670,12 @@ class _TableViewState extends State<TableView> {
     final bh = bw * 1.42;
     const stepX = bw * 0.20; // 20% of each lower rectangle peeks out
     const stepY = 2.5;
+    const oppStepY = 8.0; // opponent pile: downward step per trick
+    const oppMaxShift = 12.0; // left drift caps, then straight down
+    final maxOppShift =
+        opponent ? math.min((n - 1) * 4.0, oppMaxShift) : 0.0;
+    final pileW = opponent ? bw + maxOppShift : bw + (n - 1) * stepX;
+    final pileH = opponent ? bh + (n - 1) * oppStepY : bh + (n - 1) * stepY;
     Widget layer(bool top) {
       return Container(
         width: bw,
@@ -704,17 +715,22 @@ class _TableViewState extends State<TableView> {
     }
 
     return SizedBox(
-      width: bw + (n - 1) * stepX,
-      height: bh + (n - 1) * stepY,
+      width: pileW,
+      height: pileH,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           // Deepest (newest, underneath) painted first; the first
-          // taken trick stays on top at the right.
+          // taken trick stays on top at the right in both piles.
+          // Ours: each newer layer is one 20% step further left.
+          // Opponents: each newer layer steps down, drifting left
+          // only until the cap, then continuing straight down.
           for (var i = n - 1; i >= 0; i--)
             Positioned(
-              left: (n - 1 - i) * stepX,
-              top: i * stepY,
+              left: opponent
+                  ? maxOppShift - math.min(i * 4.0, oppMaxShift)
+                  : (n - 1 - i) * stepX,
+              top: i * (opponent ? oppStepY : stepY),
               child: layer(i == 0),
             ),
           Positioned(
@@ -787,6 +803,22 @@ class _TableViewState extends State<TableView> {
                 borderRadius: BorderRadius.circular(36),
                 child: Stack(
                   children: [
+                    // table artwork, camera pulled back: the whole
+                    // picture fits inside the felt (contain) with a
+                    // small margin on every side, never cropped.
+                    if (hasArt)
+                      Positioned.fill(
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Image.asset(
+                            widget.tableArt!,
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.high,
+                            errorBuilder: (_, __, ___) =>
+                                const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
                     if (!hasArt)
                       Positioned.fill(
                         child: CustomPaint(
@@ -816,23 +848,41 @@ class _TableViewState extends State<TableView> {
             ),
           ),
 
+          // hakem reveal overlay (covers the felt only, like web).
+          // Painted UNDER the seats so profiles stay fully visible
+          // above its dim layer; its card groups are also laid out
+          // clear of every profile zone (see _HakemReveal).
+          if (showReveal)
+            Positioned.fill(
+              child: _HakemReveal(
+                mv: widget,
+                onDone: () {
+                  if (mounted) setState(() => _revealDone = true);
+                },
+              ),
+            ),
+
           // seats
           for (var r = 0; r < 4; r++) _seatAt(r, (you + r) % 4, g, myTeam, turnSeat, frac, fh, fw),
 
-          // captured trick piles: opponents under the top seat,
-          // ours in front of the right partner
+          // Captured trick piles. Opponents: below the top seat,
+          // slightly left of center, growing down-left then
+          // straight down, clear of the top trick card. Ours: in
+          // front of us toward the right side of the felt, below
+          // the right partner, clear of the trick cards.
           Positioned(
-            left: 0,
-            right: 0,
-            top: 148,
-            child: Center(
-              child: _capturedPile(g, 1 - myTeam, widget.seats[(you + 2) % 4].cardBack),
-            ),
+            left: fw * 0.32,
+            top: 94,
+            child: _capturedPile(g, 1 - myTeam,
+                widget.seats[(you + 2) % 4].cardBack,
+                opponent: true),
           ),
           Positioned(
-            right: 104,
-            top: fh * 0.38,
-            child: _capturedPile(g, myTeam, widget.seats[(you + 1) % 4].cardBack),
+            right: 100,
+            top: fh * 0.62,
+            child: _capturedPile(g, myTeam,
+                widget.seats[(you + 1) % 4].cardBack,
+                opponent: false),
           ),
 
           // trick center
@@ -902,16 +952,6 @@ class _TableViewState extends State<TableView> {
               child: _handDonePanel(g, myTeam),
             ),
 
-          // hakem reveal overlay (covers the felt only, like web)
-          if (showReveal)
-            Positioned.fill(
-              child: _HakemReveal(
-                mv: widget,
-                onDone: () {
-                  if (mounted) setState(() => _revealDone = true);
-                },
-              ),
-            ),
         ],
       );
     });
@@ -958,7 +998,6 @@ class _TableViewState extends State<TableView> {
     final s = widget.seats[seat];
     final active = turnSeat == seat &&
         (g.phase == Phase.play || g.phase == Phase.trump);
-    final count = r == 0 ? 0 : g.handCounts[seat];
     final bubble = _bubbles.where((b) => b.seat == seat).toList();
     Widget seatView = _SeatView(
       info: s,
@@ -967,7 +1006,6 @@ class _TableViewState extends State<TableView> {
       active: active,
       frac: active ? frac : null,
       bubble: bubble.isEmpty ? null : bubble.first.text,
-      count: count,
       onTap: () => widget.onProfile(seat),
     );
     switch (r) {
@@ -1015,8 +1053,8 @@ class _FeltSheenPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter old) => false;
 }
 
-/// Seat block (web SeatView): avatar 54 with hakem crown + AI badge,
-/// name pill, mini card-backs count.
+/// Seat block (web SeatView): avatar with hakem crown + AI badge
+/// and the name pill. No card indicators are shown under profiles.
 class _SeatView extends StatelessWidget {
   final TableSeatInfo info;
   final bool mine;
@@ -1024,7 +1062,6 @@ class _SeatView extends StatelessWidget {
   final bool active;
   final double? frac;
   final String? bubble;
-  final int count;
   final VoidCallback onTap;
 
   const _SeatView({
@@ -1034,7 +1071,6 @@ class _SeatView extends StatelessWidget {
     required this.active,
     this.frac,
     this.bubble,
-    required this.count,
     required this.onTap,
   });
 
@@ -1127,37 +1163,6 @@ class _SeatView extends StatelessWidget {
                     height: 1.5,
                     color: mine ? Color(0xFF2A1D00) : Colors.white)),
           ),
-          if (count > 0) ...[
-            SizedBox(height: 4),
-            SizedBox(
-              height: 24,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                textDirection: TextDirection.ltr,
-                children: [
-                  for (var i = 0; i < 3; i++)
-                    Transform.translate(
-                      offset: Offset(i == 0 ? 0 : -11, 0),
-                      child: CardBack(w: 16, backId: info.cardBack),
-                    ),
-                  SizedBox(width: 4),
-                  Container(
-                    padding:
-                        EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: Color(0x99000000),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(faNum(count),
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white)),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -1647,14 +1652,20 @@ class _HakemRevealState extends State<_HakemReveal> {
                     child: Transform.translate(
                         offset: Offset(0, -60 * (1 - t)), child: child),
                   ),
-                  child: CardFace(
-                    card: last6[i].card,
-                    w: cw,
-                    themeId: widget.mv.seats[seat].cardBack,
-                    legal: done &&
-                        last6[i].card.r == 14 &&
-                        seat == g.hakem,
-                  ),
+                  // Privacy: only OUR dealt cards are face-up.
+                  // Every other seat shows just the card back, so
+                  // nobody else's hand can be read during the deal.
+                  child: r == 0
+                      ? CardFace(
+                          card: last6[i].card,
+                          w: cw,
+                          themeId: widget.mv.seats[seat].cardBack,
+                          legal: done &&
+                              last6[i].card.r == 14 &&
+                              seat == g.hakem,
+                        )
+                      : CardBack(
+                          w: cw, backId: widget.mv.seats[seat].cardBack),
                 ),
               ),
           ],
@@ -1664,15 +1675,78 @@ class _HakemRevealState extends State<_HakemReveal> {
 
     return LayoutBuilder(
       builder: (context, c) {
-        final fw = c.maxWidth;
         final fh = c.maxHeight;
+        // Geometry that keeps every dealt group clear of the seat
+        // profiles (fixed-size zones at the felt edges) and of the
+        // other groups, on any felt height:
+        // - top row sits below the top profile (worst case it ends
+        //   at y=94 with its turn ring, so the row starts at 98);
+        // - side columns sit 8px inside the side profiles (their
+        //   zone ends 90px from each edge) and share the middle
+        //   band, vertically centered between the top row and our
+        //   row with room left for the title underneath them;
+        // - our row is centered at the bottom, clear of our own
+        //   bottom-left profile;
+        // - the title goes in the empty band between the side
+        //   columns and our row, overlapping nothing.
+        const topRowTop = 98.0;
+        final sideHalfMax = (ch + 5 * (ch - 42)) / 2; // 6 cards shown
+        final bottomRowTop = fh - 16 - ch;
+        final lowC = topRowTop + ch + sideHalfMax + 6;
+        final highC = bottomRowTop - sideHalfMax - 24;
+        final sideCenterY = (lowC + highC) / 2;
+        final alignY = fh > 0
+            ? (sideCenterY / fh * 2 - 1).clamp(-0.85, 0.85).toDouble()
+            : 0.0;
+        final titleCenterY =
+            (sideCenterY + sideHalfMax + bottomRowTop) / 2;
         return Stack(
           children: [
             Positioned.fill(
               child: ColoredBox(color: Color(0x59000000)), // black/35
             ),
+            // our cards (rel 0), face-up, bottom center
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 16,
+              child: Center(child: seatCards(0)),
+            ),
+            // right partner (rel 1), backs only, inside the
+            // right profile zone
+            Positioned(
+              right: 98,
+              top: 0,
+              bottom: 0,
+              child: Align(
+                alignment: Alignment(1, alignY),
+                child: seatCards(1),
+              ),
+            ),
+            // top opponent (rel 2), backs only, below the top
+            // profile
+            Positioned(
+              left: 0,
+              right: 0,
+              top: topRowTop,
+              child: Center(child: seatCards(2)),
+            ),
+            // left opponent (rel 3), backs only, inside the left
+            // profile zone
+            Positioned(
+              left: 98,
+              top: 0,
+              bottom: 0,
+              child: Align(
+                alignment: Alignment(-1, alignY),
+                child: seatCards(3),
+              ),
+            ),
+            // Title last (top layer of the overlay) in the empty
+            // band between the side columns and our row: it
+            // touches no cards and no profiles.
             PositionedDirectional(
-              top: fh * 0.18,
+              top: titleCenterY - 10,
               start: 0,
               end: 0,
               child: Text(
@@ -1683,31 +1757,6 @@ class _HakemRevealState extends State<_HakemReveal> {
                     fontWeight: FontWeight.bold,
                     color: GameColors.gold),
               ),
-            ),
-            // rel positions relative to the felt (physical)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: fh * 0.16 - ch / 2,
-              child: Center(child: seatCards(0)),
-            ),
-            Positioned(
-              right: fw * 0.12 - cw / 2,
-              top: 0,
-              bottom: 0,
-              child: Center(child: seatCards(1)),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              top: fh * 0.26 - ch / 2,
-              child: Center(child: seatCards(2)),
-            ),
-            Positioned(
-              left: fw * 0.12 - cw / 2,
-              top: 0,
-              bottom: 0,
-              child: Center(child: seatCards(3)),
             ),
           ],
         );
