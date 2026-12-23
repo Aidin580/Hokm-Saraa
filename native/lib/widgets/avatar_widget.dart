@@ -11,9 +11,9 @@ import '../core/avatar_catalog.dart';
 /// rim), and the outer diameter is ~1.44-1.71x the portrait so
 /// frames fit their containers with margin around them. (Earlier
 /// median/center-row sizing left a visible gap — frames looked
-/// loose and oversized around the avatar.) 13_sword_banner keeps
-/// its tip-based radius because its element is designed to overlap
-/// the portrait. The simple metal rings (thin band, inner r100 /
+/// loose and oversized around the avatar.) 13_sword_banner (Shah's Court frame) is
+/// fitted the same way — its crown, crossed swords, banners and
+/// wings all stay outside the portrait circle. The simple metal rings (thin band, inner r100 /
 /// outer r132) use their exact inner radius.
 const _frameHole = <String, int>{
   '02_arcane_purple.webp': 105,
@@ -26,7 +26,7 @@ const _frameHole = <String, int>{
   '09_arcane_energy.webp': 105,
   '10_dragon.webp': 103,
   '12_blossom.webp': 117,
-  '13_sword_banner.webp': 75,
+  '13_sword_banner.webp': 106,
   '14_mage_royal.webp': 106,
   '15_emerald.webp': 102,
   '16_champion.webp': 96,
