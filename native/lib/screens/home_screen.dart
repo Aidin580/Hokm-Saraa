@@ -572,27 +572,26 @@ class _HomeScreenState extends State<HomeScreen>
         SizedBox(height: 12),
         Row(
           children: [
-            // gift + ad column (under avatar side)
-            SizedBox(
-              width: 88,
-              child: Column(
-                children: [
-                  CircleIconButton(
-                    onPressed: widget.online ? _openDaily : null,
-                    ping: _dailyAvail,
-                    child: Text('🎁',
-                        style: TextStyle(fontSize: 20, height: 1)),
-                  ),
-                  SizedBox(height: 8),
-                  RewardedAdButton(
-                    api: widget.api,
-                    placement: 'home',
-                    cfg: widget.cfg,
-                    compact: true,
-                    onRewarded: _refreshMe,
-                  ),
-                ],
-              ),
+            // gift + ad column (under avatar side): same 44px
+            // CircleIconButton size as the bell/gear column (no fixed
+            // width forcing them into wide pills).
+            Column(
+              children: [
+                CircleIconButton(
+                  onPressed: widget.online ? _openDaily : null,
+                  ping: _dailyAvail,
+                  child: Text('🎁',
+                      style: TextStyle(fontSize: 20, height: 1)),
+                ),
+                SizedBox(height: 8),
+                RewardedAdButton(
+                  api: widget.api,
+                  placement: 'home',
+                  cfg: widget.cfg,
+                  compact: true,
+                  onRewarded: _refreshMe,
+                ),
+              ],
             ),
             Spacer(),
             // bell + gear column (end side)
