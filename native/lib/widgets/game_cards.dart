@@ -519,7 +519,7 @@ class CardPairPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cw = width * 0.62;
+    final cw = width * 0.66;
     final ch = cw * 1.42;
     return SizedBox(
       width: width,

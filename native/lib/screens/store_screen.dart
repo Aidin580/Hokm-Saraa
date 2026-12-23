@@ -61,6 +61,14 @@ class _StoreScreenState extends State<StoreScreen> {
         ..._me.badges,
       };
 
+  // Stage height per item type, sized to the preview's *visual*
+  // bounds + padding: a framed portrait's outer diameter is up to
+  // ~1.71x its nominal size and the rotated card pair ~1.05x its
+  // box height, so frame/cardback stages (and cards) must grow
+  // with the artwork instead of the art spilling over the borders.
+  double _stageHeightFor(String type) =>
+      (type == 'frame' || type == 'cardback') ? 172 : 120;
+
   @override
   void initState() {
     super.initState();
@@ -221,10 +229,10 @@ class _StoreScreenState extends State<StoreScreen> {
                     ],
                   ),
                 ),
-                // Fixed card height (not aspect-ratio) so the card hugs
-                // its content: preview 132 + name/button block, with
-                // no empty void left below the buy button at any
-                // screen width.
+                // Card height = per-type stage (sized to the preview's
+                // visual bounds) + fixed name/button block (124), so
+                // the container grows with the artwork and no empty
+                // void is left below the buy button at any width.
                 GridView.builder(
                   shrinkWrap: true,
                   physics: NeverScrollableScrollPhysics(),
@@ -232,7 +240,7 @@ class _StoreScreenState extends State<StoreScreen> {
                     crossAxisCount: 2,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    mainAxisExtent: 256,
+                    mainAxisExtent: _stageHeightFor(_type) + 124,
                   ),
                   itemCount: _items.length,
                   itemBuilder: (context, i) => _itemCard(_items[i]),
@@ -412,7 +420,7 @@ class _StoreScreenState extends State<StoreScreen> {
             child: Column(
               children: [
                 Container(
-                  height: 132,
+                  height: _stageHeightFor(item.type),
                   decoration: BoxDecoration(
                     gradient: RadialGradient(
                       center: Alignment(0, -0.1),
@@ -428,7 +436,7 @@ class _StoreScreenState extends State<StoreScreen> {
                     children: [
                       Positioned.fill(
                         child: Padding(
-                          padding: EdgeInsets.all(8),
+                          padding: EdgeInsets.all(6),
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(11),
@@ -439,7 +447,28 @@ class _StoreScreenState extends State<StoreScreen> {
                           ),
                         ),
                       ),
-                      Center(child: ItemPreview(item: item, size: item.type == 'cardback' ? 128 : 76)),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          // Cap the nominal preview size so the *visual*
+                          // bounds stay inside the stage border on
+                          // narrow screens: rotated card pair spans
+                          // ~1.116x its nominal width, a frame's outer
+                          // diameter up to ~1.71x the portrait size.
+                          final avail = constraints.maxWidth - 16;
+                          double size;
+                          if (item.type == 'cardback') {
+                            final byWidth = avail / 1.116;
+                            size = byWidth < 132 ? byWidth : 132;
+                          } else if (item.type == 'frame') {
+                            final byWidth = avail / 1.71;
+                            size = byWidth < 84 ? byWidth : 84;
+                          } else {
+                            size = 84;
+                          }
+                          return Center(
+                              child: ItemPreview(item: item, size: size));
+                        },
+                      ),
                       PositionedDirectional(
                         top: 9,
                         start: 9,
