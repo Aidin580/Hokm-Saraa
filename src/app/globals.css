@@ -223,3 +223,9 @@ input, textarea, select { font-family: inherit; user-select: text; }
 .btn-back { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 14px; color: #f2d48a; border: 2px solid #b8893f; background: linear-gradient(180deg, #5a341d, #2a170c); box-shadow: inset 0 1px 0 rgba(255,230,180,.28), inset 0 0 0 3px #22130a, 0 4px 0 #160b05; }
 .btn-back:active { transform: translateY(3px); box-shadow: inset 0 0 0 3px #22130a, 0 1px 0 #160b05; }
 .btn-back:focus-visible { outline: 2px solid #ffe3a1; outline-offset: 2px; }
+
+/* Store stage sized per item type so the bigger previews stay inside
+   the stage border (frame/cardback art is taller than its nominal size). */
+.store-item-stage{height:120px}
+.store-item-stage.stage-frame,.store-item-stage.stage-cardback{height:160px}
+@media(min-width:420px){.store-item-stage{height:128px}.store-item-stage.stage-frame,.store-item-stage.stage-cardback{height:168px}.store-item-art{transform:none}}
