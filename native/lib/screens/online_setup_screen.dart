@@ -198,10 +198,6 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
                       Text(sf('hands_n', [faNum(l)]),
                           style: TextStyle(
                               fontSize: 20, fontWeight: FontWeight.w900)),
-                      SizedBox(height: 2),
-                      Text(sf('first_to', [faNum(((l + 1) / 2).ceil())]),
-                          style: TextStyle(
-                              fontSize: 12, color: Color(0x99FFFFFF))),
                     ],
                   ),
                   Column(
