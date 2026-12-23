@@ -409,7 +409,7 @@ class _StoreScreenState extends State<StoreScreen> {
             child: Column(
               children: [
                 Container(
-                  height: 96,
+                  height: 118,
                   decoration: BoxDecoration(
                     gradient: RadialGradient(
                       center: Alignment(0, -0.1),
@@ -436,7 +436,7 @@ class _StoreScreenState extends State<StoreScreen> {
                           ),
                         ),
                       ),
-                      Center(child: ItemPreview(item: item, size: 64)),
+                      Center(child: ItemPreview(item: item, size: 92)),
                       PositionedDirectional(
                         top: 9,
                         start: 9,
@@ -481,14 +481,15 @@ class _StoreScreenState extends State<StoreScreen> {
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(12, 10, 12, 12),
                     child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Align(
-                          alignment: AlignmentDirectional.centerStart,
+                          alignment: Alignment.center,
                           child: Text(item.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.start,
+                              textAlign: TextAlign.center,
                               style: TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w800,
@@ -497,18 +498,18 @@ class _StoreScreenState extends State<StoreScreen> {
                         if (item.sub != null) ...[
                           SizedBox(height: 3),
                           Align(
-                            alignment: AlignmentDirectional.centerStart,
+                            alignment: Alignment.center,
                             child: Text(item.sub!,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.start,
+                                textAlign: TextAlign.center,
                                 style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: Color(0x99E8C767))),
                           ),
                         ],
-                        Spacer(),
+                        SizedBox(height: 12),
                         _bottomButton(item, equipped),
                       ],
                     ),
