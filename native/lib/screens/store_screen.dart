@@ -434,7 +434,7 @@ class _StoreScreenState extends State<StoreScreen> {
                           ),
                         ),
                       ),
-                      Center(child: ItemPreview(item: item, size: 74)),
+                      Center(child: ItemPreview(item: item, size: 64)),
                       PositionedDirectional(
                         top: 9,
                         start: 9,
