@@ -95,12 +95,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       toastErr(errorFa(e.code));
-      Navigator.of(context).pop();
+      safePop(context);
     } catch (_) {
       if (!mounted) return;
       setState(() => _failed = true);
       toastErr(errorFa('network'));
-      Navigator.of(context).pop();
+      safePop(context);
     }
   }
 
@@ -158,7 +158,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             Spacer(),
             GestureDetector(
-              onTap: () => Navigator.of(context).pop(),
+              onTap: () => safePop(context),
               child: Container(
                 width: 32,
                 height: 32,
@@ -417,7 +417,7 @@ class _ReportBodyState extends State<_ReportBody> {
                     await widget.api
                         .reportUser(widget.publicId, _cat, _note.text);
                     toastOk(s('reportSent'));
-                    if (mounted) Navigator.of(context).pop();
+                    if (mounted) safePop(context);
                   } on ApiException catch (e) {
                     toastErr(errorFa(e.code));
                   } catch (_) {

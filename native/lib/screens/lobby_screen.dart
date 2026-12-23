@@ -162,7 +162,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
       }
       if (lb == null) {
         _navigated = true;
-        if (mounted) Navigator.of(context).pop();
+        if (mounted) safePop(context);
         return;
       }
       final m = Map<String, dynamic>.from(lb);
@@ -213,7 +213,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
     try {
       await widget.api.lobbyAction({'action': 'leave'});
     } catch (_) {}
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) safePop(context);
   }
 
   void _invite() {

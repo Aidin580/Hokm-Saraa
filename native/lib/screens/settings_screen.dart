@@ -173,7 +173,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: SafeArea(
         child: ScreenScaffold(
           title: s('settings'),
-          onBack: () => Navigator.of(context).pop(),
+          onBack: () => safePop(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

@@ -116,7 +116,7 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
       child: SafeArea(
         child: ScreenScaffold(
           title: s('offlineMode'),
-          onBack: () => Navigator.of(context).pop(),
+          onBack: () => safePop(context),
           right: CoinsChip(coins: _balance),
           child: SlideUpIn(
             child: Container(

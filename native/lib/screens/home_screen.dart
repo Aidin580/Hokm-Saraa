@@ -114,7 +114,10 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _openDaily() async {
     final claimed = await showDailyDialog(context, widget.api);
     if (!mounted) return;
-    if (claimed == true) await _refreshMe();
+    // Refresh even when the dialog was dismissed by barrier/X
+    // tap right after a successful claim (claimed == null):
+    // in that race the pop result is lost, but the coins moved.
+    if (claimed != false) await _refreshMe();
     _loadDaily();
   }
 
