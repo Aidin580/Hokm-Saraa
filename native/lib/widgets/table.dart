@@ -1064,13 +1064,19 @@ class _SeatView extends StatelessWidget {
         clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
-          if (active && frac != null)
-            CustomPaint(
-              size: Size(size + 12, size + 12),
-              painter: _TimerRingPainter(frac!.clamp(0, 1)),
-            ),
           if (active && frac == null) const _TurnPulseRing(size: size),
-          AvatarWidget(avatar: info.avatar, frame: info.frame, size: size),
+          AvatarWidget(
+            avatar: info.avatar,
+            frame: info.frame,
+            size: size,
+            // Turn timer as a draining layer over the portrait
+            // only (its top edge sinks downward as the deadline
+            // approaches); the frame paints over it and the
+            // profile box does not grow.
+            overlay: (active && frac != null)
+                ? _TurnDrain(frac: frac!.clamp(0, 1), size: size)
+                : null,
+          ),
         ],
       ),
     );
@@ -1221,31 +1227,50 @@ class _BubblePill extends StatelessWidget {
   }
 }
 
-class _TimerRingPainter extends CustomPainter {
-  final double frac;
-  const _TimerRingPainter(this.frac);
+/// Turn-timer drain layer: a translucent wash anchored to the
+/// BOTTOM of the portrait circle whose top edge sinks as the
+/// deadline approaches (full at turn start, gone at zero).
+/// Clipped to the avatar only (see AvatarWidget.overlay) —
+/// never over the frame, and the profile box does not grow.
+class _TurnDrain extends StatelessWidget {
+  final double frac; // remaining 1 -> 0
+  final double size;
+
+  const _TurnDrain({required this.frac, required this.size});
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final r = size.width / 2 - 6 + 3; // size/2 + 3 in web coords
-    final bg = Paint()
-      ..color = Color(0x59000000)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4;
-    final danger = frac < 0.33;
-    final fg = Paint()
-      ..color = danger ? Color(0xFFFF6B5E) : Color(0xFFE8C767)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4
-      ..strokeCap = StrokeCap.round;
-    canvas.drawCircle(center, r, bg);
-    canvas.drawArc(Rect.fromCircle(center: center, radius: r),
-        -math.pi / 2, frac * 2 * math.pi, false, fg);
+  Widget build(BuildContext context) {
+    final f = frac.clamp(0.0, 1.0);
+    if (f <= 0) return const SizedBox.shrink();
+    final danger = f < 0.33;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: size * f,
+            child: Container(
+              decoration: BoxDecoration(
+                color: const Color(0x59000000),
+                border: Border(
+                  top: BorderSide(
+                    color: danger
+                        ? const Color(0xFFFF6B5E)
+                        : const Color(0xFFE8C767),
+                    width: 2,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
-
-  @override
-  bool shouldRepaint(covariant _TimerRingPainter old) => old.frac != frac;
 }
 
 /// pulseRing 1.4s infinite (web .turnring): gold ring expanding + fading.
