@@ -24,6 +24,7 @@ const T = (ms: number) => Math.round(ms / SPEED);
 export const TURN_MS = T(15000);
 export const DISCONNECT_MS = T(10000);
 const STEP_MS = T(800); // calm pacing between automated steps
+const jit = (ms: number) => Math.round(ms * (0.7 + Math.random() * 0.6)); // human-like bot pacing variance
 const TRICK_MS = T(1500);
 const HAND_MS = T(4500);
 const DEAL_MS = T(2600);
@@ -142,7 +143,7 @@ export function advance(m: MatchData, beats: Beats, now: number, level: Level, e
     }
     const wasTrump = g.phase === "trump";
     aiMove(m, seat, (meta.bot ? level : "medium") as Level, ev);
-    m.actAt = when + ((g.phase as string) === "trickDone" ? TRICK_MS : wasTrump ? TRUMP_MS : STEP_MS);
+    m.actAt = when + jit((g.phase as string) === "trickDone" ? TRICK_MS : wasTrump ? TRUMP_MS : STEP_MS);
     m.turnStart = m.actAt;
     changed = true;
   }
@@ -226,6 +227,18 @@ async function settle(tx: Tx, row: Row, m: MatchData, cfg: AppConfig) {
     let coins = 0, xp = 0, levelBefore = meta.level, levelAfter = meta.level;
     if (meta.userId) {
       const uid = meta.userId;
+      if (left) {
+        // Seat never came back after leaving: deferred abandonment
+        // penalty (leave itself no longer bans — rejoining must
+        // stay possible for the whole match).
+        const [u] = await tx.select().from(users).where(eq(users.id, uid)).for("update");
+        const v = u.leaveViolations + 1;
+        const mins = cfg.leavePenaltyMinutes[Math.min(v - 1, cfg.leavePenaltyMinutes.length - 1)];
+        await tx
+          .update(users)
+          .set({ leaveViolations: v, onlineBanUntil: new Date(Date.now() + mins * 60000) })
+          .where(eq(users.id, uid));
+      }
       if (paid) {
         await adjustCoins(tx, uid, prize, "match_prize", `prize:${row.id}:${uid}`, `match:${row.id}`);
         coins = prize;
@@ -300,7 +313,9 @@ function buildView(row: Row, seat: number, now: number): MatchViewOut {
     })),
     chat: m.chat,
     result: row.settled ? row.result : null,
-    canResume: m.seats[seat].aiReason === "afk" && (beats[String(seat)]?.stable ?? 0) >= 3,
+    canResume:
+      (m.seats[seat].aiReason === "afk" || m.seats[seat].aiReason === "disconnect" || m.seats[seat].aiReason === "left") &&
+      (beats[String(seat)]?.stable ?? 0) >= 3,
   };
 }
 
@@ -378,7 +393,7 @@ export async function matchAction(matchId: number, user: User, body: Record<stri
             if (!card) throw new HttpError(400, "bad_card");
             playCard(g, seat, card);
             ev.push({ seq: g.seq, type: "play", data: { seat, card } });
-            m.actAt = now + (g.phase === "trickDone" ? TRICK_MS : STEP_MS);
+            m.actAt = now + jit(g.phase === "trickDone" ? TRICK_MS : STEP_MS);
           }
         } catch (e) {
           if (e instanceof HttpError) throw e;
@@ -389,7 +404,7 @@ export async function matchAction(matchId: number, user: User, body: Record<stri
         return { ok: true };
       }
       case "resume": {
-        if (meta.aiReason !== "afk" && meta.aiReason !== "disconnect") throw new HttpError(409, "cannot_resume");
+        if (meta.aiReason !== "afk" && meta.aiReason !== "disconnect" && meta.aiReason !== "left") throw new HttpError(409, "cannot_resume");
         if ((beats[String(seat)]?.stable ?? 0) < 3) throw new HttpError(409, "unstable_connection");
         meta.aiReason = null;
         meta.timeouts = 0;
@@ -407,19 +422,16 @@ export async function matchAction(matchId: number, user: User, body: Record<stri
       case "leave": {
         if (meta.aiReason === "left") return { ok: true };
         meta.aiReason = "left";
-        const [u] = await tx.select().from(users).where(eq(users.id, user.id)).for("update");
-        const v = u.leaveViolations + 1;
-        const mins = cfg.leavePenaltyMinutes[Math.min(v - 1, cfg.leavePenaltyMinutes.length - 1)];
-        await tx
-          .update(users)
-          .set({ leaveViolations: v, onlineBanUntil: new Date(now + mins * 60000), activeMatchId: null })
-          .where(eq(users.id, user.id));
+        // Leaving is NOT an instant ban: the seat stays reserved
+        // (activeMatchId kept — lobby can rejoin it, resume can
+        // reclaim it) exactly like a disconnect. The abandonment
+        // penalty lands at settlement for seats still away then.
         await tx
           .update(matchPlayers)
           .set({ leftVoluntarily: true })
           .where(and(eq(matchPlayers.matchId, row.id), eq(matchPlayers.seat, seat)));
-        ev.push({ seq: g.seq, type: "leave", data: { seat, violation: v, minutes: mins } });
-        return { ok: true, penaltyMinutes: mins };
+        ev.push({ seq: g.seq, type: "leave", data: { seat } });
+        return { ok: true };
       }
       default:
         throw new HttpError(400, "bad_action");

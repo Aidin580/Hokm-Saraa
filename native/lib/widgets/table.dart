@@ -170,6 +170,7 @@ class _TableViewState extends State<TableView> {
       });
     }
     if (g.phase != Phase.trickDone && _collecting) {
+      _collectTimer?.cancel();
       setState(() => _collecting = false);
     }
     if (g.trick.length > _pTrick) {
@@ -204,6 +205,9 @@ class _TableViewState extends State<TableView> {
       if (fresh.isNotEmpty) {
         _lastChatId = fresh.last.id;
         final add = fresh
+            .where((c) => !_bubbles.any((b) =>
+                b.seat == c.seat &&
+                b.text == (quickChatText(c.code) ?? '')))
             .map((c) => _Bubble(
                 c.id,
                 c.seat,
@@ -379,7 +383,7 @@ class _TableViewState extends State<TableView> {
                                   ),
                                 ),
                                 TweenAnimationBuilder<double>(
-                                  key: ValueKey(g.trump?.letter ?? '?'),
+                                  key: ValueKey('${g.handNo}-${g.trump?.letter ?? '?'}'),
                                   tween: Tween(
                                       begin: reduceFx ? 1 : 0.5, end: 1),
                                   duration: Duration(
@@ -559,6 +563,23 @@ class _TableViewState extends State<TableView> {
                         onPressed: () {
                           widget.onChat!(q.$1);
                           setState(() => _chatOpen = false);
+                          // Optimistic local echo: our bubble shows
+                          // instantly; the server copy (deduped in
+                          // didUpdateWidget by seat+text) follows.
+                          final echoId =
+                              -DateTime.now().millisecondsSinceEpoch;
+                          setState(() => _bubbles = [
+                                ..._bubbles,
+                                _Bubble(echoId, widget.you,
+                                    quickChatText(q.$1))
+                              ]);
+                          Timer(Duration(milliseconds: 3300), () {
+                            if (mounted) {
+                              setState(() => _bubbles = _bubbles
+                                  .where((b) => b.id != echoId)
+                                  .toList());
+                            }
+                          });
                         },
                         padding: EdgeInsets.symmetric(
                             horizontal: 8, vertical: 6),
@@ -1023,6 +1044,7 @@ class _TableViewState extends State<TableView> {
       active: active,
       frac: active ? frac : null,
       bubble: bubble.isEmpty ? null : bubble.first.text,
+      bubbleId: bubble.isEmpty ? null : bubble.first.id,
       onTap: () => widget.onProfile(seat),
     );
     switch (r) {
@@ -1079,6 +1101,7 @@ class _SeatView extends StatelessWidget {
   final bool active;
   final double? frac;
   final String? bubble;
+  final int? bubbleId;
   final VoidCallback onTap;
 
   const _SeatView({
@@ -1088,6 +1111,7 @@ class _SeatView extends StatelessWidget {
     required this.active,
     this.frac,
     this.bubble,
+    this.bubbleId,
     required this.onTap,
   });
 
@@ -1131,7 +1155,10 @@ class _SeatView extends StatelessWidget {
                   top: -36,
                   start: 0,
                   end: 0,
-                  child: Center(child: _BubblePill(text: bubble!)),
+                  child: Center(
+                        child: _BubblePill(
+                            key: ValueKey(bubbleId ?? 0),
+                            text: bubble!)),
                 ),
               if (isHakem)
                 PositionedDirectional(
@@ -1215,7 +1242,7 @@ class _CrownBadge extends StatelessWidget {
 
 class _BubblePill extends StatelessWidget {
   final String text;
-  const _BubblePill({required this.text});
+  const _BubblePill({super.key, required this.text});
 
   @override
   Widget build(BuildContext context) {
@@ -2051,7 +2078,7 @@ class _HakemRevealState extends State<_HakemReveal> {
                 left: horizontal ? i * (cw - 26) : 0,
                 top: horizontal ? 0 : i * (ch - 42),
                 child: TweenAnimationBuilder<double>(
-                  key: ValueKey('${last6[i].card.id}-$i'),
+                  key: ValueKey(last6[i].card.id),
                   tween: Tween(begin: 0, end: 1),
                   duration:
                       Duration(milliseconds: widget.reduceFx ? 80 : 220),
