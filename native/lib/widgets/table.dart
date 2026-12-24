@@ -295,7 +295,6 @@ class _TableViewState extends State<TableView> {
         // the rest of the fan like a fresh deal.
         final refN = nCards > 13 ? nCards : 13;
         final cw = math.min(92.0, availW / (1 + (refN - 1) * 0.32));
-        final step = refN > 1 ? (availW - cw) / (refN - 1) : 0.0;
         final tw = math.min(74.0, w * 0.19);
         final (f1, f2) = widget.felt2.isNotEmpty
             ? widget.felt2.first
@@ -491,7 +490,7 @@ class _TableViewState extends State<TableView> {
                       ),
                       Directionality(
                         textDirection: TextDirection.ltr,
-                        child: _handFan(g, cw, step, myTurn, g.handNo, reduceFx),
+                        child: _handFan(g, cw, availW, myTurn, g.handNo, reduceFx),
                       ),
                     ],
                   ),
@@ -577,7 +576,7 @@ class _TableViewState extends State<TableView> {
     );
   }
 
-  Widget _handFan(PlayerView g, double cw, double step, bool myTurn,
+  Widget _handFan(PlayerView g, double cw, double availW, bool myTurn,
       int handNo, bool reduceFx) {
     final legalSet = myTurn ? g.legal.map((c) => c.id).toSet() : <String>{};
     // Display sort: trump group at the right edge (descending when read
@@ -599,16 +598,76 @@ class _TableViewState extends State<TableView> {
         return x.r.compareTo(y.r);
       });
     if (hand.isEmpty) return SizedBox(height: cw * 1.42);
-    final totalW = cw + step * (hand.length - 1);
     final n = hand.length;
-    // The fan lives in a fixed 13-slot-wide box and stays centered in
-    // it: when a card is played, every remaining card slides half a
-    // step toward the gap (left cards right, right cards left) via
-    // AnimatedPositioned, and the hand simply compacts by one step.
-    final fixedW = math.max(totalW, cw + step * 12);
+    // Spacing redistributes gently when a card leaves: the pitch
+    // grows just enough that neighbours spread a little and fill
+    // the gap, but never past a standard maximum — so a 5-card
+    // hand stays visibly shorter than a 13-card one instead of
+    // stretching edge-to-edge. The fan lives in the full-width box
+    // and stays centered in it for the whole hand.
+    final fitStep = n > 1 ? (availW - cw) / (n - 1) : 0.0;
+    final maxStep = cw * 0.62; // standard max pitch between cards
+    final step = math.min(fitStep, maxStep);
+    final totalW = cw + step * (n - 1);
+    final fixedW = availW;
     final startX = (fixedW - totalW) / 2;
     final mid = (n - 1) / 2;
     final selId = myTurn ? _selCardId : null;
+    // Keyed DIRECTLY under the Stack (no Builder wrapper): the
+    // AnimatedPositioned keys must be direct Stack children or
+    // Flutter remounts them positionally when indices shift after
+    // a play, the slide animation never runs, and the fan visibly
+    // jumps/re-stacks instead of settling smoothly.
+    Widget fanCard(int i) {
+      final c = hand[i];
+      final legal = legalSet.contains(c.id);
+      final selected = selId == c.id;
+      final off = i - mid;
+      final ang = off * 0.03; // fan rotation (rad)
+      final dy = off * off * 1.1; // arc drop toward the ends
+      void play() {
+        setState(() => _selCardId = null);
+        widget.onPlay(c);
+      }
+
+      return AnimatedPositioned(
+        key: ValueKey(c.id),
+        duration: Duration(milliseconds: reduceFx ? 60 : 220),
+        curve: Curves.easeOut,
+        left: startX + i * step,
+        top: dy - (selected ? 18 : (myTurn && legal ? 8 : 0)),
+        child: _DealIn(
+          index: i,
+          card: c,
+          cw: cw,
+          // No halo/glow of any kind in hand (neither for legal
+          // cards nor trump): unplayable cards gray out, playable
+          // ones stay plain. The trump effect only happens on the
+          // table. Trump-pick phase stays clear.
+          dim: g.phase != Phase.trump && (!myTurn || !legal),
+          themeId: widget.myBack,
+          reduceFx: reduceFx,
+          fanAngle: ang,
+          selected: selected,
+          onTap: myTurn
+              ? () {
+                  if (!legal) {
+                    GameAudio.error();
+                  } else if (selected) {
+                    play();
+                  } else {
+                    GameAudio.click();
+                    setState(() => _selCardId = c.id);
+                  }
+                }
+              : null,
+          onDragPlay: myTurn
+              ? (legal ? play : () => GameAudio.error())
+              : null,
+        ),
+      );
+    }
+
     return SizedBox(
       key: ValueKey('hand-$handNo'),
       width: fixedW,
@@ -616,57 +675,7 @@ class _TableViewState extends State<TableView> {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          for (var i = 0; i < n; i++)
-            Builder(builder: (context) {
-              final c = hand[i];
-              final legal = legalSet.contains(c.id);
-              final selected = selId == c.id;
-              final off = i - mid;
-              final ang = off * 0.03; // fan rotation (rad)
-              final dy = off * off * 1.1; // arc drop toward the ends
-              void play() {
-                setState(() => _selCardId = null);
-                widget.onPlay(c);
-              }
-
-              return AnimatedPositioned(
-                key: ValueKey(c.id),
-                duration: Duration(milliseconds: reduceFx ? 60 : 180),
-                curve: Curves.easeOut,
-                left: startX + i * step,
-                top: dy - (selected ? 18 : (myTurn && legal ? 8 : 0)),
-                child: _DealIn(
-                  index: i,
-                  card: c,
-                  cw: cw,
-                  // No halo/glow of any kind in hand (neither for
-                  // legal cards nor trump): unplayable cards gray
-                  // out, playable ones stay plain. The trump effect
-                  // only happens on the table. Trump-pick phase
-                  // stays clear.
-                  dim: g.phase != Phase.trump && (!myTurn || !legal),
-                  themeId: widget.myBack,
-                  reduceFx: reduceFx,
-                  fanAngle: ang,
-                  selected: selected,
-                  onTap: myTurn
-                      ? () {
-                          if (!legal) {
-                            GameAudio.error();
-                          } else if (selected) {
-                            play();
-                          } else {
-                            GameAudio.click();
-                            setState(() => _selCardId = c.id);
-                          }
-                        }
-                      : null,
-                  onDragPlay: myTurn
-                      ? (legal ? play : () => GameAudio.error())
-                      : null,
-                ),
-              );
-            }),
+          for (var i = 0; i < n; i++) fanCard(i),
         ],
       ),
     );
@@ -1582,7 +1591,7 @@ class _TrickCardState extends State<_TrickCard>
 /// Hand card with dealIn entrance (web: .45s, stagger 45ms, from -260px).
 /// Hand cards render plain: no legal glow, no trump halo — the
 /// trump effect only plays on the table (see _TrickCard).
-class _DealIn extends StatelessWidget {
+class _DealIn extends StatefulWidget {
   final int index;
   final Card card;
   final double cw;
@@ -1608,37 +1617,70 @@ class _DealIn extends StatelessWidget {
   });
 
   @override
+  State<_DealIn> createState() => _DealInState();
+}
+
+class _DealInState extends State<_DealIn> {
+  // Grab-and-carry drag: the card follows the finger; releasing it
+  // dragged UP (or flicked up fast) plays it, releasing anywhere
+  // else animates it back home. Tap (select, tap-again-to-play) is
+  // untouched — the pan recognizer only takes over once the finger
+  // moves past touch slop. (The old Draggable checked
+  // DraggableDetails.offset.dy, an absolute screen Y that never
+  // goes negative for a bottom-of-screen hand — drags never
+  // played.)
+  Offset _drag = Offset.zero;
+  bool _dragging = false;
+
+  void _endDrag({required bool play}) {
+    if (!mounted) return;
+    setState(() {
+      _dragging = false;
+      if (!play) _drag = Offset.zero; // animate back home
+    });
+    if (play) widget.onDragPlay?.call();
+  }
+
+  @override
   Widget build(BuildContext context) {
     LangScope.of(context);
-    final child = Draggable<Card>(
-      data: card,
-      maxSimultaneousDrags: onTap == null ? 0 : 1,
-      feedbackOffset: Offset(-cw * 0.54, -cw * 0.77),
-      feedback: Transform.rotate(
-        angle: fanAngle,
-        child: CardFace(card: card, w: cw * 1.08, themeId: themeId),
-      ),
-      childWhenDragging: Opacity(
-        opacity: 0.35,
-        child: CardFace(card: card, w: cw, dim: dim, themeId: themeId),
-      ),
-      onDragEnd: (d) {
-        if (d.offset.dy < -90) onDragPlay?.call();
-      },
-      child: AnimatedRotation(
-        duration: Duration(milliseconds: reduceFx ? 60 : 180),
-        turns: fanAngle / (2 * 3.14159),
-        child: Transform.scale(
-          scale: selected ? 1.06 : 1.0,
-          child: GestureDetector(
-            onTap: onTap,
-            child: CardFace(card: card, w: cw, dim: dim, themeId: themeId),
+    final card = widget.card;
+    final cw = widget.cw;
+    final enabled = widget.onTap != null;
+    final lifted = widget.selected || _dragging;
+    final child = AnimatedContainer(
+      duration:
+          Duration(milliseconds: _dragging || widget.reduceFx ? 0 : 160),
+      curve: Curves.easeOut,
+      transform: Matrix4.translationValues(_drag.dx, _drag.dy, 0),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        onPanStart:
+            enabled ? (_) => setState(() => _dragging = true) : null,
+        onPanUpdate: enabled
+            ? (d) => setState(() => _drag += d.delta)
+            : null,
+        onPanEnd: enabled
+            ? (d) {
+                final up = _drag.dy < -70 ||
+                    d.velocity.pixelsPerSecond.dy < -500;
+                _endDrag(play: up);
+              }
+            : null,
+        onPanCancel: enabled ? () => _endDrag(play: false) : null,
+        child: AnimatedRotation(
+          duration: Duration(milliseconds: widget.reduceFx ? 60 : 180),
+          turns: widget.fanAngle / (2 * 3.14159),
+          child: Transform.scale(
+            scale: lifted ? 1.06 : 1.0,
+            child: CardFace(
+                card: card, w: cw, dim: widget.dim, themeId: widget.themeId),
           ),
         ),
       ),
     );
-    if (reduceFx) return child;
-    final delay = Duration(milliseconds: math.min(index, 12) * 45);
+    if (widget.reduceFx) return child;
+    final delay = Duration(milliseconds: math.min(widget.index, 12) * 45);
     return TweenAnimationBuilder<double>(
       key: ValueKey('deal-${card.id}'),
       tween: Tween(begin: 0, end: 1),
@@ -1653,9 +1695,9 @@ class _DealIn extends StatelessWidget {
         return Opacity(
           opacity: e.clamp(0, 1),
           child: Transform.translate(
-            offset: Offset((6 - index) * 12 * (1 - e), -260 * (1 - e)),
-            child: Transform.scale(
-                scale: 0.4 + 0.6 * e, child: child),
+            offset: Offset(
+                (6 - widget.index) * 12 * (1 - e), -260 * (1 - e)),
+            child: Transform.scale(scale: 0.4 + 0.6 * e, child: child),
           ),
         );
       },
