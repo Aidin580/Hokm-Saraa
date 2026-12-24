@@ -1232,45 +1232,105 @@ class _BubblePill extends StatelessWidget {
 /// deadline approaches (full at turn start, gone at zero).
 /// Clipped to the avatar only (see AvatarWidget.overlay) —
 /// never over the frame, and the profile box does not grow.
-class _TurnDrain extends StatelessWidget {
+/// The surface is drawn as a slow liquid wave.
+class _TurnDrain extends StatefulWidget {
   final double frac; // remaining 1 -> 0
   final double size;
 
   const _TurnDrain({required this.frac, required this.size});
 
   @override
+  State<_TurnDrain> createState() => _TurnDrainState();
+}
+
+class _TurnDrainState extends State<_TurnDrain>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _wave = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1600));
+
+  @override
+  void initState() {
+    super.initState();
+    if (!GameAudio.reduceFx &&
+        !MediaQuery.of(context).disableAnimations) {
+      _wave.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _wave.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final f = frac.clamp(0.0, 1.0);
+    final f = widget.frac.clamp(0.0, 1.0);
     if (f <= 0) return const SizedBox.shrink();
-    final danger = f < 0.33;
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Stack(
-        children: [
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: size * f,
-            child: Container(
-              decoration: BoxDecoration(
-                color: const Color(0x59000000),
-                border: Border(
-                  top: BorderSide(
-                    color: danger
-                        ? const Color(0xFFFF6B5E)
-                        : const Color(0xFFE8C767),
-                    width: 2,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+    return AnimatedBuilder(
+      animation: _wave,
+      builder: (_, __) => CustomPaint(
+        size: Size(widget.size, widget.size),
+        painter: _TurnLiquidPainter(f, _wave.value, f < 0.33),
       ),
     );
   }
+}
+
+/// Liquid surface for [_TurnDrain]: sine-wave top edge with a
+/// gradient fill (bright at the surface, fading downward) and
+/// a bright surface stroke that follows the wave.
+class _TurnLiquidPainter extends CustomPainter {
+  final double frac;
+  final double phase; // 0..1 loop
+  final bool danger;
+
+  const _TurnLiquidPainter(this.frac, this.phase, this.danger);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final levelY = h * (1 - frac);
+    const amp = 3.0;
+    final pts = <Offset>[];
+    for (double x = 0; x <= w; x += 2) {
+      final y = levelY +
+          math.sin(x / w * math.pi * 3 + phase * math.pi * 2) * amp;
+      pts.add(Offset(x, y));
+    }
+    final fill = Path()..moveTo(0, h);
+    for (final p in pts) {
+      fill.lineTo(p.dx, p.dy);
+    }
+    fill
+      ..lineTo(w, h)
+      ..close();
+    final grad = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: danger
+          ? const [Color(0x66FF6B5E), Color(0x33000000)]
+          : const [Color(0x66E8C767), Color(0x33000000)],
+    ).createShader(Rect.fromLTWH(0, levelY - amp, w, h - levelY + amp));
+    canvas.drawPath(fill, Paint()..shader = grad);
+    final surf = Path()..moveTo(pts.first.dx, pts.first.dy);
+    for (final p in pts) {
+      surf.lineTo(p.dx, p.dy);
+    }
+    canvas.drawPath(
+      surf,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..color =
+            danger ? const Color(0xFFFF6B5E) : const Color(0xFFE8C767),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _TurnLiquidPainter old) =>
+      old.frac != frac || old.phase != phase || old.danger != danger;
 }
 
 /// pulseRing 1.4s infinite (web .turnring): gold ring expanding + fading.
