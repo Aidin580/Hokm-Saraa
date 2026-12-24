@@ -2014,23 +2014,20 @@ class _HakemRevealState extends State<_HakemReveal> {
                                 (widget.reduceFx ? 0.2 : 1.0)),
                         child: child),
                   ),
-                  // These are burn/determination cards only:
-                  // they are collected afterwards and never join
-                  // a hand, so NOBODY's are shown face-up while
-                  // dealing (face-up would leak burned-card info
-                  // to remember). Only the winning Ace flips
-                  // face-up at the end to mark the hakem.
-                  child: (done &&
-                          seat == g.hakem &&
-                          last6[i].card.r == 14)
-                      ? CardFace(
-                          card: last6[i].card,
-                          w: cw,
-                          themeId: widget.mv.seats[seat].cardBack,
-                          legal: true,
-                        )
-                      : CardBack(
-                          w: cw, backId: widget.mv.seats[seat].cardBack),
+                  // Determination cards are PUBLIC (real-Hokm
+                  // rules): dealt face-up one by one until an
+                  // Ace appears, then gathered back and the deck
+                  // reshuffled for the real deal. So EVERY seat
+                  // shows face-up here; the winning Ace gets
+                  // the highlight when the sequence finishes.
+                  child: CardFace(
+                    card: last6[i].card,
+                    w: cw,
+                    themeId: widget.mv.seats[seat].cardBack,
+                    legal: done &&
+                        last6[i].card.r == 14 &&
+                        seat == g.hakem,
+                  ),
                 ),
               ),
           ],
@@ -2070,7 +2067,7 @@ class _HakemRevealState extends State<_HakemReveal> {
             Positioned.fill(
               child: ColoredBox(color: Color(0x59000000)), // black/35
             ),
-            // our determination cards (rel 0): backs only too
+            // our determination cards (rel 0): face-up (public)
             Positioned(
               left: 0,
               right: 0,
