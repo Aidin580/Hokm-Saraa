@@ -2144,7 +2144,8 @@ class _HandDoneBanner extends StatefulWidget {
   State<_HandDoneBanner> createState() => _HandDoneBannerState();
 }
 
-class _HandDoneBannerState extends State<_HandDoneBanner> {
+class _HandDoneBannerState extends State<_HandDoneBanner>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _confetti = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 1500));
 
