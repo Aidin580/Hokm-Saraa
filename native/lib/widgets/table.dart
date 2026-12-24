@@ -1947,6 +1947,7 @@ class _HakemRevealState extends State<_HakemReveal> {
         if (_idx + 1 >= len) {
           _timer?.cancel();
           _idx = len;
+          GameAudio.trump();
         } else {
           if (_idx % 2 == 0) GameAudio.playCard();
           _idx++;
@@ -2013,17 +2014,20 @@ class _HakemRevealState extends State<_HakemReveal> {
                                 (widget.reduceFx ? 0.2 : 1.0)),
                         child: child),
                   ),
-                  // Privacy: only OUR dealt cards are face-up.
-                  // Every other seat shows just the card back, so
-                  // nobody else's hand can be read during the deal.
-                  child: r == 0
+                  // These are burn/determination cards only:
+                  // they are collected afterwards and never join
+                  // a hand, so NOBODY's are shown face-up while
+                  // dealing (face-up would leak burned-card info
+                  // to remember). Only the winning Ace flips
+                  // face-up at the end to mark the hakem.
+                  child: (done &&
+                          seat == g.hakem &&
+                          last6[i].card.r == 14)
                       ? CardFace(
                           card: last6[i].card,
                           w: cw,
                           themeId: widget.mv.seats[seat].cardBack,
-                          legal: done &&
-                              last6[i].card.r == 14 &&
-                              seat == g.hakem,
+                          legal: true,
                         )
                       : CardBack(
                           w: cw, backId: widget.mv.seats[seat].cardBack),
@@ -2066,7 +2070,7 @@ class _HakemRevealState extends State<_HakemReveal> {
             Positioned.fill(
               child: ColoredBox(color: Color(0x59000000)), // black/35
             ),
-            // our cards (rel 0), face-up, bottom center
+            // our determination cards (rel 0): backs only too
             Positioned(
               left: 0,
               right: 0,
