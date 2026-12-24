@@ -76,6 +76,9 @@ class TableView extends StatefulWidget {
   final bool canResume;
   final void Function(Card) onPlay;
   final void Function(Suit) onTrump;
+  final VoidCallback? onRedeal;
+  final VoidCallback? onTek;
+  final void Function(Card)? onExchangeGive;
   final void Function(int seat) onProfile;
   final VoidCallback onMenu;
   final void Function(String code)? onChat;
@@ -98,6 +101,9 @@ class TableView extends StatefulWidget {
     this.canResume = false,
     required this.onPlay,
     required this.onTrump,
+    this.onRedeal,
+    this.onTek,
+    this.onExchangeGive,
     required this.onProfile,
     required this.onMenu,
     this.onChat,
@@ -139,6 +145,9 @@ class _TableViewState extends State<TableView> {
   // sends no deadline (offline games, bot turns online).
   int? _localTurnStart;
   String? _localTurnKey;
+  bool _showExchangeToast = false;
+  String? _exchangeKey;
+  int _pRedealSeq = -1;
 
   @override
   void initState() {
@@ -187,6 +196,27 @@ class _TableViewState extends State<TableView> {
       GameAudio.deal();
     }
     if (g.phase == Phase.handDone && _pPhase != Phase.handDone) GameAudio.hand();
+    // redeal sound: a fresh thrown pile appeared
+    if (g.redealDiscard != null &&
+        g.redealDiscard!.isNotEmpty &&
+        _pRedealSeq != g.seq) {
+      _pRedealSeq = g.seq;
+      if (_pSeq != -1) GameAudio.deal();
+    }
+    // tek-kart completion toast (3.2s pill over the felt)
+    final tx = g.lastExchange;
+    final txKey = tx == null
+        ? null
+        : '${g.handNo}-${tx.from}-${tx.to}-${tx.trumpCard?.id ?? ''}-${tx.givenCard?.id ?? ''}';
+    if (txKey != null && txKey != _exchangeKey) {
+      _exchangeKey = txKey;
+      setState(() => _showExchangeToast = true);
+      Timer(Duration(milliseconds: 3200), () {
+        if (mounted && _exchangeKey == txKey) {
+          setState(() => _showExchangeToast = false);
+        }
+      });
+    }
     if (g.phase == Phase.play && g.turn == widget.you && _pSeq != g.seq && _pSeq != -1) {
       GameAudio.turn();
     }
@@ -261,6 +291,21 @@ class _TableViewState extends State<TableView> {
         !showReveal &&
         !widget.seats[you].ai;
     final turnSeat = g.phase == Phase.trump ? g.hakem : g.turn;
+    // House abilities: redeal button (trump pick, no 10 in hand)
+    // and tek-kart button/prompt (single trump, not hakem).
+    final showRedealBtn =
+        trumpPick && widget.onRedeal != null && g.canRedeal;
+    final pending = g.pendingExchange;
+    final iAmExchangePartner =
+        pending != null && (pending.from + 2) % 4 == you;
+    final exchangePrompt = iAmExchangePartner &&
+        widget.onExchangeGive != null &&
+        !widget.seats[you].ai;
+    final showTekBtn = widget.onTek != null &&
+        g.phase == Phase.play &&
+        g.canTek &&
+        !widget.seats[you].ai &&
+        !showReveal;
 
     double? frac;
     if (widget.deadlineMs != null) {
@@ -434,6 +479,61 @@ class _TableViewState extends State<TableView> {
                   ),
                 ),
 
+                // ---- redeal thrown pile (public, trump phase) ----
+                if (g.phase == Phase.trump &&
+                    g.redealDiscard != null &&
+                    g.redealDiscard!.isNotEmpty)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(12, 2, 12, 0),
+                    child: _RedealPile(
+                      key: ValueKey('rp-${g.handNo}-${g.seq}'),
+                      cards: g.redealDiscard!.map((p) => p.card).toList(),
+                      reduceFx: reduceFx,
+                    ),
+                  ),
+
+                // ---- tek-kart: partner must give a card ----
+                if (exchangePrompt)
+                  Container(
+                    margin: EdgeInsets.fromLTRB(12, 4, 12, 2),
+                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xE63B2412),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: GameColors.gold, width: 1.4),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(s('tek_prompt'),
+                              style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white)),
+                        ),
+                        const SizedBox(width: 8),
+                        GameButton.gold(
+                          onPressed: _selCardId == null
+                              ? null
+                              : () {
+                                  Card? sel;
+                                  for (final x in g.hand) {
+                                    if (x.id == _selCardId) sel = x;
+                                  }
+                                  if (sel == null) return;
+                                  setState(() => _selCardId = null);
+                                  widget.onExchangeGive!(sel);
+                                },
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 6),
+                          minHeight: 0,
+                          fontSize: 13,
+                          child: Text(s('tek_give')),
+                        ),
+                      ],
+                    ),
+                  ),
+
                 // ---- AI takeover banner ----
                 if (widget.seats[you].ai && g.phase != Phase.matchDone)
                   Container(
@@ -471,7 +571,10 @@ class _TableViewState extends State<TableView> {
                   constraints:
                       BoxConstraints(minHeight: cw * 1.42 + 120),
                   padding: EdgeInsets.fromLTRB(0, 4, 0, 12),
-                  child: Column(
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Column(
                     children: [
                       // Reserved 40px for the hint text at the top:
                       // the selected card lifts 18px into this zone
@@ -482,20 +585,68 @@ class _TableViewState extends State<TableView> {
                           alignment: Alignment.topCenter,
                           child: Padding(
                             padding: EdgeInsets.only(top: 2),
-                            child: myTurn
-                                ? Text(s('your_turn_tap'),
+                            child: pending != null && !exchangePrompt
+                                ? Text(
+                                    iAmExchangePartner
+                                        ? s('tek_prompt')
+                                        : pending.from == you
+                                            ? s('tek_waiting')
+                                            : s('tek_declared'),
                                     style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
                                         color: GameColors.gold))
-                                : const SizedBox.shrink(),
+                                : showRedealBtn
+                                    ? Text(s('redeal_hint'),
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                            color: GameColors.gold))
+                                    : myTurn
+                                        ? Text(s('your_turn_tap'),
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.bold,
+                                                color: GameColors.gold))
+                                        : const SizedBox.shrink(),
                           ),
                         ),
                       ),
                       Directionality(
                         textDirection: TextDirection.ltr,
-                        child: _handFan(g, cw, availW, myTurn, g.handNo, reduceFx),
+                        child: _handFan(g, cw, availW, myTurn, g.handNo, reduceFx,
+                            exchangeMode: exchangePrompt),
                       ),
+                    ],
+                  ),
+                  // House-ability button: bottom-center, overlapping
+                  // only the lower strip of the fan (card tops and
+                  // pips stay readable for the decision).
+                  if (showRedealBtn || showTekBtn)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 6,
+                      child: Center(
+                        child: GameButton.gold(
+                          onPressed: () {
+                            GameAudio.click();
+                            if (showRedealBtn) {
+                              widget.onRedeal!();
+                            } else {
+                              widget.onTek!();
+                            }
+                          },
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 11),
+                          minHeight: 0,
+                          fontSize: 14,
+                          child: Text(showRedealBtn
+                              ? s('redeal_btn')
+                              : s('tek_btn')),
+                        ),
+                      ),
+                    ),
                     ],
                   ),
                 ),
@@ -598,7 +749,8 @@ class _TableViewState extends State<TableView> {
   }
 
   Widget _handFan(PlayerView g, double cw, double availW, bool myTurn,
-      int handNo, bool reduceFx) {
+      int handNo, bool reduceFx,
+      {bool exchangeMode = false}) {
     final legalSet = myTurn ? g.legal.map((c) => c.id).toSet() : <String>{};
     // Display sort: trump group at the right edge (descending when read
     // right-to-left), then alternating red/black suits. Cyclic order
@@ -633,7 +785,7 @@ class _TableViewState extends State<TableView> {
     final fixedW = availW;
     final startX = (fixedW - totalW) / 2;
     final mid = (n - 1) / 2;
-    final selId = myTurn ? _selCardId : null;
+    final selId = (myTurn || exchangeMode) ? _selCardId : null;
     // Keyed DIRECTLY under the Stack (no Builder wrapper): the
     // AnimatedPositioned keys must be direct Stack children or
     // Flutter remounts them positionally when indices shift after
@@ -641,7 +793,7 @@ class _TableViewState extends State<TableView> {
     // jumps/re-stacks instead of settling smoothly.
     Widget fanCard(int i) {
       final c = hand[i];
-      final legal = legalSet.contains(c.id);
+      final legal = exchangeMode || legalSet.contains(c.id);
       final selected = selId == c.id;
       final off = i - mid;
       final ang = off * 0.03; // fan rotation (rad)
@@ -665,24 +817,31 @@ class _TableViewState extends State<TableView> {
           // cards nor trump): unplayable cards gray out, playable
           // ones stay plain. The trump effect only happens on the
           // table. Trump-pick phase stays clear.
-          dim: g.phase != Phase.trump && (!myTurn || !legal),
+          dim: !exchangeMode &&
+              g.phase != Phase.trump &&
+              (!myTurn || !legalSet.contains(c.id)),
           themeId: widget.myBack,
           reduceFx: reduceFx,
           fanAngle: ang,
           selected: selected,
-          onTap: myTurn
+          onTap: exchangeMode
               ? () {
-                  if (!legal) {
-                    GameAudio.error();
-                  } else if (selected) {
-                    play();
-                  } else {
-                    GameAudio.click();
-                    setState(() => _selCardId = c.id);
-                  }
+                  GameAudio.click();
+                  setState(() => _selCardId = selected ? null : c.id);
                 }
-              : null,
-          onDragPlay: myTurn
+              : myTurn
+                  ? () {
+                      if (!legal) {
+                        GameAudio.error();
+                      } else if (selected) {
+                        play();
+                      } else {
+                        GameAudio.click();
+                        setState(() => _selCardId = c.id);
+                      }
+                    }
+                  : null,
+          onDragPlay: (!exchangeMode && myTurn)
               ? (legal ? play : () => GameAudio.error())
               : null,
         ),
@@ -1011,6 +1170,40 @@ class _TableViewState extends State<TableView> {
                   GameAudio.click();
                   widget.onTrump(suit);
                 },
+              ),
+            ),
+
+          // tek-kart completion toast
+          if (_showExchangeToast && g.lastExchange != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: fh * 0.27,
+              child: Center(
+                child: TweenAnimationBuilder<double>(
+                  key: ValueKey(_exchangeKey),
+                  tween: Tween(begin: 0, end: 1),
+                  duration: Duration(milliseconds: reduceFx ? 1 : 320),
+                  curve: Curves.easeOutBack,
+                  builder: (_, t, child) => Opacity(
+                    opacity: t.clamp(0.0, 1.0),
+                    child: Transform.scale(scale: 0.7 + 0.3 * t, child: child),
+                  ),
+                  child: Container(
+                    padding:
+                        EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: const Color(0xE63B2412),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: GameColors.gold, width: 1.4),
+                    ),
+                    child: Text('✦ ${s('tek_done')}',
+                        style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white)),
+                  ),
+                ),
               ),
             ),
 
@@ -1729,6 +1922,65 @@ class _DealInState extends State<_DealIn> {
         );
       },
       child: child,
+    );
+  }
+}
+
+/// Public pile of the hakem's thrown five cards (redeal ability):
+/// small face-up row with a caption on the table edge above the
+/// hand fan, so every seat sees exactly what was thrown away.
+class _RedealPile extends StatelessWidget {
+  final List<Card> cards;
+  final bool reduceFx;
+  const _RedealPile(
+      {super.key, required this.cards, required this.reduceFx});
+
+  @override
+  Widget build(BuildContext context) {
+    LangScope.of(context);
+    const rots = [-0.10, -0.04, 0.0, 0.04, 0.10];
+    final row = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          decoration: BoxDecoration(
+            color: const Color(0xB3000000),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(s('redeal_thrown'),
+              style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: GameColors.gold)),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < cards.length; i++)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Transform.rotate(
+                  angle: rots[i % rots.length],
+                  child: CardFace(card: cards[i], w: 40),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+    if (reduceFx) return row;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutBack,
+      builder: (_, t, child) => Opacity(
+        opacity: t.clamp(0.0, 1.0),
+        child: Transform.translate(
+            offset: Offset(0, -10 * (1 - t)), child: child),
+      ),
+      child: row,
     );
   }
 }

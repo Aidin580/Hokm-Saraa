@@ -392,6 +392,29 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
       );
     }
 
+    PendingExchange? pendingOf(dynamic v) {
+      if (v is! Map) return null;
+      final m = Map<String, dynamic>.from(v);
+      return PendingExchange((m['from'] as num?)?.toInt() ?? 0,
+          card: _parseCard(m['card']));
+    }
+
+    TekExchange? lastOf(dynamic v) {
+      if (v is! Map) return null;
+      final m = Map<String, dynamic>.from(v);
+      final from = (m['from'] as num?)?.toInt() ?? 0;
+      return TekExchange(from, (m['to'] as num?)?.toInt() ?? partnerOf(from),
+          trumpCard: _parseCard(m['trumpCard']),
+          givenCard: _parseCard(m['givenCard']));
+    }
+
+    final tekList = j['tekUsed'] is List
+        ? (j['tekUsed'] as List).map((e) => e == true).toList()
+        : <bool>[];
+    final tekUsed = [
+      for (var i = 0; i < 4; i++) i < tekList.length && tekList[i]
+    ];
+
     return PlayerView(
       seat: (j['seat'] as num?)?.toInt() ?? _you,
       handsLength: (j['handsLength'] as num?)?.toInt() ?? 3,
@@ -415,6 +438,13 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
       handResult: hrOf(j['handResult']),
       winnerTeam: (j['winnerTeam'] as num?)?.toInt(),
       seq: (j['seq'] as num?)?.toInt() ?? 0,
+      redealDiscard:
+          j['redealDiscard'] == null ? null : _played(j['redealDiscard']),
+      tekUsed: tekUsed,
+      pendingExchange: pendingOf(j['pendingExchange']),
+      lastExchange: lastOf(j['lastExchange']),
+      canRedeal: j['canRedeal'] == true,
+      canTek: j['canTek'] == true,
     );
   }
 
@@ -481,6 +511,10 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
                   showChat: true,
                   onPlay: (c) => _act({'type': 'play', 'card': (c as dynamic).id}),
                   onTrump: (s) => _act({'type': 'trump', 'suit': s.letter}),
+                  onRedeal: () => _act({'type': 'redeal'}),
+                  onTek: () => _act({'type': 'tek'}),
+                  onExchangeGive: (c) =>
+                      _act({'type': 'tek_give', 'card': (c as dynamic).id}),
                   onProfile: (seat) {
                     final pid = _seats[seat].publicId;
                     if (pid != null) widget.onProfile?.call(pid);

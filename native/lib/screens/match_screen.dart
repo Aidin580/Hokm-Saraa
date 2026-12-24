@@ -130,10 +130,47 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
         _finished = true;
       } else if (s.phase == Phase.trump) {
         if (s.hakem == 0) return; // waiting for the player
-        chooseTrump(s, s.hakem, aiTrump(s.hands[s.hakem], widget.level));
-        _pauseUntil = now.add(Duration(milliseconds: 1800));
+        if (canRedeal(s, s.hakem) &&
+            aiRedealWants(s.hands[s.hakem], widget.level, s.redealsUsed)) {
+          redeal(s, s.hakem);
+          _pauseUntil = now.add(Duration(milliseconds: 1500));
+        } else {
+          chooseTrump(s, s.hakem, aiTrump(s.hands[s.hakem], widget.level));
+          _pauseUntil = now.add(Duration(milliseconds: 1800));
+        }
+      } else if (s.pendingExchange != null) {
+        // Tek-kart in flight: the bot partner answers right after
+        // the pause; a stale declaration (the trump was played
+        // meanwhile) is dropped without moving any cards.
+        final p = s.pendingExchange!;
+        final partner = (p.from + 2) % 4;
+        final stillValid = s.phase == Phase.play &&
+            s.hands[p.from].any((c) => sameCard(c, p.card!));
+        if (!stillValid || partner == 0) {
+          cancelTek(s);
+        } else {
+          final give = aiTekCard(viewFor(s, partner), widget.level);
+          respondTek(s, partner, give);
+          _pauseUntil = now.add(Duration(milliseconds: _aiPause(1200)));
+        }
       } else if (s.phase == Phase.play) {
-        if (s.turn == 0 || s.turn == -1) return;
+        // Bot tek-kart declarations between the two bot partners
+        // (seats 1 & 3). Seat 2 never targets the human; exchanges
+        // with the player are always player-initiated.
+        var declared = false;
+        for (final seat in [1, 3]) {
+          if (canTek(s, seat) && aiTekWants(widget.level)) {
+            requestTek(s, seat);
+            _pauseUntil = now.add(Duration(milliseconds: 1400));
+            declared = true;
+            break;
+          }
+        }
+        if (declared) {
+          // fall through to setState below
+        } else if (s.turn == 0 || s.turn == -1) {
+          return;
+        } else {
         final botCard = aiPlay(viewFor(s, s.turn), widget.level);
         playCard(s, s.turn, botCard);
         // Cooldown between plays so cards never land
@@ -143,6 +180,7 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
             milliseconds: _aiPause(s.phase == Phase.trickDone
                 ? 1700
                 : (botCard.s == s.trump ? 1150 : 950))));
+        }
       } else {
         return;
       }
@@ -177,6 +215,42 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
       return;
     }
     _pauseUntil = DateTime.now().add(Duration(milliseconds: 1800));
+    setState(() {});
+  }
+
+  void _redeal() {
+    if (_finished) return;
+    final s = _st;
+    if (s.phase != Phase.trump || s.hakem != 0) return;
+    try {
+      redeal(s, 0);
+    } catch (_) {
+      return;
+    }
+    _pauseUntil = DateTime.now().add(Duration(milliseconds: 1400));
+    setState(() {});
+  }
+
+  void _tek() {
+    if (_finished) return;
+    final s = _st;
+    try {
+      requestTek(s, 0);
+    } catch (_) {
+      return;
+    }
+    _pauseUntil = DateTime.now().add(Duration(milliseconds: 1500));
+    setState(() {});
+  }
+
+  void _tekGive(Card c) {
+    final s = _st;
+    try {
+      respondTek(s, 2, c);
+    } catch (_) {
+      return;
+    }
+    _pauseUntil = DateTime.now().add(Duration(milliseconds: _aiPause(1200)));
     setState(() {});
   }
 
@@ -252,6 +326,9 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
               startsInMs: startsIn,
               onPlay: _playCard,
               onTrump: _chooseTrump,
+              onRedeal: _redeal,
+              onTek: _tek,
+              onExchangeGive: _tekGive,
               onProfile: (seat) {
                 if (seat == 0) widget.onProfileSelf?.call();
               },

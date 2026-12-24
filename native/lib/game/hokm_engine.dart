@@ -50,6 +50,7 @@ class Card {
 bool sameCard(Card a, Card b) => a.s == b.s && a.r == b.r;
 int teamOf(int seat) => seat % 2;
 int nextSeat(int seat) => (seat + 1) % 4;
+int partnerOf(int seat) => (seat + 2) % 4;
 
 /// Uniform integer in [0, n).
 typedef Rng = int Function(int n);
@@ -81,6 +82,23 @@ class PlayedCard {
   final int seat;
   final Card card;
   const PlayedCard(this.seat, this.card);
+}
+
+/// Pending tek-kart exchange as seen by one player: [card] is
+/// only set for the two seats of the exchanging pair.
+class PendingExchange {
+  final int from;
+  final Card? card;
+  const PendingExchange(this.from, {this.card});
+}
+
+/// Completed tek-kart exchange; cards only set for the pair.
+class TekExchange {
+  final int from;
+  final int to;
+  final Card? trumpCard;
+  final Card? givenCard;
+  const TekExchange(this.from, this.to, {this.trumpCard, this.givenCard});
 }
 
 class HistoryEntry extends PlayedCard {
@@ -135,6 +153,12 @@ class GameState {
   HandResult? handResult;
   int? winnerTeam;
   int seq;
+  // House abilities (this hand only, reset in startHand).
+  List<PlayedCard>? redealDiscard; // public: last 5 thrown by hakem
+  int redealsUsed = 0;
+  List<bool> tekUsed = [false, false, false, false];
+  PendingExchange? pendingExchange;
+  TekExchange? lastExchange;
 
   GameState({
     required this.handsLength,
@@ -221,6 +245,90 @@ void startHand(GameState st, [Rng? rng]) {
   st.trickWinner = null;
   st.leader = st.hakem;
   st.turn = st.hakem;
+  st.redealDiscard = null;
+  st.redealsUsed = 0;
+  st.tekUsed = [false, false, false, false];
+  st.pendingExchange = null;
+  st.lastExchange = null;
+  st.seq++;
+}
+
+// ---------------------------------------------------------------------------
+// House abilities (mirror of engine.ts)
+// 1) Hakem redeal: during trump selection, a hakem whose 5 cards
+//    contain no 10 may throw all 5 face-up and draw 5 fresh ones
+//    (thrown cards reshuffled into the stock). Repeatable.
+// 2) Tek-kart: a non-hakem with exactly one trump, before their
+//    first play of the hand, may declare tek-kart: their sole trump
+//    goes to their partner, who gives back one card of their choice.
+// ---------------------------------------------------------------------------
+bool hasTen(List<Card> hand) => hand.any((c) => c.r == 10);
+
+bool canRedeal(GameState st, int seat) =>
+    st.phase == Phase.trump &&
+    seat == st.hakem &&
+    st.hands[seat].length == 5 &&
+    !hasTen(st.hands[seat]);
+
+List<Card> redeal(GameState st, int seat, [Rng? rng]) {
+  if (!canRedeal(st, seat)) throw const GameError('cannot_redeal');
+  final rand = rng ?? _secureInt;
+  final thrown = List<Card>.from(st.hands[seat]);
+  st.redealDiscard = thrown.map((c) => PlayedCard(seat, c)).toList();
+  final pool = shuffled([...thrown, ...st.stock], rand);
+  st.hands[seat] = _sortHand(pool.sublist(0, 5));
+  st.stock = pool.sublist(5);
+  st.redealsUsed++;
+  st.seq++;
+  return thrown;
+}
+
+bool canTek(GameState st, int seat) {
+  if (st.phase != Phase.play || st.trump == null) return false;
+  if (seat == st.hakem) return false;
+  if (st.tekUsed[seat] || st.pendingExchange != null) return false;
+  final trumps = st.hands[seat].where((c) => c.s == st.trump).toList();
+  if (trumps.length != 1) return false;
+  if (st.history.any((h) => h.seat == seat)) return false;
+  return true;
+}
+
+void requestTek(GameState st, int seat) {
+  if (!canTek(st, seat)) throw const GameError('cannot_tek');
+  final card = st.hands[seat].firstWhere((c) => c.s == st.trump);
+  st.pendingExchange = PendingExchange(seat, card: card);
+  st.seq++;
+}
+
+void respondTek(GameState st, int seat, Card give) {
+  final pending = st.pendingExchange;
+  if (pending == null || st.phase != Phase.play) {
+    throw const GameError('no_exchange');
+  }
+  final from = pending.from;
+  final to = partnerOf(from);
+  if (seat != to) throw const GameError('not_exchange_partner');
+  final tIdx = st.hands[from].indexWhere((c) => sameCard(c, pending.card!));
+  if (tIdx < 0) throw const GameError('trump_card_gone');
+  final gIdx = st.hands[to].indexWhere((c) => sameCard(c, give));
+  if (gIdx < 0) throw const GameError('card_not_in_hand');
+  final trumpCard = st.hands[from].removeAt(tIdx);
+  final givenCard = st.hands[to].removeAt(gIdx);
+  st.hands[from].add(givenCard);
+  st.hands[to].add(trumpCard);
+  st.hands[from] = _sortHand(st.hands[from]);
+  st.hands[to] = _sortHand(st.hands[to]);
+  st.tekUsed[from] = true;
+  st.lastExchange =
+      TekExchange(from, to, trumpCard: trumpCard, givenCard: givenCard);
+  st.pendingExchange = null;
+  st.seq++;
+}
+
+/// Drop a pending exchange without moving any cards.
+void cancelTek(GameState st) {
+  if (st.pendingExchange == null) return;
+  st.pendingExchange = null;
   st.seq++;
 }
 
@@ -236,6 +344,7 @@ void chooseTrump(GameState st, int seat, Suit suit) {
   }
   st.stock = [];
   st.hands = st.hands.map(_sortHand).toList();
+  st.redealDiscard = null;
   st.trump = suit;
   st.phase = Phase.play;
   st.leader = st.hakem;
@@ -368,6 +477,12 @@ class PlayerView {
   final HandResult? handResult;
   final int? winnerTeam;
   final int seq;
+  final List<PlayedCard>? redealDiscard;
+  final List<bool> tekUsed;
+  final PendingExchange? pendingExchange;
+  final TekExchange? lastExchange;
+  final bool canRedeal;
+  final bool canTek;
 
   const PlayerView({
     required this.seat,
@@ -392,10 +507,20 @@ class PlayerView {
     this.hakemReveal,
     this.handResult,
     this.winnerTeam,
+    this.redealDiscard,
+    this.tekUsed = const [false, false, false, false],
+    this.pendingExchange,
+    this.lastExchange,
+    this.canRedeal = false,
+    this.canTek = false,
   });
 }
 
 PlayerView viewFor(GameState st, int seat) {
+  bool inPair(int s) => seat == s || seat == partnerOf(s);
+
+  final pending = st.pendingExchange;
+  final last = st.lastExchange;
   return PlayerView(
     seat: seat,
     handsLength: st.handsLength,
@@ -419,5 +544,22 @@ PlayerView viewFor(GameState st, int seat) {
     handResult: st.handResult,
     winnerTeam: st.winnerTeam,
     seq: st.seq,
+    redealDiscard: st.redealDiscard == null
+        ? null
+        : st.redealDiscard!
+            .map((p) => PlayedCard(p.seat, p.card))
+            .toList(),
+    tekUsed: List<bool>.from(st.tekUsed),
+    pendingExchange: pending == null
+        ? null
+        : PendingExchange(pending.from,
+            card: inPair(pending.from) ? pending.card : null),
+    lastExchange: last == null
+        ? null
+        : TekExchange(last.from, last.to,
+            trumpCard: inPair(last.from) ? last.trumpCard : null,
+            givenCard: inPair(last.from) ? last.givenCard : null),
+    canRedeal: canRedeal(st, seat),
+    canTek: canTek(st, seat),
   );
 }
