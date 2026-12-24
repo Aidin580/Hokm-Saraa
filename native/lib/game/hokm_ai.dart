@@ -177,3 +177,27 @@ Card _discard(PlayerView v, List<Card> legal, bool hasLead, AiLevel level) {
 }
 
 bool inHand(List<Card> hand, Card c) => hand.any((h) => sameCard(h, c));
+
+// ---- house-ability decisions (mirror of ai.ts) ----
+bool aiRedealWants(List<Card> hand, AiLevel level, int used, [Rng? rng]) {
+  final rand = rng ?? _secureInt;
+  if (hand.any((c) => c.r == 10)) return false;
+  if (level == AiLevel.hard) return used < 3;
+  if (level == AiLevel.medium) return used < 2 && rand(100) < 70;
+  return used < 1 && rand(100) < 35;
+}
+
+bool aiTekWants(AiLevel level, [Rng? rng]) {
+  final rand = rng ?? _secureInt;
+  if (level == AiLevel.hard) return rand(100) < 85;
+  if (level == AiLevel.medium) return rand(100) < 65;
+  return rand(100) < 30;
+}
+
+/// Partner's return card for tek-kart: weakest non-trump card.
+Card aiTekCard(PlayerView v, AiLevel level, [Rng? rng]) {
+  final rand = rng ?? _secureInt;
+  if (level == AiLevel.easy) return v.hand[rand(v.hand.length)];
+  final nonTrump = v.hand.where((c) => c.s != v.trump).toList();
+  return _lowest(nonTrump.isNotEmpty ? nonTrump : v.hand);
+}

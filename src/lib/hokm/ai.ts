@@ -135,3 +135,25 @@ function discard(v: PlayerView, legal: Card[], hasLead: boolean, level: Level): 
 }
 
 export const inHand = (hand: Card[], c: Card) => hand.some((h) => sameCard(h, c));
+
+// ---- house-ability decisions (AI only ever sees its own view) ----
+export function aiRedealWants(hand: Card[], level: Level, used: number, rng: Rng = secureInt): boolean {
+  if (hand.some((c) => c.r === 10)) return false;
+  if (level === "hard") return used < 3;
+  if (level === "medium") return used < 2 && rng(100) < 70;
+  return used < 1 && rng(100) < 35;
+}
+
+export function aiTekWants(level: Level, rng: Rng = secureInt): boolean {
+  if (level === "hard") return rng(100) < 85;
+  if (level === "medium") return rng(100) < 65;
+  return rng(100) < 30;
+}
+
+/** Partner's return card for a tek-kart exchange: shed the weakest
+ *  non-trump card (never break up partner's trump holding). */
+export function aiTekCard(v: PlayerView, level: Level, rng: Rng = secureInt): Card {
+  if (level === "easy") return v.hand[rng(v.hand.length)];
+  const nonTrump = v.hand.filter((c) => c.s !== v.trump);
+  return lowest(nonTrump.length ? nonTrump : v.hand);
+}
