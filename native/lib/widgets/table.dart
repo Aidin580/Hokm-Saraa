@@ -1356,7 +1356,7 @@ class _TrickShake extends StatefulWidget {
 class _TrickShakeState extends State<_TrickShake>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 380));
+      vsync: this, duration: const Duration(milliseconds: 420));
 
   @override
   void initState() {
@@ -1387,8 +1387,8 @@ class _TrickShakeState extends State<_TrickShake>
       builder: (_, child) {
         final t = _c.value;
         if (t <= 0 || t >= 1 || widget.reduceFx) return child ?? widget.child;
-        final dx = math.sin(t * math.pi * 3) * (1 - t) * 3.2;
-        final dy = math.sin(t * math.pi * 2 + 0.8) * (1 - t) * 1.6;
+        final dx = math.sin(t * math.pi * 3) * (1 - t) * 5.0;
+        final dy = math.sin(t * math.pi * 2 + 0.8) * (1 - t) * 2.6;
         return Transform.translate(
             offset: Offset(dx, dy), child: child ?? widget.child);
       },
@@ -1439,16 +1439,6 @@ class _TrickCardState extends State<_TrickCard>
   late final AnimationController _collect = AnimationController(
       vsync: this,
       duration: Duration(milliseconds: widget.reduceFx ? 200 : 500));
-  // Trump pulse ring while the card sits in the trick (table only).
-  late final AnimationController _pulse = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 900));
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.isTrump && !widget.reduceFx) _pulse.repeat(reverse: true);
-  }
-
   @override
   void didUpdateWidget(_TrickCard old) {
     super.didUpdateWidget(old);
@@ -1460,7 +1450,6 @@ class _TrickCardState extends State<_TrickCard>
   void dispose() {
     _enter.dispose();
     _collect.dispose();
-    _pulse.dispose();
     super.dispose();
   }
 
@@ -1469,7 +1458,7 @@ class _TrickCardState extends State<_TrickCard>
     LangScope.of(context);
     final enterCurve = Cubic(0.2, 0.8, 0.3, 1);
     return AnimatedBuilder(
-      animation: Listenable.merge([_enter, _collect, _pulse]),
+      animation: Listenable.merge([_enter, _collect]),
       builder: (_, child) {
         final e = enterCurve.transform(_enter.value);
         final c = Curves.easeIn.transform(_collect.value);
@@ -1481,6 +1470,11 @@ class _TrickCardState extends State<_TrickCard>
             ? 0.20 * math.sin(e * math.pi)
             : 0.0;
         final rotDeg = widget.rot + widget.rot * 2 * (1 - e) * fx;
+        // Trump landing shake: quick decaying rotational
+        // wobble of the card itself as the burst fires.
+        final wobble = widget.isTrump && !widget.reduceFx
+            ? math.sin(e * math.pi * 4) * (1 - e) * 4.0
+            : 0.0;
         final opacity = 0.2 + 0.8 * e;
         final cx = widget.cx * c;
         final cy = widget.cy * c;
@@ -1492,7 +1486,7 @@ class _TrickCardState extends State<_TrickCard>
           child: Transform.translate(
             offset: Offset(fromX + cx, fromY + cy),
             child: Transform.rotate(
-              angle: (rotDeg + cRot) * math.pi / 180,
+              angle: (rotDeg + cRot + wobble) * math.pi / 180,
               child: Transform.scale(
                 scale: (scaleVal + pop) * cScale,
                 child: child,
@@ -1501,37 +1495,12 @@ class _TrickCardState extends State<_TrickCard>
           ),
         );
         if (!widget.isTrump || widget.reduceFx) return core;
-        // Trump on the table: pulsing gold ring around the card
-        // plus the landing burst ring/rays.
-        final pt = _pulse.value;
+        // Trump on the table: landing burst ring/rays only
+        // (the old pulsing rectangle frame was removed — it
+        // read as an ugly box around the card).
         return Stack(
           clipBehavior: Clip.none,
           children: [
-            Positioned(
-              left: -6,
-              top: -6,
-              width: widget.w + 12,
-              height: widget.w * 1.42 + 12,
-              child: Opacity(
-                opacity: (0.25 + 0.5 * pt).clamp(0.0, 1.0).toDouble(),
-                child: Transform.scale(
-                  scale: 1 + 0.05 * math.sin(pt * math.pi),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                          color: GameColors.gold.withAlpha(210), width: 2),
-                      boxShadow: [
-                        BoxShadow(
-                            color: GameColors.gold.withAlpha(120),
-                            blurRadius: 12,
-                            spreadRadius: 1),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
             core,
             Positioned.fill(
               child: IgnorePointer(

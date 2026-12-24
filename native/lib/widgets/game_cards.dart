@@ -78,17 +78,24 @@ class _SuitPainter extends CustomPainter {
       case Suit.h:
         canvas.drawPath(_heartPath(w, h), paint);
       case Suit.s:
-        canvas.save();
-        canvas.translate(w / 2, h / 2);
-        canvas.scale(1, -1);
-        canvas.translate(-w / 2, -h / 2);
-        canvas.drawPath(_heartPath(w, h), paint);
-        canvas.restore();
+        // Proper spade: pointed top, wide shoulders, two lobes
+        // with a center notch, flared stem. (The old flipped-
+        // heart + trapezoid read as a blob at card sizes.)
+        final spade = Path()
+          ..moveTo(50 * u, 4 * v)
+          ..cubicTo(58 * u, 16 * v, 86 * u, 34 * v, 86 * u, 52 * v)
+          ..cubicTo(86 * u, 66 * v, 76 * u, 74 * v, 64 * u, 74 * v)
+          ..cubicTo(57 * u, 74 * v, 53 * u, 70 * v, 50 * u, 63 * v)
+          ..cubicTo(47 * u, 70 * v, 43 * u, 74 * v, 36 * u, 74 * v)
+          ..cubicTo(24 * u, 74 * v, 14 * u, 66 * v, 14 * u, 52 * v)
+          ..cubicTo(14 * u, 34 * v, 42 * u, 16 * v, 50 * u, 4 * v)
+          ..close();
+        canvas.drawPath(spade, paint);
         final stem = Path()
-          ..moveTo(43 * u, 72 * v)
-          ..lineTo(57 * u, 72 * v)
-          ..lineTo(63 * u, 95 * v)
-          ..lineTo(37 * u, 95 * v)
+          ..moveTo(44 * u, 68 * v)
+          ..cubicTo(42 * u, 79 * v, 36 * u, 89 * v, 30 * u, 96 * v)
+          ..lineTo(70 * u, 96 * v)
+          ..cubicTo(64 * u, 89 * v, 58 * u, 79 * v, 56 * u, 68 * v)
           ..close();
         canvas.drawPath(stem, paint);
       case Suit.c:
