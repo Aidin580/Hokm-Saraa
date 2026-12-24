@@ -67,7 +67,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         setState(() => _nameState = e.code);
       } catch (_) {
         if (!mounted || my != _seq) return;
-        setState(() => _nameState = 'idle');
+        // Network failure must be VISIBLE (and recoverable), not a
+        // silent idle that leaves the start button dead-grey.
+        setState(() => _nameState = 'network');
       }
     });
   }
@@ -158,6 +160,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         alignment: AlignmentDirectional.centerStart,
         child: Text(s('usable_mark'),
             style: TextStyle(fontSize: 12, color: Color(0xFF7BE0A8))),
+      );
+    } else if (_nameState == 'idle' &&
+        _nameCtrl.text.trim().isNotEmpty &&
+        _nameCtrl.text.trim().length < 3) {
+      content = Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(s('name_min3'),
+            style: TextStyle(fontSize: 12, color: Color(0x80FFFFFF))),
       );
     } else if (_nameState != 'idle') {
       content = Align(
@@ -252,7 +262,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               expand: true,
                               fontSize: 18,
                               onPressed:
-                                  (_nameState == 'ok' && !_busy) ? _submitGuest : null,
+                                  ((_nameState == 'ok' || _nameState == 'network') &&
+                                      !_busy)
+                                      ? _submitGuest
+                                      : null,
                               child: _busy
                                   ? GameSpinner(size: 22)
                                   : Text(s('start')),
