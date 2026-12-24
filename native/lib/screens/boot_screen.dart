@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../core/avatar_catalog.dart';
 import 'package:video_player/video_player.dart';
 
 import '../core/api_client.dart';
@@ -61,6 +62,29 @@ class _BootScreenState extends State<BootScreen> {
     });
     _initVideo();
     _start();
+    // First-run smoothness: decode the art the first screens need
+    // and run warm-up frames during the splash, so onboarding /
+    // home / first-match entrance animations don't stutter on
+    // their first display (image-decode + shader-compile jank).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      const assets = [
+        'assets/art/bg-coffeehouse.jpg',
+        'assets/art/logo.webp',
+        'assets/cardbacks/cb_classic.webp',
+        'assets/cardfronts/cb_classic.webp',
+      ];
+      for (final a in assets) {
+        precacheImage(AssetImage(a), context);
+      }
+      precacheImage(AssetImage(avatarAsset('av_cyrus')), context);
+      precacheImage(AssetImage(avatarAsset('av_tiger')), context);
+      final fr = frameAsset('fr_basic');
+      if (fr != null) precacheImage(AssetImage(fr), context);
+      for (var i = 0; i < 3; i++) {
+        WidgetsBinding.instance.scheduleWarmUpFrame();
+      }
+    });
   }
 
   void _initVideo() {
