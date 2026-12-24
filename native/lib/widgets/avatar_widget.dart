@@ -132,11 +132,16 @@ class AvatarWidget extends StatelessWidget {
   final String? frame;
   final double size;
 
+  /// Painted over the portrait (clipped to its circle) but UNDER
+  /// the frame artwork — e.g. the turn-timer drain layer.
+  final Widget? overlay;
+
   const AvatarWidget({
     super.key,
     required this.avatar,
     this.frame,
     required this.size,
+    this.overlay,
   });
 
   @override
@@ -149,6 +154,7 @@ class AvatarWidget extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           AvatarPortrait(avatar: avatar, size: size),
+          if (overlay != null) ClipOval(child: overlay!),
           if (frame != null) _FrameImage(frame: frame!, size: size),
         ],
       ),
