@@ -1877,7 +1877,7 @@ class _TrumpTile extends StatelessWidget {
 /// Hand result banner (reference pattern): full dim + a wide
 /// animated ribbon across the upper table announcing the winner
 /// and the score line — no text sits under any card or profile.
-class _HandDoneBanner extends StatelessWidget {
+class _HandDoneBanner extends StatefulWidget {
   final HandResult hr;
   final int myTeam;
   final bool reduceFx;
@@ -1887,6 +1887,46 @@ class _HandDoneBanner extends StatelessWidget {
       required this.hr,
       required this.myTeam,
       required this.reduceFx});
+
+  @override
+  State<_HandDoneBanner> createState() => _HandDoneBannerState();
+}
+
+class _HandDoneBannerState extends State<_HandDoneBanner> {
+  late final AnimationController _confetti = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1500));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.hr.winnerTeam == widget.myTeam && !widget.reduceFx) {
+      _confetti.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _confetti.dispose();
+    super.dispose();
+  }
+
+  Widget _sticker(bool won) {
+    return Container(
+      width: 46,
+      height: 46,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: const Color(0xFFF3D27A),
+        shape: BoxShape.circle,
+        border: Border.all(color: GameColors.gold, width: 2),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x80000000), blurRadius: 8, offset: Offset(0, 3)),
+        ],
+      ),
+      child: Text(won ? '🏆' : '💪', style: const TextStyle(fontSize: 23)),
+    );
+  }
 
   Widget _ornament(bool won, {double size = 20}) {
     return Transform.rotate(
@@ -1906,13 +1946,13 @@ class _HandDoneBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
-    final won = hr.winnerTeam == myTeam;
+    final won = widget.hr.winnerTeam == widget.myTeam;
     final teamName = won ? s('us') : s('them');
-    final a = hr.tricks[hr.winnerTeam];
-    final b = hr.tricks[1 - hr.winnerTeam];
+    final a = widget.hr.tricks[widget.hr.winnerTeam];
+    final b = widget.hr.tricks[1 - widget.hr.winnerTeam];
     final details =
-        '${sf('hand_won', [faNum(hr.handNo), teamName, faNum(a), faNum(b)])}'
-        ' • ${hr.hakemTeamWon ? s('hakemStays') : s('hakemPasses')}';
+        '${sf('hand_won', [faNum(widget.hr.handNo), teamName, faNum(a), faNum(b)])}'
+        ' • ${widget.hr.hakemTeamWon ? s('hakemStays') : s('hakemPasses')}';
     final ribbon = Stack(
       clipBehavior: Clip.none,
       alignment: Alignment.center,
@@ -1967,19 +2007,23 @@ class _HandDoneBanner extends StatelessWidget {
             start: 0,
             end: 0,
             child: Center(child: _ornament(won, size: 16))),
+        PositionedDirectional(top: -16, end: 18, child: _sticker(won)),
       ],
     );
     return Stack(
       children: [
         const Positioned.fill(child: ColoredBox(color: Color(0x73000000))),
+        if (won && !widget.reduceFx)
+          Positioned.fill(
+              child: IgnorePointer(child: _ConfettiBurst(_confetti))),
         Align(
           alignment: const Alignment(0, -0.38),
           child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: 1),
-            duration: Duration(milliseconds: reduceFx ? 150 : 550),
+            duration: Duration(milliseconds: widget.reduceFx ? 150 : 550),
             curve: Curves.easeOutBack,
             builder: (_, t, child) {
-              if (reduceFx) return Opacity(opacity: t, child: child);
+              if (widget.reduceFx) return Opacity(opacity: t, child: child);
               return Transform.translate(
                 offset: Offset(0, -26 * (1 - t)),
                 child: Transform.scale(
@@ -1990,6 +2034,71 @@ class _HandDoneBanner extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Hand-win confetti burst: deterministic paper pieces raining
+/// over the banner (result-screen style, shorter burst).
+class _ConfettiBurst extends StatelessWidget {
+  final AnimationController ctrl;
+  const _ConfettiBurst(this.ctrl);
+
+  static const _colors = [
+    Color(0xFFF3D27A), // gold
+    Color(0xFF8FD07E), // green
+    Color(0xFFFFFFFF),
+    Color(0xFFF0A35E), // orange
+    Color(0xFF7EC8E3), // blue
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: ctrl,
+      builder: (_, __) {
+        final t = ctrl.value;
+        return LayoutBuilder(
+          builder: (_, c) {
+            final w = c.maxWidth, h = c.maxHeight;
+            return Stack(
+              children: [
+                for (var i = 0; i < 22; i++) _piece(i, t, w, h),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _piece(int i, double t, double w, double h) {
+    final seed = ((i * 2654435761) % 1000) / 1000.0;
+    final delay = (i % 5) * 0.07;
+    final p = ((t - delay) / (1 - delay)).clamp(0.0, 1.0);
+    if (p <= 0 || p >= 1) return const SizedBox.shrink();
+    final x = ((seed * 1.13) % 1.0) * w;
+    final y = -16 + p * (h * 0.55);
+    final rot = (seed * 6.28 + p * 5.0) % 6.283;
+    final fade = p > 0.7 ? 1 - (p - 0.7) / 0.3 : 1.0;
+    final pw = 5.0 + (i % 3) * 2.0;
+    return Positioned(
+      left: x,
+      top: y,
+      child: Opacity(
+        opacity: fade.clamp(0.0, 1.0),
+        child: Transform.rotate(
+          angle: rot,
+          child: Container(
+            width: pw,
+            height: pw * 1.6,
+            decoration: BoxDecoration(
+              color: _colors[i % _colors.length],
+              borderRadius: BorderRadius.circular(1.5),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

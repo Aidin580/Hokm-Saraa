@@ -247,7 +247,7 @@ class ApiClient {
               if (etag != null && etag.isNotEmpty) 'if-none-match': etag,
             }),
         'GET /api/match/$matchId',
-        const Duration(seconds: 12));
+        const Duration(seconds: 6));
     final fresh = res.headers['etag'];
     if (res.statusCode == 304) {
       return (data: null, etag: fresh ?? etag);
