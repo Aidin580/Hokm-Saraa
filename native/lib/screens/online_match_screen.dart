@@ -58,6 +58,8 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   bool _finishing = false;
   bool _fetching = false;
   bool _pendingLoad = false;
+  int _fetchGen = 0;
+  int _fetchStartMs = 0;
   bool _leaving = false;
   bool _dead = false;
   // Connection watchdog: last successful poll (client clock) and
@@ -92,7 +94,22 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
     _load();
     _poll = Timer.periodic(const Duration(milliseconds: 1000), (_) => _load());
     _nowTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      if (mounted) setState(() => _nowMs = DateTime.now().millisecondsSinceEpoch);
+      if (!mounted) return;
+      // Fetch watchdog: a poll can hang inside the HTTP stack far
+      // past its timeout on flaky networks, and the _fetching
+      // guard would then freeze the table for tens of seconds
+      // (bots appear stopped). Abandon the stale fetch at 8s
+      // (generation-guarded; the seq guard drops its late view)
+      // and poll again immediately.
+      if (_fetching &&
+          DateTime.now().millisecondsSinceEpoch - _fetchStartMs > 8000) {
+        _fetchGen++;
+        _fetching = false;
+        _pendingLoad = false;
+        unawaited(_load());
+        return;
+      }
+      setState(() => _nowMs = DateTime.now().millisecondsSinceEpoch);
     });
   }
 
@@ -120,7 +137,9 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
       return;
     }
     if (_dead || _leaving) return;
+    final gen = ++_fetchGen;
     _fetching = true;
+    _fetchStartMs = DateTime.now().millisecondsSinceEpoch;
     try {
       final t0 = DateTime.now().millisecondsSinceEpoch;
       final res = await widget.api.matchView(widget.matchId, etag: _etag);
@@ -164,10 +183,14 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
         _scheduleRetry();
       }
     } finally {
-      _fetching = false;
-      if (_pendingLoad) {
-        _pendingLoad = false;
-        unawaited(_load());
+      // Generation guard: a watchdog-abandoned fetch finishing
+      // late must not clear the newer fetch's flag.
+      if (gen == _fetchGen) {
+        _fetching = false;
+        if (_pendingLoad) {
+          _pendingLoad = false;
+          unawaited(_load());
+        }
       }
     }
   }
