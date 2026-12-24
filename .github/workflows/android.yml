@@ -212,6 +212,8 @@ jobs:
                         'signingConfig = if (hasReleaseKeystore) signingConfigs.getByName("release") else signingConfigs.getByName("debug")')
           s = re.sub(r'(minSdk\s*=\s*24[^\n]*)', r'\1\n        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64") }', s, count=1)
           print("abiFilters:", [l.strip() for l in s.splitlines() if "abiFilters" in l])
+          s = s.replace("    buildTypes {", "    packaging {\n        jniLibs {\n            useLegacyPackaging = true\n        }\n    }\n\n    buildTypes {", 1)
+          print("legacy packaging:", [l.strip() for l in s.splitlines() if "useLegacyPackaging" in l])
           p.write_text(s)
           m = pathlib.Path("native/android/app/src/main/AndroidManifest.xml")
           t = m.read_text()
@@ -290,6 +292,10 @@ jobs:
             "${BT}apksigner" verify --verbose --print-certs "$APK" 2>&1 | head -30
             echo "== zipalign check =="
             "${BT}zipalign" -c -v 4 "$APK" 2>&1 | tail -3
+            echo "== zipalign 16KB check =="
+            "${BT}zipalign" -c -P 16 -v 4 "$APK" 2>&1 | grep -E "lib/|Verification|ERROR" | head -20
+            echo "== lib entries (stored vs deflated) =="
+            unzip -v "$APK" | grep -E "lib/.*\.so" | head -12
             echo "== APK size =="
             stat -c '%n %s bytes' "$APK"
           } | tee /tmp/inspect.txt
