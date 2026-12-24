@@ -135,6 +135,10 @@ class _TableViewState extends State<TableView> {
   int? _lastChatId;
   bool _chatOpen = false;
   int _nowMs = DateTime.now().millisecondsSinceEpoch;
+  // Local turn window for the liquid drain when the server
+  // sends no deadline (offline games, bot turns online).
+  int? _localTurnStart;
+  String? _localTurnKey;
 
   @override
   void initState() {
@@ -258,6 +262,20 @@ class _TableViewState extends State<TableView> {
     if (widget.deadlineMs != null) {
       final remaining = widget.deadlineMs! - (_nowMs + widget.skewMs);
       frac = remaining / 15000;
+    } else if (g.phase == Phase.play || g.phase == Phase.trump) {
+      // No server deadline (offline game, or a bot's turn
+      // online): synthesize a local 15s window so the liquid
+      // drain shows there too. The window restarts whenever
+      // the acting seat changes.
+      final turnKey = g.phase == Phase.trump
+          ? 't${g.handNo}'
+          : '${g.handNo}-${g.trick.length}-${g.turn}';
+      if (_localTurnKey != turnKey) {
+        _localTurnKey = turnKey;
+        _localTurnStart = _nowMs;
+      }
+      final start = _localTurnStart ?? _nowMs;
+      frac = (start + 15000 - _nowMs) / 15000;
     }
 
     // Weak-phone mode (Settings > Reduce effects, or the OS
@@ -1064,7 +1082,6 @@ class _SeatView extends StatelessWidget {
         clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
-          if (active && frac == null) const _TurnPulseRing(size: size),
           AvatarWidget(
             avatar: info.avatar,
             frame: info.frame,
@@ -1333,57 +1350,6 @@ class _TurnLiquidPainter extends CustomPainter {
       old.frac != frac || old.phase != phase || old.danger != danger;
 }
 
-/// pulseRing 1.4s infinite (web .turnring): gold ring expanding + fading.
-class _TurnPulseRing extends StatefulWidget {
-  final double size;
-  const _TurnPulseRing({required this.size});
-
-  @override
-  State<_TurnPulseRing> createState() => _TurnPulseRingState();
-}
-
-class _TurnPulseRingState extends State<_TurnPulseRing>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-      vsync: this, duration: Duration(milliseconds: 1400))
-    ..repeat();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    LangScope.of(context);
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (_, __) {
-        final t = _c.value;
-        // shadow spread 0->7, alpha .5->0 with 0/50/100 keyframes
-        final phase = t < 0.5 ? t * 2 : 1 - (t - 0.5) * 2;
-        return Container(
-          width: widget.size + 14,
-          height: widget.size + 14,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: Color(0xFFE8C767)
-                    .withAlpha(((1 - phase) * 128).round()),
-                blurRadius: 0,
-                spreadRadius: phase * 7,
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Golden burst ring + rays while a trump card lands on the table.
 class _TrumpBurstPainter extends CustomPainter {
   final double t; // enter progress 0..1
   const _TrumpBurstPainter(this.t);
