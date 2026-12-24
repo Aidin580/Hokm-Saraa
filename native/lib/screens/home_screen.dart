@@ -76,6 +76,19 @@ class _HomeScreenState extends State<HomeScreen>
       _onlineTimer = Timer.periodic(
           Duration(seconds: 15), (_) => _loadOnlineCount());
     }
+    // Decode the big table artworks up front so the first match
+    // entry never stutters while a 1080x1920 image decodes.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      for (final a in const [
+        'assets/tables/offline.webp',
+        'assets/tables/online_3.webp',
+        'assets/tables/online_5.webp',
+        'assets/tables/online_7.webp',
+      ]) {
+        precacheImage(AssetImage(a), context);
+      }
+    });
   }
 
   @override
