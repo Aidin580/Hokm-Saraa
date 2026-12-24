@@ -233,8 +233,28 @@ class ApiClient {
   /// Match polls use a short timeout: a hung poll must fail fast so
   /// the next 2s tick can retry instead of freezing the table for
   /// up to ~50s (both stacks at 25s) on a flaky connection.
-  Future<Map<String, dynamic>> matchView(int matchId) =>
-      getJson('/api/match/$matchId', timeout: Duration(seconds: 12));
+  ///
+  /// Conditional GET: when [etag] is sent the server answers 304
+  /// (data null) if the view is unchanged — the common case for
+  /// 2s polling while waiting for others. The returned etag is
+  /// the freshest one to send next time.
+  Future<({Map<String, dynamic>? data, String? etag})> matchView(
+      int matchId, {String? etag}) async {
+    final res = await _send(
+        (client) => client.get(Uri.parse('$baseUrl/api/match/$matchId'),
+            headers: {
+              ..._headers(),
+              if (etag != null && etag.isNotEmpty) 'if-none-match': etag,
+            }),
+        'GET /api/match/$matchId',
+        const Duration(seconds: 12));
+    final fresh = res.headers['etag'];
+    if (res.statusCode == 304) {
+      return (data: null, etag: fresh ?? etag);
+    }
+    final data = await _decode(res);
+    return (data: data, etag: fresh);
+  }
   Future<Map<String, dynamic>> matchAction(
           int matchId, Map<String, dynamic> body) =>
       postJson('/api/match/$matchId', body);

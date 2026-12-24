@@ -311,7 +311,19 @@ function seatOf(row: Row, userId: number): number {
   return seat;
 }
 
-export async function getMatchView(matchId: number, user: User): Promise<MatchViewOut> {
+/** Weak ETag over everything in the per-user view EXCEPT the
+ * volatile bits (serverNow; beats.seen). Includes the state hash
+ * plus the few column/beat-derived fields that flip rarely
+ * (settled/result, own-stable flag, computed deadline), so an
+ * unchanged view polls as a cheap 304 AFTER the heartbeat ran. */
+export function viewEtag(id: number, row: Row, deadline: number | null, stableOk: boolean): string {
+  const s = JSON.stringify(row.state ?? {});
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+  return `W/"m${id}-${s.length}-${h.toString(36)}-${row.settled ? 1 : 0}${stableOk ? 1 : 0}-${deadline ?? 0}"`;
+}
+
+export async function getMatchView(matchId: number, user: User): Promise<{ out: MatchViewOut; etag: string }> {
   const now = Date.now();
   let [row] = await db.select().from(matches).where(eq(matches.id, matchId)).limit(1);
   if (!row) throw new HttpError(404, "no_match");
@@ -330,7 +342,9 @@ export async function getMatchView(matchId: number, user: User): Promise<MatchVi
       [row] = await db.select().from(matches).where(eq(matches.id, matchId)).limit(1);
     }
   }
-  return buildView(row, seat, now);
+  const out = buildView(row, seat, now);
+  const stableOk = ((row.beats as Beats)[String(seat)]?.stable ?? 0) >= 3;
+  return { out, etag: viewEtag(matchId, row, out.deadline, stableOk) };
 }
 
 export async function matchAction(matchId: number, user: User, body: Record<string, unknown>) {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart' hide Card;
@@ -64,6 +65,12 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   // bots only advance while polls keep arriving).
   int _lastOkMs = 0;
   int _pollFails = 0;
+  // Conditional polling (ETag): last matchView etag; a 304 means
+  // the view is unchanged (cheaper than the full JSON every 2s).
+  // _hasLiveView gates actions until the first network poll
+  // confirms the restored snapshot.
+  String? _etag;
+  bool _hasLiveView = false;
 
   Timer? _poll;
   Timer? _nowTimer;
@@ -79,6 +86,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   void initState() {
     super.initState();
     _lastOkMs = DateTime.now().millisecondsSinceEpoch;
+    _restoreSnapshot();
     _load();
     _poll = Timer.periodic(const Duration(milliseconds: 2000), (_) => _load());
     _nowTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
@@ -105,50 +113,31 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
     _fetching = true;
     try {
       final t0 = DateTime.now().millisecondsSinceEpoch;
-      final r = await widget.api.matchView(widget.matchId);
+      final res = await widget.api.matchView(widget.matchId, etag: _etag);
       final t1 = DateTime.now().millisecondsSinceEpoch;
       if (!mounted) return;
-      final gameMap = r['game'] is Map
-          ? Map<String, dynamic>.from(r['game'] as Map)
-          : null;
-      final seats = <TableSeatInfo>[
-        for (final e in (r['seats'] as List? ?? const []))
-          if (e is Map) _parseSeat(Map<String, dynamic>.from(e)),
-      ];
-      final chat = <ChatMsg>[
-        for (final e in (r['chat'] as List? ?? const []))
-          if (e is Map)
-            ChatMsg(
-              (e['id'] as num?)?.toInt() ?? 0,
-              (e['seat'] as num?)?.toInt() ?? 0,
-              '${e['code'] ?? ''}',
-            ),
-      ];
-      setState(() {
-        _lastOkMs = t1;
-        _pollFails = 0;
-        _skew = ((r['serverNow'] as num?)?.toInt() ?? t1) - ((t0 + t1) ~/ 2);
-        _view = r;
-        _game = gameMap == null ? null : _parseView(gameMap);
-        if (seats.length == 4) _seats = seats;
-        _chat = chat;
-        _you = (r['you'] as num?)?.toInt() ?? 0;
-        _turnStart = (r['turnStart'] as num?)?.toInt() ?? 0;
-        _deadline = (r['deadline'] as num?)?.toInt();
-        _canResume = r['canResume'] == true;
-      });
-      if (r['result'] != null && !_finishing) {
-        _finishing = true;
-        final result = MatchResultData.fromJson(r['result']);
-        _finishTimer = Timer(const Duration(milliseconds: 2200), () {
-          if (!mounted) return;
-          setState(() => _result = result);
+      final r = res.data;
+      if (r == null) {
+        // 304 Not Modified: view unchanged since the last poll
+        // (the server heartbeat still ran first). Refresh the
+        // watchdog clocks so the table never looks stale, and
+        // confirm any restored snapshot is current.
+        setState(() {
+          _lastOkMs = t1;
+          _pollFails = 0;
+          _hasLiveView = true;
         });
+        return;
       }
+      _etag = res.etag ?? _etag;
+      setState(() => _applyView(r, t0, t1));
+      _hasLiveView = true;
+      _saveSnapshot(r);
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.status == 403 || e.status == 404) {
         _dead = true;
+        widget.api.prefs.remove(_snapKey);
         toastErr(errorFa(e.code));
         _goHome();
       } else {
@@ -169,12 +158,98 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
     }
   }
 
+  /// Applies a match view (live poll or restored snapshot) to the
+  /// screen state. [live] views also refresh the skew/watchdog
+  /// clocks; snapshots skip those (their serverNow is stale) and
+  /// actions stay blocked until a live poll confirms them.
+  void _applyView(Map<String, dynamic> r, int t0, int t1,
+      {bool live = true}) {
+    final gameMap = r['game'] is Map
+        ? Map<String, dynamic>.from(r['game'] as Map)
+        : null;
+    final seats = <TableSeatInfo>[
+      for (final e in (r['seats'] as List? ?? const []))
+        if (e is Map) _parseSeat(Map<String, dynamic>.from(e)),
+    ];
+    final chat = <ChatMsg>[
+      for (final e in (r['chat'] as List? ?? const []))
+        if (e is Map)
+          ChatMsg(
+            (e['id'] as num?)?.toInt() ?? 0,
+            (e['seat'] as num?)?.toInt() ?? 0,
+            '${e['code'] ?? ''}',
+          ),
+    ];
+    if (live) {
+      _lastOkMs = t1;
+      _pollFails = 0;
+      _skew = ((r['serverNow'] as num?)?.toInt() ?? t1) - ((t0 + t1) ~/ 2);
+    }
+    _view = r;
+    _game = gameMap == null ? null : _parseView(gameMap);
+    if (seats.length == 4) _seats = seats;
+    _chat = chat;
+    _you = (r['you'] as num?)?.toInt() ?? 0;
+    _turnStart = (r['turnStart'] as num?)?.toInt() ?? 0;
+    _deadline = (r['deadline'] as num?)?.toInt();
+    _canResume = r['canResume'] == true;
+    if (r['result'] != null && !_finishing) {
+      _finishing = true;
+      final result = MatchResultData.fromJson(r['result']);
+      _finishTimer = Timer(const Duration(milliseconds: 2200), () {
+        if (!mounted) return;
+        setState(() => _result = result);
+      });
+    }
+  }
+
+  String get _snapKey => 'hs_snap_${widget.matchId}';
+
+  /// Persists the latest live view (+etag) so rejoining the match
+  /// paints instantly instead of spinning until the first poll.
+  void _saveSnapshot(Map<String, dynamic> r) {
+    unawaited(widget.api.prefs.setString(
+        _snapKey,
+        jsonEncode(<String, dynamic>{
+          'at': DateTime.now().millisecondsSinceEpoch,
+          'etag': _etag,
+          'view': r,
+        })));
+  }
+
+  /// Restores the last live view (max 15 min old) for an instant
+  /// first paint. Actions remain blocked (see [_hasLiveView])
+  /// until [_load] confirms it against the server.
+  void _restoreSnapshot() {
+    try {
+      final raw = widget.api.prefs.getString(_snapKey);
+      if (raw == null) return;
+      final snap = jsonDecode(raw);
+      if (snap is! Map<String, dynamic>) return;
+      final at = (snap['at'] as num?)?.toInt() ?? 0;
+      if (DateTime.now().millisecondsSinceEpoch - at > 15 * 60 * 1000) {
+        return;
+      }
+      final view = snap['view'];
+      if (view is! Map) return;
+      _etag = snap['etag'] as String?;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      _applyView(Map<String, dynamic>.from(view), now, now, live: false);
+    } catch (_) {
+      // Corrupt/stale snapshot: ignore — the live poll fills in.
+    }
+  }
+
   void _goHome() {
     widget.onExitToHome?.call();
     if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
   Future<void> _act(Map<String, dynamic> body) async {
+    // Until the first live poll confirms the restored snapshot,
+    // acting on it could send stale moves — drop silently (the
+    // confirming poll lands within one 2s tick).
+    if (!_hasLiveView) return;
     try {
       await widget.api.matchAction(widget.matchId, {
         ...body,

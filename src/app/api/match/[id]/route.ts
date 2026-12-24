@@ -16,7 +16,18 @@ export const GET = handler(async (req, ctx) => {
   const u = await requireUser(req);
   rateLimit(`mget:${u.id}`, 240, 60000);
   await maybeSweep();
-  return getMatchView(await matchId(ctx), u);
+  // getMatchView runs the heartbeat/sweep first, so a 304 here
+  // never skips presence updates — it only saves the payload.
+  const { out, etag } = await getMatchView(await matchId(ctx), u);
+  if (req.headers.get("if-none-match") === etag) {
+    return new Response(null, {
+      status: 304,
+      headers: { ETag: etag, "Cache-Control": "no-store" },
+    });
+  }
+  return Response.json(out, {
+    headers: { ETag: etag, "Cache-Control": "no-store" },
+  });
 });
 
 export const POST = handler(async (req, ctx) => {
