@@ -99,7 +99,7 @@ class ApiClient {
         ErrorStore.report('$label via ${client.runtimeType} failed: $e');
       }
     }
-    throw ApiException(0, 'network: $lastError');
+    throw ApiException(0, 'network', {'detail': '$lastError'});
   }
 
   static String _trimSlash(String url) {
@@ -296,7 +296,8 @@ class ApiClient {
 
   Future<bool> checkUsername(String name) async {
     final data =
-        await getJson('/api/auth/guest?name=${Uri.encodeQueryComponent(name)}');
+        await getJson('/api/auth/guest?name=${Uri.encodeQueryComponent(name)}',
+            timeout: Duration(seconds: 10));
     return data['available'] == true;
   }
 
