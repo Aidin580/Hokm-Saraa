@@ -16,6 +16,12 @@ import '../widgets/table.dart';
 import 'result_screen.dart';
 import '../core/strings.dart';
 
+final _aiRng = Random();
+
+/// Offline bot pacing with human-like jitter: base cooldowns stay
+/// as tuned, but no two bot actions land on the same beat.
+int _aiPause(int base) => (base * (0.75 + _aiRng.nextDouble() * 0.5)).round();
+
 List<(String, String)> get _botPool => <(String, String)>[
   (s('name_bahram'), 'av_wolf'),
   (s('name_shirin'), 'av_owl'),
@@ -134,9 +140,9 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
         // back-to-back; a played trump gets extra airtime
         // for its burst/shake effect.
         _pauseUntil = now.add(Duration(
-            milliseconds: s.phase == Phase.trickDone
+            milliseconds: _aiPause(s.phase == Phase.trickDone
                 ? 1700
-                : (botCard.s == s.trump ? 1150 : 950)));
+                : (botCard.s == s.trump ? 1150 : 950))));
       } else {
         return;
       }
@@ -156,9 +162,9 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
       return;
     }
     _pauseUntil = DateTime.now().add(Duration(
-        milliseconds: s.phase == Phase.trickDone
+        milliseconds: _aiPause(s.phase == Phase.trickDone
             ? 1700
-            : (c.s == s.trump ? 1150 : 950)));
+            : (c.s == s.trump ? 1150 : 950))));
     setState(() {});
   }
 

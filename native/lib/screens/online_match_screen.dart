@@ -57,6 +57,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   MatchResultData? _result;
   bool _finishing = false;
   bool _fetching = false;
+  bool _pendingLoad = false;
   bool _leaving = false;
   bool _dead = false;
   // Connection watchdog: last successful poll (client clock) and
@@ -65,6 +66,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   // bots only advance while polls keep arriving).
   int _lastOkMs = 0;
   int _pollFails = 0;
+  int _lastSeq = -1; // last applied server seq (monotonic guard)
   // Conditional polling (ETag): last matchView etag; a 304 means
   // the view is unchanged (cheaper than the full JSON every 2s).
   // _hasLiveView gates actions until the first network poll
@@ -88,7 +90,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
     _lastOkMs = DateTime.now().millisecondsSinceEpoch;
     _restoreSnapshot();
     _load();
-    _poll = Timer.periodic(const Duration(milliseconds: 2000), (_) => _load());
+    _poll = Timer.periodic(const Duration(milliseconds: 1000), (_) => _load());
     _nowTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (mounted) setState(() => _nowMs = DateTime.now().millisecondsSinceEpoch);
     });
@@ -109,7 +111,15 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   }
 
   Future<void> _load() async {
-    if (_fetching || _dead || _leaving) return;
+    if (_fetching) {
+      // A poll is already in flight (it may predate the action
+      // that prompted this load) — queue one more pass so the
+      // freshest state still lands right after it instead of
+      // waiting for the next tick.
+      _pendingLoad = true;
+      return;
+    }
+    if (_dead || _leaving) return;
     _fetching = true;
     try {
       final t0 = DateTime.now().millisecondsSinceEpoch;
@@ -155,6 +165,10 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
       }
     } finally {
       _fetching = false;
+      if (_pendingLoad) {
+        _pendingLoad = false;
+        unawaited(_load());
+      }
     }
   }
 
@@ -167,6 +181,13 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
     final gameMap = r['game'] is Map
         ? Map<String, dynamic>.from(r['game'] as Map)
         : null;
+    final seq =
+        gameMap == null ? null : ((gameMap['seq'] as num?)?.toInt() ?? 0);
+    // Ignore out-of-order poll responses: a slow request can land
+    // after a newer one and would otherwise rewind the table
+    // (trump badge re-pops, sounds repeat, animations replay).
+    if (seq != null && _game != null && seq < _lastSeq) return;
+    if (seq != null) _lastSeq = seq;
     final seats = <TableSeatInfo>[
       for (final e in (r['seats'] as List? ?? const []))
         if (e is Map) _parseSeat(Map<String, dynamic>.from(e)),
