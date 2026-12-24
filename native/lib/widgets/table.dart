@@ -822,19 +822,25 @@ class _TableViewState extends State<TableView> {
                     // felts, never the frame itself.
                     if (hasArt)
                       Positioned.fill(
-                        child: Image.asset(
-                          widget.tableArt!,
-                          fit: BoxFit.cover,
-                          filterQuality: FilterQuality.high,
-                          errorBuilder: (_, __, ___) =>
-                              const SizedBox.shrink(),
+                        // Static layer: keep its raster out of the
+                        // 10fps table rebuilds (weak phones).
+                        child: RepaintBoundary(
+                          child: Image.asset(
+                            widget.tableArt!,
+                            fit: BoxFit.cover,
+                            filterQuality: FilterQuality.high,
+                            errorBuilder: (_, __, ___) =>
+                                const SizedBox.shrink(),
+                          ),
                         ),
                       ),
                     if (!hasArt)
                       Positioned.fill(
-                        child: CustomPaint(
-                          painter: _FeltSheenPainter(),
-                          child: SizedBox.expand(),
+                        child: RepaintBoundary(
+                          child: CustomPaint(
+                            painter: _FeltSheenPainter(),
+                            child: SizedBox.expand(),
+                          ),
                         ),
                       ),
                     // inset vignette (inset 0 0 80px rgba(0,0,0,.55))
@@ -884,16 +890,20 @@ class _TableViewState extends State<TableView> {
           Positioned(
             left: 24,
             top: oppPileTop,
-            child: _capturedPile(g, 1 - myTeam,
-                widget.seats[(you + 2) % 4].cardBack,
-                opponent: true, maxHeight: oppPileMaxH),
+            child: RepaintBoundary(
+              child: _capturedPile(g, 1 - myTeam,
+                  widget.seats[(you + 2) % 4].cardBack,
+                  opponent: true, maxHeight: oppPileMaxH),
+            ),
           ),
           Positioned(
             right: 14,
             bottom: 14,
-            child: _capturedPile(g, myTeam,
-                widget.seats[(you + 1) % 4].cardBack,
-                opponent: false),
+            child: RepaintBoundary(
+              child: _capturedPile(g, myTeam,
+                  widget.seats[(you + 1) % 4].cardBack,
+                  opponent: false),
+            ),
           ),
 
           // trick center (shakes subtly when a trump lands)

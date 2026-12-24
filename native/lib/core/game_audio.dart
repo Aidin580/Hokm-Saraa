@@ -65,13 +65,22 @@ class GameAudio {
     syncMusic();
   }
 
+  /// Small round-robin pool of SFX players. Creating a fresh
+  /// AudioPlayer per click (the old flow) churns native player
+  /// allocation on weak phones and delays the sound; pool slots
+  /// are stopped and replayed instead.
+  static final List<AudioPlayer> _sfxPool =
+      List.generate(4, (_) => AudioPlayer());
+  static int _sfxNext = 0;
+
   static Future<void> _play(String name) async {
     if (!sfxOn || volume <= 0) return;
+    final player = _sfxPool[_sfxNext];
+    _sfxNext = (_sfxNext + 1) % _sfxPool.length;
     try {
-      final player = AudioPlayer();
+      await player.stop();
       await player.setVolume(volume);
       await player.play(AssetSource('sfx/$name.wav'), ctx: _mixContext);
-      player.onPlayerComplete.listen((_) => player.dispose());
     } catch (_) {
       // Audio is decoration; never break gameplay for it.
     }
