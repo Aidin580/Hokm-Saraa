@@ -271,6 +271,11 @@ const _fa = <String, String>{
   'onlineTables': 'میزهای آنلاین',
   'owned': 'دارید',
   'password': 'گذرواژه (حداقل ۸ نویسه)',
+  'cancel': 'لغو',
+  'comingSoon': 'به‌زودی',
+  'deleteAccount': 'حذف حساب',
+  'deleteAccountWarn':
+      'حساب تو و همهٔ سکه‌ها و آیتم‌هایت برای همیشه حذف می‌شود و قابل برگشت نیست.',
   'paymentsOff': 'پرداخت واقعی هنوز فعال نشده است',
   'pending': 'در انتظار',
   'percent': '{0}٪',
@@ -585,6 +590,11 @@ const _en = <String, String>{
   'onlineTables': 'Online tables',
   'owned': 'Owned',
   'password': 'Password (8+ chars)',
+  'cancel': 'Cancel',
+  'comingSoon': 'Coming soon',
+  'deleteAccount': 'Delete account',
+  'deleteAccountWarn':
+      'Your account and all your coins and items will be permanently deleted. This cannot be undone.',
   'paymentsOff': 'Real-money purchases are not active yet',
   'pending': 'Pending',
   'percent': '{0}%',

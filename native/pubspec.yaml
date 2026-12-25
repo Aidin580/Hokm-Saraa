@@ -1,7 +1,7 @@
 name: hokm_saraa
 description: "حکم سرا — بازی ورق حکم ایرانی (آنلاین و آفلاین)"
 publish_to: 'none'
-version: 1.6.0+97
+version: 1.7.0+98
 
 environment:
   sdk: '>=3.3.0 <4.0.0'

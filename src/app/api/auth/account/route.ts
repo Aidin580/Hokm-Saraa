@@ -1,8 +1,12 @@
 import { db } from "@/db";
-import { sessions, users } from "@/db/schema";
+import {
+  auditLog, coinTransactions, dailyClaims, friendRequests, friendships, inventory,
+  leaderboardRewards, lobbyMembers, lobbies, matchPlayers, notifications, reports,
+  sessions, users, xpTransactions,
+} from "@/db/schema";
 import { createSession, hashPassword, meJson, requireUser, verifyPassword } from "@/server/auth";
 import { HttpError, clientIp, handler, rateLimit, readJson, str } from "@/server/util";
-import { eq } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { createHash } from "node:crypto";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +42,45 @@ export const POST = handler(async (req) => {
   if (action === "logout") {
     const token = (req.headers.get("authorization") || "").slice(7).trim();
     await db.delete(sessions).where(eq(sessions.tokenHash, createHash("sha256").update(token).digest("hex")));
+    return { ok: true };
+  }
+  if (action === "delete") {
+    rateLimit(`delete:${user.id}`, 5, 3600000);
+    // Email-linked accounts confirm with their password. Guests
+    // confirm with the session itself (their only credential).
+    if (user.email && user.passwordHash) {
+      if (!verifyPassword(str(b.password, 200), user.passwordHash))
+        throw new HttpError(401, "bad_credentials");
+    }
+    if (user.activeMatchId) throw new HttpError(409, "in_match");
+    const uid = user.id;
+    await db.transaction(async (tx) => {
+      await tx.delete(sessions).where(eq(sessions.userId, uid));
+      await tx.delete(notifications).where(eq(notifications.userId, uid));
+      await tx.delete(friendships).where(or(eq(friendships.userLow, uid), eq(friendships.userHigh, uid)));
+      await tx.delete(friendRequests).where(or(eq(friendRequests.fromId, uid), eq(friendRequests.toId, uid)));
+      await tx.delete(inventory).where(eq(inventory.userId, uid));
+      await tx.delete(dailyClaims).where(eq(dailyClaims.userId, uid));
+      await tx.delete(leaderboardRewards).where(eq(leaderboardRewards.userId, uid));
+      await tx.delete(coinTransactions).where(eq(coinTransactions.userId, uid));
+      await tx.delete(xpTransactions).where(eq(xpTransactions.userId, uid));
+      await tx.delete(reports).where(or(eq(reports.reporterId, uid), eq(reports.targetId, uid)));
+      await tx.update(reports).set({ reviewedBy: null }).where(eq(reports.reviewedBy, uid));
+      await tx.update(auditLog).set({ actorId: null }).where(eq(auditLog.actorId, uid));
+      await tx.update(matchPlayers).set({ userId: null }).where(eq(matchPlayers.userId, uid));
+      // Leave any lobbies: close empty ones, hand host to next member.
+      const mem = await tx.select().from(lobbyMembers).where(eq(lobbyMembers.userId, uid));
+      for (const m of mem) {
+        await tx.delete(lobbyMembers).where(and(eq(lobbyMembers.lobbyId, m.lobbyId), eq(lobbyMembers.userId, uid)));
+        const [lb] = await tx.select().from(lobbies).where(eq(lobbies.id, m.lobbyId));
+        if (lb && lb.status === "open") {
+          const rest = await tx.select().from(lobbyMembers).where(eq(lobbyMembers.lobbyId, m.lobbyId)).orderBy(lobbyMembers.seat);
+          if (!rest.length) await tx.update(lobbies).set({ status: "closed" }).where(eq(lobbies.id, m.lobbyId));
+          else if (lb.hostId === uid) await tx.update(lobbies).set({ hostId: rest[0].userId }).where(eq(lobbies.id, m.lobbyId));
+        }
+      }
+      await tx.delete(users).where(eq(users.id, uid));
+    });
     return { ok: true };
   }
   throw new HttpError(400, "bad_action");

@@ -144,11 +144,77 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _deleteAccount() async {
+    final delPw = TextEditingController();
+    final confirmed = await showGameModal<bool>(
+      context,
+      title: s('deleteAccount'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(s('deleteAccountWarn'),
+              style: TextStyle(
+                  fontSize: 13, height: 1.7, color: Color(0xD9FFFFFF))),
+          if (_me.linked) ...[
+            SizedBox(height: 10),
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: TextField(
+                spellCheckConfiguration:
+                    SpellCheckConfiguration.disabled(),
+                controller: delPw,
+                enableSuggestions: false,
+                autocorrect: false,
+                obscureText: true,
+                decoration: gameInputDecoration(s('password'),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10)),
+              ),
+            ),
+          ],
+          SizedBox(height: 14),
+          GameButton.red(
+            expand: true,
+            fontSize: 14,
+            onPressed: () => safePop(context, true),
+            child: Text(s('deleteAccount')),
+          ),
+          SizedBox(height: 8),
+          GameButton.ghost(
+            expand: true,
+            fontSize: 14,
+            onPressed: () => safePop(context, false),
+            child: Text(s('cancel')),
+          ),
+        ],
+      ),
+    );
+    final pw = delPw.text;
+    delPw.dispose();
+    if (confirmed != true || !mounted) return;
+    try {
+      await widget.api.deleteAccount(_me.linked ? pw : null);
+    } on ApiException catch (e) {
+      if (mounted) toastErr(errorFa(e.code));
+      return;
+    } catch (_) {
+      if (mounted) toastErr(errorFa('network'));
+      return;
+    }
+    if (!mounted) return;
+    await _exitSession();
+  }
+
   Future<void> _logout() async {
     try {
       await widget.api.logout();
     } catch (_) {}
     if (!mounted) return;
+    await _exitSession();
+  }
+
+  Future<void> _exitSession() async {
     if (widget.onLoggedOut != null) {
       widget.onLoggedOut!.call();
       return;
@@ -419,6 +485,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             fontSize: 14,
             onPressed: _logout,
             child: Text(s('logout')),
+          ),
+          SizedBox(height: 8),
+          GameButton.red(
+            expand: true,
+            fontSize: 14,
+            onPressed: _deleteAccount,
+            child: Text(s('deleteAccount')),
           ),
         ],
       ),
