@@ -95,6 +95,12 @@ export interface GameState {
   tekUsed: boolean[]; // per seat: single-trump exchange already declared
   pendingExchange: { from: number; card: Card } | null;
   lastExchange: { from: number; to: number; trumpCard: Card; givenCard: Card } | null;
+  tekStage: "decide" | "exchange" | "announce" | null; // single-trump window at play start
+  tekEligible: boolean[]; // frozen at chooseTrump: non-hakem holding exactly 1 trump
+  tekDecisions: ("declare" | "pass" | null)[]; // per seat, private until declared
+  tekDeclared: number[]; // PUBLIC: seats who declared tek-kart (all 4 see this)
+  tekQueue: number[]; // declared seats still awaiting their exchange, in order
+  tekOutcome: "none" | "declared" | null; // closing announce flavour
 }
 
 export const partnerOf = (seat: number) => (seat + 2) % 4;
@@ -146,6 +152,12 @@ export function createGame(handsLength: 3 | 5 | 7, rng: Rng = secureInt): GameSt
     tekUsed: [false, false, false, false],
     pendingExchange: null,
     lastExchange: null,
+    tekStage: null,
+    tekEligible: [false, false, false, false],
+    tekDecisions: [null, null, null, null],
+    tekDeclared: [],
+    tekQueue: [],
+    tekOutcome: null,
   };
   startHand(st, rng);
   return st;
@@ -172,6 +184,12 @@ export function startHand(st: GameState, rng: Rng = secureInt) {
   st.tekUsed = [false, false, false, false];
   st.pendingExchange = null;
   st.lastExchange = null;
+  st.tekStage = null;
+  st.tekEligible = [false, false, false, false];
+  st.tekDecisions = [null, null, null, null];
+  st.tekDeclared = [];
+  st.tekQueue = [];
+  st.tekOutcome = null;
   st.seq++;
 }
 
@@ -181,10 +199,15 @@ export function startHand(st: GameState, rng: Rng = secureInt) {
 //    cards are all under 10 (ranks 2-9 only) may throw all 5 face-up
 //    draw 5 fresh ones (thrown cards are reshuffled into the stock).
 //    Repeatable while the fresh five are still all under 10.
-// 2) Tek-kart (single-trump exchange): a non-hakem holding exactly
-//    one trump, before playing their first card of the hand, may
-//    declare tek-kart: their sole trump goes to their partner, who
-//    gives back one card of the partner's choosing.
+// 2) Tek-kart (single-trump exchange): when the full hand is dealt
+//    (trump just chosen) a decision window opens. Every non-hakem
+//    holding exactly one trump privately decides DECLARE or PASS
+//    (window has a 10s driver deadline; expiry = pass). A DECLARE
+//    is PUBLIC — all four seats see who is tek. Afterwards each
+//    declarer's partner gives back one card of their choosing
+//    (10s each, weakest card auto-given on expiry), then a closing
+//    announce shows before the first trick. Play is gated until
+//    the window finishes.
 // ---------------------------------------------------------------------------
 // Redeal condition ("under ten"): EVERY card is worth less
 // than 10 — ranks 2-9 only, no 10/J/Q/K/A anywhere in the five.
@@ -211,21 +234,88 @@ export function redeal(st: GameState, seat: number, rng: Rng = secureInt): Card[
   return thrown;
 }
 
+/** Decision prompt is live for this seat right now: the window is
+ *  in its decide stage, the seat was eligible when the hand was
+ *  dealt (non-hakem, exactly one trump) and has not decided yet. */
 export function canTek(st: GameState, seat: number): boolean {
-  if (st.phase !== "play" || st.trump === null) return false;
-  if (seat === st.hakem) return false;
-  if (st.tekUsed?.[seat] || st.pendingExchange) return false;
-  const trumps = st.hands[seat].filter((c) => c.s === st.trump);
-  if (trumps.length !== 1) return false;
-  if (st.history.some((h) => h.seat === seat)) return false;
-  return true;
+  return (
+    st.tekStage === "decide" &&
+    !!st.tekEligible?.[seat] &&
+    st.tekDecisions?.[seat] == null
+  );
 }
 
-export function requestTek(st: GameState, seat: number) {
+/** Open the single-trump window (called by chooseTrump once the
+ *  full hands are dealt). With nobody eligible the window skips
+ *  straight to the closing announce. */
+function openTekWindow(st: GameState) {
+  st.tekDecisions = [null, null, null, null];
+  st.tekDeclared = [];
+  st.tekQueue = [];
+  st.tekOutcome = null;
+  st.tekEligible = [0, 1, 2, 3].map(
+    (seat) =>
+      seat !== st.hakem &&
+      st.trump !== null &&
+      st.hands[seat].filter((c) => c.s === st.trump).length === 1,
+  );
+  if (st.tekEligible.some(Boolean)) {
+    st.tekStage = "decide";
+  } else {
+    st.tekStage = "announce";
+    st.tekOutcome = "none";
+  }
+}
+
+/** Close the decision window: no declarations -> announce;
+ *  otherwise exchanges run in declaration order. */
+function closeTekDecide(st: GameState) {
+  if (!st.tekQueue.length) {
+    st.tekStage = "announce";
+    st.tekOutcome = "none";
+    return;
+  }
+  st.tekStage = "exchange";
+  startNextExchange(st);
+}
+
+/** Put the queue head's sole trump into pendingExchange, skipping
+ *  declarers whose trump has meanwhile moved (defensive — play is
+ *  gated during the window, so this should not happen). */
+function startNextExchange(st: GameState) {
+  while (st.tekQueue.length) {
+    const from = st.tekQueue[0];
+    const card = st.hands[from].find((c) => c.s === st.trump);
+    if (card) {
+      st.pendingExchange = { from, card };
+      return;
+    }
+    st.tekQueue.shift();
+  }
+  st.pendingExchange = null;
+  st.tekStage = "announce";
+  st.tekOutcome = "declared";
+}
+
+/** Record one eligible seat's window decision. The last decision
+ *  auto-closes the window into exchanges / announce. */
+export function tekDecide(st: GameState, seat: number, declare: boolean) {
   if (!canTek(st, seat)) throw new GameError("cannot_tek");
-  const card = st.hands[seat].find((c) => c.s === st.trump)!;
-  st.pendingExchange = { from: seat, card };
+  st.tekDecisions[seat] = declare ? "declare" : "pass";
+  if (declare) {
+    st.tekDeclared.push(seat);
+    st.tekQueue.push(seat);
+  }
   st.seq++;
+  const allDecided = [0, 1, 2, 3].every(
+    (s) => !st.tekEligible[s] || st.tekDecisions[s] !== null,
+  );
+  if (allDecided) closeTekDecide(st);
+}
+
+/** Declare tek-kart (a window decision to declare). */
+export function requestTek(st: GameState, seat: number) {
+  tekDecide(st, seat, true);
 }
 
 export function respondTek(st: GameState, seat: number, give: Card) {
@@ -246,14 +336,43 @@ export function respondTek(st: GameState, seat: number, give: Card) {
   st.tekUsed[from] = true;
   st.lastExchange = { from, to, trumpCard, givenCard };
   st.pendingExchange = null;
+  st.tekQueue = st.tekQueue.filter((s) => s !== from);
+  if (st.tekQueue.length) {
+    startNextExchange(st);
+  } else {
+    st.tekStage = "announce";
+    st.tekOutcome = "declared";
+  }
   st.seq++;
 }
 
-/** Drop a pending exchange without moving any cards (e.g. the
- *  declared trump was played before the partner responded). */
+/** Drop the pending exchange without moving any cards and move
+ *  the window on (next queued exchange, or the announce). */
 export function cancelTek(st: GameState) {
   if (!st.pendingExchange) return;
+  const from = st.pendingExchange.from;
   st.pendingExchange = null;
+  st.tekQueue = st.tekQueue.filter((s) => s !== from);
+  if (st.tekStage === "exchange") {
+    if (st.tekQueue.length) {
+      startNextExchange(st);
+    } else {
+      st.tekStage = "announce";
+      st.tekOutcome = "declared";
+    }
+  }
+  st.seq++;
+}
+
+/** End the closing announce banner; first-trick play may begin. */
+export function finishTekAnnounce(st: GameState) {
+  if (st.tekStage !== "announce") return;
+  st.tekStage = null;
+  st.tekOutcome = null;
+  st.tekEligible = [false, false, false, false];
+  st.tekDecisions = [null, null, null, null];
+  st.tekDeclared = [];
+  st.tekQueue = [];
   st.seq++;
 }
 
@@ -271,11 +390,13 @@ export function chooseTrump(st: GameState, seat: number, suit: Suit) {
   st.phase = "play";
   st.leader = st.hakem;
   st.turn = st.hakem;
+  openTekWindow(st);
   st.seq++;
 }
 
 export function legalCards(st: GameState, seat: number): Card[] {
   const hand = st.hands[seat];
+  if (st.tekStage) return [];
   if (st.phase !== "play" || st.turn !== seat) return [];
   if (st.trick.length === 0) return hand.slice();
   const lead = st.trick[0].card.s;
@@ -299,6 +420,7 @@ export function trickWinnerOf(trick: PlayedCard[], trump: Suit | null): number {
 
 export function playCard(st: GameState, seat: number, card: Card) {
   if (st.phase !== "play") throw new GameError("not_play_phase");
+  if (st.tekStage) throw new GameError("tek_window_open");
   if (st.turn !== seat) throw new GameError("not_your_turn");
   const idx = st.hands[seat].findIndex((c) => sameCard(c, card));
   if (idx < 0) throw new GameError("card_not_in_hand");
@@ -388,6 +510,9 @@ export interface PlayerView {
   lastExchange?: { from: number; to: number; trumpCard: Card | null; givenCard: Card | null } | null;
   canRedeal?: boolean;
   canTek?: boolean;
+  tekStage?: "decide" | "exchange" | "announce" | null;
+  tekDeclared?: number[]; // public declarations, in order
+  tekOutcome?: "none" | "declared" | null;
 }
 
 export function viewFor(st: GameState, seat: number): PlayerView {
@@ -433,5 +558,8 @@ export function viewFor(st: GameState, seat: number): PlayerView {
       : null,
     canRedeal: canRedeal(st, seat),
     canTek: canTek(st, seat),
+    tekStage: st.tekStage ?? null,
+    tekDeclared: st.tekDeclared ? [...st.tekDeclared] : [],
+    tekOutcome: st.tekStage === "announce" ? (st.tekOutcome ?? null) : null,
   };
 }

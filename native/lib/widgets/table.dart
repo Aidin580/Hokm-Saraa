@@ -78,6 +78,7 @@ class TableView extends StatefulWidget {
   final void Function(Suit) onTrump;
   final VoidCallback? onRedeal;
   final VoidCallback? onTek;
+  final VoidCallback? onTekPass;
   final void Function(Card)? onExchangeGive;
   final void Function(int seat) onProfile;
   final VoidCallback onMenu;
@@ -103,6 +104,7 @@ class TableView extends StatefulWidget {
     required this.onTrump,
     this.onRedeal,
     this.onTek,
+    this.onTekPass,
     this.onExchangeGive,
     required this.onProfile,
     required this.onMenu,
@@ -284,6 +286,7 @@ class _TableViewState extends State<TableView> {
         widget.startsInMs > 1500;
     final myTurn = !showReveal &&
         g.phase == Phase.play &&
+        g.tekStage == null &&
         g.turn == you &&
         !widget.seats[you].ai;
     final trumpPick = g.phase == Phase.trump &&
@@ -302,7 +305,9 @@ class _TableViewState extends State<TableView> {
         widget.onExchangeGive != null &&
         !widget.seats[you].ai;
     final showTekBtn = widget.onTek != null &&
+        widget.onTekPass != null &&
         g.phase == Phase.play &&
+        g.tekStage == 'decide' &&
         g.canTek &&
         !widget.seats[you].ai &&
         !showReveal;
@@ -318,7 +323,7 @@ class _TableViewState extends State<TableView> {
       // the acting seat changes.
       final turnKey = g.phase == Phase.trump
           ? 't${g.handNo}'
-          : '${g.handNo}-${g.trick.length}-${g.turn}';
+          : '${g.handNo}-${g.trick.length}-${g.turn}-${g.tekStage}';
       if (_localTurnKey != turnKey) {
         _localTurnKey = turnKey;
         _localTurnStart = _nowMs;
@@ -474,7 +479,9 @@ class _TableViewState extends State<TableView> {
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(8, 8, 8, 4),
                     child: _felt(context, f1: f1, f2: f2, tw: tw,
-                        turnSeat: turnSeat, frac: frac, showReveal: showReveal,
+                        turnSeat: turnSeat,
+                        frac: g.tekStage != null ? null : frac,
+                        showReveal: showReveal,
                         trumpPick: trumpPick, reduceFx: reduceFx),
                   ),
                 ),
@@ -628,23 +635,46 @@ class _TableViewState extends State<TableView> {
                       right: 0,
                       bottom: 6,
                       child: Center(
-                        child: GameButton.gold(
-                          onPressed: () {
-                            GameAudio.click();
-                            if (showRedealBtn) {
-                              widget.onRedeal!();
-                            } else {
-                              widget.onTek!();
-                            }
-                          },
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 20, vertical: 11),
-                          minHeight: 0,
-                          fontSize: 14,
-                          child: Text(showRedealBtn
-                              ? s('redeal_btn')
-                              : s('tek_btn')),
-                        ),
+                        child: showRedealBtn
+                            ? GameButton.gold(
+                                onPressed: () {
+                                  GameAudio.click();
+                                  widget.onRedeal!();
+                                },
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 20, vertical: 11),
+                                minHeight: 0,
+                                fontSize: 14,
+                                child: Text(s('redeal_btn')),
+                              )
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  GameButton.gold(
+                                    onPressed: () {
+                                      GameAudio.click();
+                                      widget.onTek!();
+                                    },
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 20, vertical: 11),
+                                    minHeight: 0,
+                                    fontSize: 14,
+                                    child: Text(s('tek_btn')),
+                                  ),
+                                  SizedBox(width: 10),
+                                  GameButton.ghost(
+                                    onPressed: () {
+                                      GameAudio.click();
+                                      widget.onTekPass!();
+                                    },
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 20, vertical: 11),
+                                    minHeight: 0,
+                                    fontSize: 14,
+                                    child: Text(s('tek_pass')),
+                                  ),
+                                ],
+                              ),
                       ),
                     ),
                     ],
@@ -1207,9 +1237,65 @@ class _TableViewState extends State<TableView> {
               ),
             ),
 
+          // tek window center banner (public to the whole table):
+          // the ask while deciding, the declarer's name once
+          // declared / exchanging, the closing line at announce.
+          if (g.tekStage != null)
+            Positioned(
+              left: 12,
+              right: 12,
+              top: fh * 0.36,
+              child: Center(child: _tekBanner(g, reduceFx)),
+            ),
+
         ],
       );
     });
+  }
+
+  Widget _tekBanner(PlayerView g, bool reduceFx) {
+    final String text;
+    if (g.tekStage == 'announce') {
+      text = g.tekOutcome == 'declared'
+          ? s('tek_banner_go')
+          : s('tek_banner_none');
+    } else if (g.tekStage == 'exchange' && g.pendingExchange != null) {
+      text = sf('tek_announce', [widget.seats[g.pendingExchange!.from].name]);
+    } else if (g.tekDeclared.isNotEmpty) {
+      text = sf('tek_announce', [widget.seats[g.tekDeclared.last].name]);
+    } else {
+      text = s('tek_banner_ask');
+    }
+    return TweenAnimationBuilder<double>(
+      key: ValueKey<String>(text),
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: reduceFx ? 1 : 320),
+      curve: Curves.easeOutBack,
+      builder: (_, t, child) => Opacity(
+        opacity: t.clamp(0.0, 1.0),
+        child: Transform.scale(scale: 0.75 + 0.25 * t, child: child),
+      ),
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xE63B2412),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: GameColors.gold, width: 1.6),
+          boxShadow: [
+            BoxShadow(
+                color: Color(0x80000000),
+                blurRadius: 18,
+                offset: Offset(0, 4)),
+          ],
+        ),
+        child: Text(text,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+                color: Colors.white)),
+      ),
+    );
   }
 
   Widget _waitingPill() {

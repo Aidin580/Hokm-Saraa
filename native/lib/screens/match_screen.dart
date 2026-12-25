@@ -57,6 +57,8 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
   late List<TableSeatInfo> _seats;
   Timer? _timer;
   DateTime _pauseUntil = DateTime.now();
+  DateTime? _tekStageAt; // when the current tek stage was entered (offline deadlines)
+  String? _tekStageKey;
   bool _finished = false;
   bool _leaving = false;
 
@@ -115,6 +117,13 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
     final now = DateTime.now();
     if (now.isBefore(_pauseUntil)) return;
     final s = _st;
+    final tekKey = s.tekStage == null
+        ? null
+        : '${s.handNo}|${s.tekStage}|${s.pendingExchange?.from}';
+    if (tekKey != _tekStageKey) {
+      _tekStageKey = tekKey;
+      _tekStageAt = now;
+    }
     try {
       if (s.phase == Phase.trickDone) {
         resolveTrick(s);
@@ -138,39 +147,58 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
           chooseTrump(s, s.hakem, aiTrump(s.hands[s.hakem], widget.level));
           _pauseUntil = now.add(Duration(milliseconds: 1800));
         }
-      } else if (s.pendingExchange != null) {
-        // Tek-kart in flight: the bot partner answers right after
-        // the pause; a stale declaration (the trump was played
-        // meanwhile) is dropped without moving any cards.
-        final p = s.pendingExchange!;
-        final partner = (p.from + 2) % 4;
-        final stillValid = s.phase == Phase.play &&
-            s.hands[p.from].any((c) => sameCard(c, p.card!));
-        if (!stillValid || partner == 0) {
-          cancelTek(s);
+      } else if (s.tekStage != null) {
+        // Single-trump window: bots decide in turn; the human gets
+        // the full 10s to tap DECLARE/PASS (auto-pass on expiry),
+        // the partner gets 10s to give a card (auto-weakest on
+        // expiry), then the closing announce holds ~3s.
+        if (s.tekStage == 'decide') {
+          var acted = false;
+          for (final seat in [1, 2, 3]) {
+            if (canTek(s, seat)) {
+              tekDecide(s, seat, aiTekWants(widget.level));
+              _pauseUntil = now.add(Duration(milliseconds: _aiPause(900)));
+              acted = true;
+              break;
+            }
+          }
+          if (!acted) {
+            if (canTek(s, 0) &&
+                _tekStageAt != null &&
+                now.difference(_tekStageAt!).inSeconds >= 10) {
+              tekDecide(s, 0, false);
+              _pauseUntil = now.add(Duration(milliseconds: 600));
+            } else {
+              return;
+            }
+          }
+        } else if (s.tekStage == 'exchange') {
+          final p = s.pendingExchange!;
+          final partner = (p.from + 2) % 4;
+          if (partner != 0) {
+            final give = aiTekCard(viewFor(s, partner), widget.level);
+            respondTek(s, partner, give);
+            _pauseUntil = now.add(Duration(milliseconds: _aiPause(1200)));
+          } else if (_tekStageAt != null &&
+              now.difference(_tekStageAt!).inSeconds >= 10) {
+            final give = aiTekCard(viewFor(s, 0), widget.level);
+            respondTek(s, 0, give);
+            _pauseUntil = now.add(Duration(milliseconds: 800));
+          } else {
+            return;
+          }
         } else {
-          final give = aiTekCard(viewFor(s, partner), widget.level);
-          respondTek(s, partner, give);
-          _pauseUntil = now.add(Duration(milliseconds: _aiPause(1200)));
-        }
-      } else if (s.phase == Phase.play) {
-        // Bot tek-kart declarations between the two bot partners
-        // (seats 1 & 3). Seat 2 never targets the human; exchanges
-        // with the player are always player-initiated.
-        var declared = false;
-        for (final seat in [1, 3]) {
-          if (canTek(s, seat) && aiTekWants(widget.level)) {
-            requestTek(s, seat);
-            _pauseUntil = now.add(Duration(milliseconds: 1400));
-            declared = true;
-            break;
+          // announce
+          if (_tekStageAt != null &&
+              now.difference(_tekStageAt!).inMilliseconds >= 2800) {
+            finishTekAnnounce(s);
+            _pauseUntil = now.add(Duration(milliseconds: 600));
+          } else {
+            return;
           }
         }
-        if (declared) {
-          // fall through to setState below
-        } else if (s.turn == 0 || s.turn == -1) {
-          return;
-        } else {
+      } else if (s.phase == Phase.play) {
+        if (s.turn == 0 || s.turn == -1) return;
         final botCard = aiPlay(viewFor(s, s.turn), widget.level);
         playCard(s, s.turn, botCard);
         // Cooldown between plays so cards never land
@@ -180,7 +208,6 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
             milliseconds: _aiPause(s.phase == Phase.trickDone
                 ? 1700
                 : (botCard.s == s.trump ? 1150 : 950))));
-        }
       } else {
         return;
       }
@@ -193,7 +220,7 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
   void _playCard(Card c) {
     if (_finished) return;
     final s = _st;
-    if (s.phase != Phase.play || s.turn != 0) return;
+    if (s.phase != Phase.play || s.turn != 0 || s.tekStage != null) return;
     try {
       playCard(s, 0, c);
     } catch (_) {
@@ -235,11 +262,23 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
     if (_finished) return;
     final s = _st;
     try {
-      requestTek(s, 0);
+      tekDecide(s, 0, true);
     } catch (_) {
       return;
     }
     _pauseUntil = DateTime.now().add(Duration(milliseconds: 1500));
+    setState(() {});
+  }
+
+  void _tekPass() {
+    if (_finished) return;
+    final s = _st;
+    try {
+      tekDecide(s, 0, false);
+    } catch (_) {
+      return;
+    }
+    _pauseUntil = DateTime.now().add(Duration(milliseconds: 700));
     setState(() {});
   }
 
@@ -328,6 +367,7 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
               onTrump: _chooseTrump,
               onRedeal: _redeal,
               onTek: _tek,
+              onTekPass: _tekPass,
               onExchangeGive: _tekGive,
               onProfile: (seat) {
                 if (seat == 0) widget.onProfileSelf?.call();

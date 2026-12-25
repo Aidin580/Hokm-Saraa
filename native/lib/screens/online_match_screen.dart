@@ -445,6 +445,9 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
       lastExchange: lastOf(j['lastExchange']),
       canRedeal: j['canRedeal'] == true,
       canTek: j['canTek'] == true,
+      tekStage: j['tekStage'] as String?,
+      tekDeclared: _ints(j['tekDeclared']),
+      tekOutcome: j['tekOutcome'] as String?,
     );
   }
 
@@ -513,6 +516,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
                   onTrump: (s) => _act({'type': 'trump', 'suit': s.letter}),
                   onRedeal: () => _act({'type': 'redeal'}),
                   onTek: () => _act({'type': 'tek'}),
+                  onTekPass: () => _act({'type': 'tek_pass'}),
                   onExchangeGive: (c) =>
                       _act({'type': 'tek_give', 'card': (c as dynamic).id}),
                   onProfile: (seat) {
