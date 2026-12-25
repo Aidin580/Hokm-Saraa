@@ -334,7 +334,8 @@ class CardFace extends StatelessWidget {
 
   /// Standard pip arrangements for ranks 2-10 (x, y fractions of the
   /// card; third = bottom-half pips rotated 180 degrees).
-  Widget _pipGrid(int r, Suit suit, Color color, double w, double h) {
+  Widget _pipGrid(int r, Suit suit, Color color, double w, double h,
+      {bool inPanel = false}) {
     const layouts = <int, List<(double, double, bool)>>{
       2: [(0.5, 0.20, false), (0.5, 0.80, true)],
       3: [(0.5, 0.20, false), (0.5, 0.50, false), (0.5, 0.80, true)],
@@ -384,21 +385,53 @@ class CardFace extends StatelessWidget {
       <= 8 => w * 0.22,
       _ => w * 0.20,
     };
+    // Shah plate: numbered pips live ONLY inside the cream center
+    // panel of the artwork (measured on the plate: x .195-.820,
+    // y .173-.819 of the card; inset a safety margin here).
+    // Layout centers are remapped into that panel (inset by half a
+    // pip) instead of spanning the full card, and rank 3 — the only
+    // layout that would touch inside the shorter panel — uses a
+    // slightly smaller pip. Verified by measurement: with this
+    // remap every rank's pips stay inside the panel and clear of
+    // each other. Other themes keep the full-card layout untouched.
+    final effPs = inPanel && r == 3 ? w * 0.30 : ps;
+    final glyph = effPs * 0.95;
+    final lay = layouts[r]!;
+    var fxMin = lay.first.$1, fxMax = lay.first.$1;
+    var fyMin = lay.first.$2, fyMax = lay.first.$2;
+    for (final e in lay) {
+      if (e.$1 < fxMin) fxMin = e.$1;
+      if (e.$1 > fxMax) fxMax = e.$1;
+      if (e.$2 < fyMin) fyMin = e.$2;
+      if (e.$2 > fyMax) fyMax = e.$2;
+    }
+    Offset pipCenter(double fx, double fy) {
+      if (!inPanel) return Offset(fx * w, fy * h);
+      const pL = 0.20, pR = 0.815, pT = 0.18, pB = 0.815;
+      final nx = fxMax == fxMin ? 0.5 : (fx - fxMin) / (fxMax - fxMin);
+      final ny = fyMax == fyMin ? 0.5 : (fy - fyMin) / (fyMax - fyMin);
+      final xLo = pL * w + w * 0.012 + glyph / 2;
+      final xHi = pR * w - w * 0.012 - glyph / 2;
+      final yLo = pT * h + h * 0.010 + glyph / 2;
+      final yHi = pB * h - h * 0.010 - glyph / 2;
+      return Offset(xLo + nx * (xHi - xLo), yLo + ny * (yHi - yLo));
+    }
+
     return SizedBox(
       width: w,
       height: h,
       child: Stack(
         children: [
-          for (final (fx, fy, flip) in layouts[r]!)
+          for (final (fx, fy, flip) in lay)
             Positioned(
-              left: fx * w - ps / 2,
-              top: fy * h - ps / 2,
-              width: ps,
-              height: ps,
+              left: pipCenter(fx, fy).dx - effPs / 2,
+              top: pipCenter(fx, fy).dy - effPs / 2,
+              width: effPs,
+              height: effPs,
               child: Transform.rotate(
                 angle: flip ? 3.14159 : 0,
                 child: Center(
-                  child: _SuitShape(suit, ps * 0.95, color),
+                  child: _SuitShape(suit, glyph, color),
                 ),
               ),
             ),
@@ -541,7 +574,8 @@ class CardFace extends StatelessWidget {
     } else if (card.r == 14) {
       center = _SuitShape(card.s, w * 0.5, color);
     } else {
-      center = _pipGrid(card.r, card.s, color, w, h);
+      center = _pipGrid(card.r, card.s, color, w, h,
+          inPanel: themeId == 'cb_shah');
     }
 
     Widget body = Container(
