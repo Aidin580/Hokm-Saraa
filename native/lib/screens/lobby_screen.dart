@@ -102,6 +102,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
   int _mySeat = -1;
   int _skew = 0;
   bool _navigated = false;
+  bool _loading = false;
   Timer? _poll;
   Timer? _tick;
   int _nowMs = DateTime.now().millisecondsSinceEpoch;
@@ -149,7 +150,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
   }
 
   Future<void> _load() async {
-    if (_navigated) return;
+    if (_navigated || _loading) return;
+    _loading = true;
     try {
       final r = await widget.api.lobbyState();
       if (!mounted || _navigated) return;
@@ -186,6 +188,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
       });
     } catch (_) {
       // retry next poll
+    } finally {
+      _loading = false;
     }
   }
 

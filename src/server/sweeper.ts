@@ -48,11 +48,15 @@ export async function maybeSweep() {
     await ensureSeed();
     await sweepDueMatches();
     await sweepLobbies();
-    if (now - lastLazySettle > 60000) {
-      lastLazySettle = now;
-      await settleLeaderboards();
-    }
   } catch (e) {
     console.error("lazy sweep error", (e as Error).message);
+  }
+  // Leaderboard settlement is idempotent and stamp-guarded, so it
+  // runs unawaited: awaited, it used to tax the first poll of every
+  // fresh serverless instance before the response could go out.
+  if (now - lastLazySettle > 60000) {
+    lastLazySettle = now;
+    void settleLeaderboards().catch((e) =>
+      console.error("leaderboard settle error", (e as Error).message));
   }
 }

@@ -49,8 +49,10 @@ class ApiClient {
 
   /// Two independent network stacks, tried in order per request:
   ///
-  /// 1. Cronet — Chrome's own engine (TLS fingerprint, HTTP/2, QUIC,
-  ///    happy-eyeballs). Browsers reach `*.vercel.app` fine from
+  /// 1. Cronet — Chrome's own engine (TLS fingerprint, HTTP/2;
+  ///    QUIC deliberately OFF — UDP handshakes hang for tens of
+  ///    seconds on filtered/throttled networks, which stalled
+  ///    every request). Browsers reach `*.vercel.app` fine from
   ///    Iranian networks while dart:io gets reset/timeout, because
   ///    DPI heuristics key on ClientHello fingerprints; Cronet
   ///    sends Chrome's.
@@ -66,7 +68,7 @@ class ApiClient {
       final engine = CronetEngine.build(
         cacheMode: CacheMode.memory,
         cacheMaxSize: 1024 * 1024,
-        enableQuic: true,
+        enableQuic: false,
         enableHttp2: true,
       );
       clients.add(CronetClient.fromCronetEngine(engine, closeEngine: false));
@@ -78,11 +80,14 @@ class ApiClient {
     return clients;
   }
 
-  /// Runs [op] against each stack until one returns a response
-  /// (any HTTP status counts as success — server errors are handled
-  /// by [_decode]). Network failures fall through to the next stack;
-  /// if all fail, throws ApiException(0, ...) carrying the last
-  /// underlying error so the boot screen shows the real cause.
+  /// Races [op] across all stacks IN PARALLEL — the first response
+  /// wins (any HTTP status counts as success; server errors are
+  /// handled by [_decode]). Sequential trying was the "everything
+  /// takes minutes" bug: a hanging stack (Cronet handshake on a
+  /// filtered network) ate the whole timeout before the healthy
+  /// stack even started, per request. Only if every stack fails
+  /// does this throw ApiException(0, ...) with the last error, so
+  /// the boot screen shows the real cause.
   Future<http.Response> _send(
       Future<http.Response> Function(http.Client client) op,
       String label,
@@ -90,16 +95,29 @@ class ApiClient {
     final perTry = timeout > Duration(seconds: 25)
         ? Duration(seconds: 25)
         : timeout;
-    Object? lastError;
-    for (final client in _clients) {
+    if (_clients.length == 1) {
       try {
-        return await op(client).timeout(perTry);
+        return await op(_clients.single).timeout(perTry);
       } catch (e) {
-        lastError = e;
-        ErrorStore.report('$label via ${client.runtimeType} failed: $e');
+        ErrorStore.report('$label failed: $e');
+        throw ApiException(0, 'network', {'detail': '$e'});
       }
     }
-    throw ApiException(0, 'network', {'detail': '$lastError'});
+    final completer = Completer<http.Response>();
+    var failures = 0;
+    for (final client in _clients) {
+      op(client).timeout(perTry).then((res) {
+        if (!completer.isCompleted) completer.complete(res);
+      }).catchError((Object e) {
+        failures++;
+        if (failures == _clients.length && !completer.isCompleted) {
+          ErrorStore.report('$label failed on all stacks: $e');
+          completer.completeError(
+              ApiException(0, 'network', {'detail': '$e'}));
+        }
+      });
+    }
+    return completer.future;
   }
 
   static String _trimSlash(String url) {
@@ -247,7 +265,7 @@ class ApiClient {
               if (etag != null && etag.isNotEmpty) 'if-none-match': etag,
             }),
         'GET /api/match/$matchId',
-        const Duration(seconds: 6));
+        const Duration(seconds: 10));
     final fresh = res.headers['etag'];
     if (res.statusCode == 304) {
       return (data: null, etag: fresh ?? etag);
