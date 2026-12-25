@@ -372,14 +372,14 @@ async function mutate<T>(
 export const sweepMatch = (id: number) => mutate(id, () => null);
 
 export async function sweepDueMatches() {
-  // Oldest-due first: without an order the LIMIT 50 can starve the
+  // Oldest-due first: without an order the LIMIT 10 can starve the
   // same tail of matches behind a backlog of due rows.
   const due = await db
     .select({ id: matches.id })
     .from(matches)
     .where(and(eq(matches.status, "running"), lte(matches.nextWake, Date.now())))
     .orderBy(matches.nextWake)
-    .limit(50);
+    .limit(10);
   for (const d of due) {
     try {
       await sweepMatch(d.id);
