@@ -178,22 +178,24 @@ export function startHand(st: GameState, rng: Rng = secureInt) {
 // ---------------------------------------------------------------------------
 // House abilities
 // 1) Hakem redeal ("بریز"): during trump selection, a hakem whose 5
-//    cards contain no 10 may throw all 5 face-up onto the table and
+//    cards are all under 10 (ranks 2-9 only) may throw all 5 face-up
 //    draw 5 fresh ones (thrown cards are reshuffled into the stock).
-//    Repeatable while no 10 shows up.
+//    Repeatable while the fresh five are still all under 10.
 // 2) Tek-kart (single-trump exchange): a non-hakem holding exactly
 //    one trump, before playing their first card of the hand, may
 //    declare tek-kart: their sole trump goes to their partner, who
 //    gives back one card of the partner's choosing.
 // ---------------------------------------------------------------------------
-export const hasTen = (hand: Card[]) => hand.some((c) => c.r === 10);
+// Redeal condition ("under ten"): EVERY card is worth less
+// than 10 — ranks 2-9 only, no 10/J/Q/K/A anywhere in the five.
+export const allUnderTen = (hand: Card[]) => hand.every((c) => c.r < 10);
 
 export function canRedeal(st: GameState, seat: number): boolean {
   return (
     st.phase === "trump" &&
     seat === st.hakem &&
     st.hands[seat].length === 5 &&
-    !hasTen(st.hands[seat])
+    allUnderTen(st.hands[seat])
   );
 }
 
