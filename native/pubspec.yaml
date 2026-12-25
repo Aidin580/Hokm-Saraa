@@ -15,6 +15,7 @@ dependencies:
   cronet_http: ^1.0.0
   shared_preferences: ^2.3.2
   video_player: ^2.9.2
+  connectivity_plus: ^6.0.0
   audioplayers: ^6.1.0
   # Tapsell Plus — the publisher panel at app.tapsell.ir (the same
   # panel as the old «مغزی» app; its app key/zones are Plus ones).
