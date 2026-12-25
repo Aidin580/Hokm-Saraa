@@ -341,7 +341,7 @@ async function mutate<T>(
   fn: (ctx: { m: MatchData; row: Row; beats: Beats; now: number; tx: Tx; cfg: AppConfig; ev: Ev[] }) => Promise<T> | T
 ): Promise<T> {
   const cfg = await getConfig();
-  return db.transaction(async (tx) => {
+  const pending = await db.transaction(async (tx) => {
     const [row] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
     if (!row) throw new HttpError(404, "no_match");
     const m = row.state as unknown as MatchData;
@@ -349,6 +349,7 @@ async function mutate<T>(
     const beats = row.beats as Beats;
     const ev: Ev[] = [];
     let out!: T;
+    let settleDue = false;
     if (row.status === "running") {
       const now = Date.now();
       const level = cfg.botLevel as Level;
@@ -356,17 +357,47 @@ async function mutate<T>(
       restoreControl(m, beats);
       out = await fn({ m, row, beats, now, tx, cfg, ev });
       advance(m, beats, now, level, ev);
-      if (m.game.phase === "matchDone" && !row.settled) await settle(tx, row, m, cfg);
+      settleDue = m.game.phase === "matchDone" && !row.settled;
       await tx
         .update(matches)
-        .set({ state: m as never, nextWake: computeWake(m, beats) })
+        .set({
+          state: m as never,
+          // An unsettled finish retries settlement in 30s (below)
+          // instead of sleeping forever at computeWake's matchDone
+          // horizon (9e15).
+          nextWake: settleDue ? now + 30000 : computeWake(m, beats, now),
+        })
         .where(eq(matches.id, matchId));
-      if (ev.length) await tx.insert(gameEvents).values(ev.map((e) => ({ matchId, seq: e.seq, type: e.type, data: e.data as never })));
+      if (ev.length)
+        await tx
+          .insert(gameEvents)
+          .values(ev.map((e) => ({ matchId, seq: e.seq, type: e.type, data: e.data as never })))
+          .onConflictDoNothing();
     } else {
       out = await fn({ m, row, beats, now: Date.now(), tx, cfg, ev });
     }
-    return out;
+    return { out, settleDue };
   });
+  if (pending.settleDue) {
+    // Settlement runs in its OWN transaction after the endgame
+    // state is safely persisted: a settle-side failure (constraint,
+    // schema drift, transient DB error) must never roll the match
+    // back into a frozen trickDone state. The 30s nextWake above
+    // makes the sweep retry until it lands; coin/xp idempotency
+    // keys make retries safe against double payment.
+    try {
+      await db.transaction(async (tx) => {
+        const [row] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
+        if (!row || row.settled) return;
+        const m = row.state as unknown as MatchData;
+        if (m.game.phase !== "matchDone") return;
+        await settle(tx, row, m, cfg);
+      });
+    } catch (e) {
+      console.error("settle failed match", matchId, e);
+    }
+  }
+  return pending.out;
 }
 
 export const sweepMatch = (id: number) => mutate(id, () => null);
