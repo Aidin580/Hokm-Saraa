@@ -86,7 +86,7 @@ export function Lobby() {
       <div className="mt-4 grid gap-3">
         {!lb.isPublic && mine && <button className={`btn ${mine.ready ? "btn-ghost" : "btn-green"}`} onClick={() => act({ action: "ready", ready: !mine.ready })}>{mine.ready ? t("notReady") : t("ready")}</button>}
         {lb.isHost && !lb.searchUntil && <button className="btn btn-gold" disabled={!allReady} onClick={() => act({ action: "start" })}>{lb.members.length === 4 ? t("startMatch") : `${t("startMatch")} (${t("fillAI")})`}</button>}
-        <button className="btn btn-ghost" onClick={async () => { try { setFriends((await api<{ friends: Friend[] }>("/api/friends")).friends); setInvite(true); } catch (e) { toast(err(e), "err"); } }}>✉️ {t("inviteById")}</button>
+        {!lb.isPublic && <button className="btn btn-ghost" onClick={async () => { try { setFriends((await api<{ friends: Friend[] }>("/api/friends")).friends); setInvite(true); } catch (e) { toast(err(e), "err"); } }}>✉️ {t("inviteById")}</button>}
       </div>
       {invite && (
         <Modal title={t("inviteById")} onClose={() => setInvite(false)}>
