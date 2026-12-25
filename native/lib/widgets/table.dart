@@ -2303,11 +2303,10 @@ class _HandDoneBannerState extends State<_HandDoneBanner>
   Widget build(BuildContext context) {
     LangScope.of(context);
     final won = widget.hr.winnerTeam == widget.myTeam;
-    final teamName = won ? s('us') : s('them');
     final a = widget.hr.tricks[widget.hr.winnerTeam];
     final b = widget.hr.tricks[1 - widget.hr.winnerTeam];
     final details =
-        '${sf('hand_won', [faNum(widget.hr.handNo), teamName, faNum(a), faNum(b)])}'
+        '${sf(won ? 'hand_detail_won' : 'hand_detail_lost', [faNum(widget.hr.handNo), faNum(a), faNum(b)])}'
         ' • ${widget.hr.hakemTeamWon ? s('hakemStays') : s('hakemPasses')}';
     final ribbon = Stack(
       clipBehavior: Clip.none,
