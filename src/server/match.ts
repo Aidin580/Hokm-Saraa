@@ -403,14 +403,16 @@ async function mutate<T>(
 export const sweepMatch = (id: number) => mutate(id, () => null);
 
 export async function sweepDueMatches() {
-  // Oldest-due first: without an order the LIMIT 10 can starve the
-  // same tail of matches behind a backlog of due rows.
+  // Oldest-due first: without an order the LIMIT can starve the
+  // same tail of matches behind a backlog of due rows. The cap
+  // comfortably exceeds what one sweep pass can owe at the
+  // external cron's cadence, so a single pass drains the queue.
   const due = await db
     .select({ id: matches.id })
     .from(matches)
     .where(and(eq(matches.status, "running"), lte(matches.nextWake, Date.now())))
     .orderBy(matches.nextWake)
-    .limit(10);
+    .limit(30);
   for (const d of due) {
     try {
       await sweepMatch(d.id);

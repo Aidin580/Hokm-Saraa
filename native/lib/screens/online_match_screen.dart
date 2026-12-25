@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart' hide Card;
 
 import '../core/api_client.dart';
@@ -44,7 +45,8 @@ class OnlineMatchScreen extends StatefulWidget {
   State<OnlineMatchScreen> createState() => _OnlineMatchScreenState();
 }
 
-class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
+class _OnlineMatchScreenState extends State<OnlineMatchScreen>
+    with WidgetsBindingObserver {
   Map<String, dynamic>? _view;
   PlayerView? _game;
   List<TableSeatInfo> _seats = const [];
@@ -81,6 +83,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   Timer? _nowTimer;
   Timer? _finishTimer;
   Timer? _retryTimer;
+  StreamSubscription<List<ConnectivityResult>>? _connSub;
   int _nowMs = DateTime.now().millisecondsSinceEpoch;
   final _rng = Random();
 
@@ -90,6 +93,16 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Network-regain listener: the moment connectivity comes back
+    // (Wi-Fi↔data handover etc.), poll immediately instead of
+    // waiting for the next 1s tick through the retry chain.
+    _connSub = Connectivity().onConnectivityChanged.listen((results) {
+      if (!mounted) return;
+      if (results.any((r) => r != ConnectivityResult.none)) {
+        unawaited(_load());
+      }
+    });
     _lastOkMs = DateTime.now().millisecondsSinceEpoch;
     _restoreSnapshot();
     _load();
@@ -115,7 +128,16 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Back in the foreground after a background dip: resync right
+    // away (the OS may have throttled the periodic poll).
+    if (state == AppLifecycleState.resumed) unawaited(_load());
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _connSub?.cancel();
     _poll?.cancel();
     _nowTimer?.cancel();
     _finishTimer?.cancel();
