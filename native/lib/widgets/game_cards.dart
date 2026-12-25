@@ -413,10 +413,14 @@ class CardFace extends StatelessWidget {
     final color = red ? Color(0xFFC3202B) : Color(0xFF111111);
     final rank = _rankLabel(card.r);
     final themeItem = themeId == null ? null : shopItemById[themeId];
-    // cb_classic is the plain default deck every new player starts
-    // with: no plate artwork and no accent tint/border — just a
-    // clean white front until a card theme is bought/equipped.
+    // cb_classic is the default deck every new player starts with.
+    // Its faces are the real classic deck artwork (full 52-card
+    // set under assets/cards/classic/, from the public-domain
+    // vector-playing-cards deck) — no accent tint/border. A
+    // bought/equipped theme keeps the programmatic face over its
+    // designed front plate instead.
     final isPlainDefault = themeId == 'cb_classic';
+    final useClassicArt = themeId == null || isPlainDefault;
     final acc = themeItem == null || isPlainDefault
         ? null
         : parseHex(themeItem.accent);
@@ -506,8 +510,9 @@ class CardFace extends StatelessWidget {
       child: Stack(
         children: [
           // Designed front plate per card theme (border art matching
-          // the back); pips/corners render on top. The plain default
-          // theme (cb_classic) intentionally has no plate.
+          // the back); pips/corners render on top. The default
+          // classic theme has no plate — it uses the real deck
+          // artwork layer below instead.
           if (themeItem != null && !isPlainDefault)
             Positioned.fill(
               child: ClipRRect(
@@ -519,17 +524,34 @@ class CardFace extends StatelessWidget {
                 ),
               ),
             ),
-          PositionedDirectional(
-            top: h * 0.04,
-            start: w * 0.08,
-            child: corner(),
-          ),
-          PositionedDirectional(
-            bottom: h * 0.04,
-            end: w * 0.08,
-            child: Transform.rotate(angle: 3.14159, child: corner()),
-          ),
-          Center(child: center),
+          // Classic deck faces: the full illustrated card artwork
+          // (jokers excluded — Hokm never deals them). Contain over
+          // the white gradient so the card's own border stays whole.
+          if (useClassicArt)
+            Positioned.fill(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: Image.asset(
+                  'assets/cards/classic/${card.id}.webp',
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          if (!useClassicArt)
+            PositionedDirectional(
+              top: h * 0.04,
+              start: w * 0.08,
+              child: corner(),
+            ),
+          if (!useClassicArt)
+            PositionedDirectional(
+              bottom: h * 0.04,
+              end: w * 0.08,
+              child: Transform.rotate(angle: 3.14159, child: corner()),
+            ),
+          if (!useClassicArt) Center(child: center),
         ],
       ),
     );

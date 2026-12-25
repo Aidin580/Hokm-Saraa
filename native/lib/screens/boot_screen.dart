@@ -77,6 +77,14 @@ class _BootScreenState extends State<BootScreen> {
       for (final a in assets) {
         precacheImage(AssetImage(a), context);
       }
+      // Classic deck faces (52): decode during the splash so the
+      // first hand fans in without hitches.
+      for (final su in ['S', 'H', 'D', 'C']) {
+        for (var r = 2; r <= 14; r++) {
+          precacheImage(
+              AssetImage('assets/cards/classic/$su$r.webp'), context);
+        }
+      }
       // Bg precached at the exact resize GameBackground displays
       // with (bgCacheWidth). A plain precache misses that cache
       // key, so the resized variant would decode — and hitch —
