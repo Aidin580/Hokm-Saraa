@@ -22,29 +22,42 @@ class GameBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cw = bgCacheWidth(context);
+    // RepaintBoundary: the backdrop rasterizes ONCE at its final
+    // size and is composited as a texture during route/page
+    // animations — without it every transition frame resamples
+    // the photo at fractional offsets (the crawling static-noise
+    // seen on the login page entrance).
     return Stack(
       fit: StackFit.expand,
       children: [
-        Image.asset(
-          'assets/art/bg-coffeehouse.jpg',
-          fit: BoxFit.cover,
-          cacheWidth: cw,
-          filterQuality: FilterQuality.high,
-          gaplessPlayback: true,
-          errorBuilder: (_, __, ___) => const ColoredBox(color: GameColors.bg),
-        ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color.fromRGBO(18, 9, 4, (dim - 0.2).clamp(0.0, 1.0)),
-                Color.fromRGBO(18, 9, 4, (dim - 0.05).clamp(0.0, 1.0)),
-                Color.fromRGBO(18, 9, 4, (dim + 0.2).clamp(0.0, 1.0)),
-              ],
-              stops: const [0, 0.55, 1],
-            ),
+        RepaintBoundary(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset(
+                'assets/art/bg-coffeehouse.jpg',
+                fit: BoxFit.cover,
+                cacheWidth: cw,
+                filterQuality: FilterQuality.high,
+                gaplessPlayback: true,
+                errorBuilder: (_, __, ___) =>
+                    const ColoredBox(color: GameColors.bg),
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color.fromRGBO(18, 9, 4, (dim - 0.2).clamp(0.0, 1.0)),
+                      Color.fromRGBO(18, 9, 4, (dim - 0.05).clamp(0.0, 1.0)),
+                      Color.fromRGBO(18, 9, 4, (dim + 0.2).clamp(0.0, 1.0)),
+                    ],
+                    stops: const [0, 0.55, 1],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         child,
