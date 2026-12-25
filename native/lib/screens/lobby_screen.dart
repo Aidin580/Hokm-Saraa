@@ -103,6 +103,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
   int _skew = 0;
   bool _navigated = false;
   bool _loading = false;
+  int _loadFails = 0;
   Timer? _poll;
   Timer? _tick;
   int _nowMs = DateTime.now().millisecondsSinceEpoch;
@@ -178,6 +179,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
         _hostPublicId = (m['hostPublicId'] as num?)?.toInt();
         _searchUntil = (m['searchUntil'] as num?)?.toInt();
         _mySeat = (m['mySeat'] as num?)?.toInt() ?? -1;
+        _loadFails = 0;
         if (serverNow != null) {
           _skew = serverNow - DateTime.now().millisecondsSinceEpoch;
         }
@@ -187,7 +189,9 @@ class _LobbyScreenState extends State<LobbyScreen> {
         ];
       });
     } catch (_) {
-      // retry next poll
+      // retry next poll; after repeated failures the bare spinner
+      // gives way to an explicit error + retry (never spin forever)
+      if (mounted) setState(() => _loadFails++);
     } finally {
       _loading = false;
     }
@@ -302,7 +306,26 @@ class _LobbyScreenState extends State<LobbyScreen> {
     LangScope.of(context);
     if (_lobby == null) {
       return GameBackground(
-        child: Center(child: GameSpinner()),
+        child: Center(
+          child: _loadFails >= 2
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(errorFa('network'),
+                        style: TextStyle(
+                            color: Colors.redAccent, fontSize: 13)),
+                    SizedBox(height: 14),
+                    GameButton(
+                      onPressed: () {
+                        _loadFails = 0;
+                        _load();
+                      },
+                      child: Text(s('retry')),
+                    ),
+                  ],
+                )
+              : GameSpinner(),
+        ),
       );
     }
     final mine = _members.where((m) => m.seat == _mySeat).toList();

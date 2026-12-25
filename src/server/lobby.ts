@@ -23,7 +23,20 @@ async function assertCanEnter(tx: Tx, userId: number, fee: number) {
   if (!u) throw new HttpError(404, "no_user");
   if (u.activeMatchId) throw new HttpError(409, "in_match", { matchId: u.activeMatchId });
   const m = await tx.select().from(lobbyMembers).where(eq(lobbyMembers.userId, userId)).limit(1);
-  if (m.length) throw new HttpError(409, "in_lobby");
+  if (m.length) {
+    // Stale membership (lobby already started/closed, or gone):
+    // clean it up and let the user in instead of trapping them in
+    // a 409 loop against a dead lobby.
+    const [lb] = await tx
+      .select({ status: lobbies.status })
+      .from(lobbies)
+      .where(eq(lobbies.id, m[0].lobbyId));
+    if (!lb || lb.status !== "open") {
+      await tx.delete(lobbyMembers).where(eq(lobbyMembers.userId, userId));
+    } else {
+      throw new HttpError(409, "in_lobby");
+    }
+  }
   if (u.coins < fee) throw new HttpError(402, "insufficient_coins", { fee });
   await tx.update(users).set({ lastSeenAt: new Date() }).where(eq(users.id, userId));
 }
@@ -158,7 +171,7 @@ export async function lobbyAction(user: User, body: Record<string, unknown>) {
         const cand = await tx.execute(
           sql`select l.id from lobbies l where l.status='open' and l.is_public and l.search_until is not null and l.length=${len}
               and (select count(*) from lobby_members m where m.lobby_id=l.id) < 4
-              order by l.created_at limit 1 for update of l`
+              order by (l.search_until <= ${Date.now()}), l.created_at limit 1 for update of l`
         );
         let lobbyId: number;
         if (cand.rows.length) lobbyId = (cand.rows[0] as { id: number }).id;

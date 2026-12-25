@@ -80,44 +80,56 @@ class ApiClient {
     return clients;
   }
 
-  /// Races [op] across all stacks IN PARALLEL — the first response
-  /// wins (any HTTP status counts as success; server errors are
-  /// handled by [_decode]). Sequential trying was the "everything
-  /// takes minutes" bug: a hanging stack (Cronet handshake on a
-  /// filtered network) ate the whole timeout before the healthy
-  /// stack even started, per request. Only if every stack fails
-  /// does this throw ApiException(0, ...) with the last error, so
-  /// the boot screen shows the real cause.
+  /// Sends [op] via the network stacks. [parallelRace] (reads/GETs
+  /// only): all stacks fire at once, first response wins — a
+  /// hanging stack can't stall the request. Mutations (POST/PATCH,
+  /// the default) run SEQUENTIALLY with a short grace budget on
+  /// the first stack: they must never be submitted twice
+  /// concurrently (racing them double-submitted daily claims and
+  /// card plays and piled up transaction locks; v0.9.6 bug). Any
+  /// HTTP status counts as success here; [_decode] handles server
+  /// errors. Total failure throws ApiException(0) with the last
+  /// error so the boot screen shows the real cause.
   Future<http.Response> _send(
       Future<http.Response> Function(http.Client client) op,
       String label,
-      Duration timeout) async {
+      Duration timeout,
+      {bool parallelRace = false}) async {
     final perTry = timeout > Duration(seconds: 25)
         ? Duration(seconds: 25)
         : timeout;
-    if (_clients.length == 1) {
+    if (parallelRace && _clients.length > 1) {
+      final completer = Completer<http.Response>();
+      var failures = 0;
+      for (final client in _clients) {
+        op(client).timeout(perTry).then((res) {
+          if (!completer.isCompleted) completer.complete(res);
+        }).catchError((Object e) {
+          failures++;
+          if (failures == _clients.length && !completer.isCompleted) {
+            ErrorStore.report('$label failed on all stacks: $e');
+            completer.completeError(
+                ApiException(0, 'network', {'detail': '$e'}));
+          }
+        });
+      }
+      return completer.future;
+    }
+    Object? lastError;
+    for (var i = 0; i < _clients.length; i++) {
+      // First stack gets a short grace budget so a hanging
+      // handshake can't eat the whole timeout before fallback.
+      final budget = i == 0 && perTry > const Duration(seconds: 9)
+          ? const Duration(seconds: 9)
+          : perTry;
       try {
-        return await op(_clients.single).timeout(perTry);
+        return await op(_clients[i]).timeout(budget);
       } catch (e) {
-        ErrorStore.report('$label failed: $e');
-        throw ApiException(0, 'network', {'detail': '$e'});
+        lastError = e;
       }
     }
-    final completer = Completer<http.Response>();
-    var failures = 0;
-    for (final client in _clients) {
-      op(client).timeout(perTry).then((res) {
-        if (!completer.isCompleted) completer.complete(res);
-      }).catchError((Object e) {
-        failures++;
-        if (failures == _clients.length && !completer.isCompleted) {
-          ErrorStore.report('$label failed on all stacks: $e');
-          completer.completeError(
-              ApiException(0, 'network', {'detail': '$e'}));
-        }
-      });
-    }
-    return completer.future;
+    ErrorStore.report('$label failed: $lastError');
+    throw ApiException(0, 'network', {'detail': '$lastError'});
   }
 
   static String _trimSlash(String url) {
@@ -171,7 +183,8 @@ class ApiClient {
         (client) =>
             client.get(Uri.parse('$baseUrl$path'), headers: _headers()),
         'GET $path',
-        timeout);
+        timeout,
+        parallelRace: true);
     return _decode(res);
   }
 
@@ -245,7 +258,8 @@ class ApiClient {
   }
 
   // ---- Lobby / online match ----
-  Future<Map<String, dynamic>> lobbyState() => getJson('/api/lobby');
+  Future<Map<String, dynamic>> lobbyState() => getJson('/api/lobby',
+      timeout: const Duration(seconds: 12));
   Future<Map<String, dynamic>> lobbyAction(Map<String, dynamic> body) =>
       postJson('/api/lobby', body);
   /// Match polls use a short timeout: a hung poll must fail fast so
@@ -265,7 +279,8 @@ class ApiClient {
               if (etag != null && etag.isNotEmpty) 'if-none-match': etag,
             }),
         'GET /api/match/$matchId',
-        const Duration(seconds: 10));
+        const Duration(seconds: 10),
+        parallelRace: true);
     final fresh = res.headers['etag'];
     if (res.statusCode == 304) {
       return (data: null, etag: fresh ?? etag);
