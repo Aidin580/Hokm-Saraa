@@ -56,6 +56,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   bool _canResume = false;
   MatchResultData? _result;
   bool _finishing = false;
+  int? _confirmingSince; // when matchDone-without-result was first seen
   bool _fetching = false;
   bool _pendingLoad = false;
   int _fetchGen = 0;
@@ -244,6 +245,14 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
         if (!mounted) return;
         setState(() => _result = result);
       });
+    }
+    // Settlement watchdog: server on matchDone but no result yet
+    // (settlement failing server-side) — timestamp it so the UI
+    // can offer an escape hatch instead of spinning forever.
+    if (_game?.phase == Phase.matchDone && r['result'] == null && !_finishing) {
+      _confirmingSince ??= t1;
+    } else {
+      _confirmingSince = null;
     }
   }
 
@@ -481,6 +490,9 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
     final startsIn = mathMax0(_turnStart - (_nowMs + _skew));
     final confirming =
         game.phase == Phase.matchDone && _result == null && !_finishing;
+    final confirmingStuck = confirming &&
+        _confirmingSince != null &&
+        _nowMs - _confirmingSince! > 12000;
     // No successful poll for >6s while a view is on screen: the
     // table is stale (server-side bots are paused too, since they
     // advance on polls) — tell the player instead of freezing.
@@ -572,7 +584,43 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(color: GameColors.line),
                         ),
-                        child: const GameSpinner(size: 20),
+                        child: confirmingStuck
+                            ? ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 320),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(s('result_waiting'),
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.white)),
+                                    const SizedBox(height: 10),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        GameButton.ghost(
+                                          onPressed: () => unawaited(_load()),
+                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                          minHeight: 36,
+                                          fontSize: 13,
+                                          child: Text(s('retry')),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        GameButton.gold(
+                                          onPressed: _goHome,
+                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                          minHeight: 36,
+                                          fontSize: 13,
+                                          child: Text(s('backHome')),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : const GameSpinner(size: 20),
                       ),
                     ),
                   ),
