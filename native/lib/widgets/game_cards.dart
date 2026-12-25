@@ -442,31 +442,40 @@ class CardFace extends StatelessWidget {
     const serif = 'Georgia';
 
     Widget corner() {
+      // Plate themes (shah/pari/sunset): the corner index must fit
+      // ENTIRELY inside the strip a fanned hand leaves visible.
+      // With 13 cards the fan pitch is 0.32*w (see _handFan: cw =
+      // availW/(1+12*0.32)), so an index extending past ~0.29*w
+      // from the card edge is covered by the next card and is
+      // unreadable in hand. The full-art themes (royal/persian/
+      // midnight) keep their indices in a tiny corner plaque for
+      // exactly this reason; plate themes get the same treatment:
+      // tight insets, minimal padding, a narrower two-digit rank,
+      // and a small cream plaque so the index stays readable over
+      // the plates' dark relief/floral borders. Worst case ('10'):
+      // 0.028 inset + ~0.255 plaque = ~0.283*w < 0.32*w pitch.
+      final twoDigit = rank.length > 1;
       final inner = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(rank,
               style: TextStyle(
-                  fontSize: w * 0.21,
+                  fontSize: w * (twoDigit ? 0.175 : 0.205),
                   height: 1,
                   fontWeight: FontWeight.w800,
                   fontFamily: serif,
                   color: color)),
-          SizedBox(height: w * 0.015),
-          _SuitShape(card.s, w * 0.17, color),
+          SizedBox(height: w * 0.01),
+          _SuitShape(card.s, w * 0.155, color),
         ],
       );
-      // Shah theme: the plate's dark relief borders would swallow
-      // the index, so it sits on a small cream plaque (as on real
-      // court decks) — indices stay exact and readable.
-      if (themeId != 'cb_shah') return inner;
       return Container(
         padding: EdgeInsets.symmetric(
-            horizontal: w * 0.045, vertical: w * 0.03),
+            horizontal: w * 0.016, vertical: w * 0.014),
         decoration: BoxDecoration(
-          color: const Color(0xF2F7EFDB),
-          border: Border.all(color: GameColors.gold, width: 1.4),
-          borderRadius: BorderRadius.circular(7),
+          color: const Color(0xFFF7EFDB),
+          border: Border.all(color: GameColors.gold, width: 1.2),
+          borderRadius: BorderRadius.circular(w * 0.04),
         ),
         child: inner,
       );
@@ -594,14 +603,14 @@ class CardFace extends StatelessWidget {
             ),
           if (!useArt)
             PositionedDirectional(
-              top: h * 0.04,
-              start: w * 0.08,
+              top: h * 0.022,
+              start: w * 0.028,
               child: corner(),
             ),
           if (!useArt)
             PositionedDirectional(
-              bottom: h * 0.04,
-              end: w * 0.08,
+              bottom: h * 0.022,
+              end: w * 0.028,
               child: Transform.rotate(angle: 3.14159, child: corner()),
             ),
           if (!useArt) Center(child: center),
