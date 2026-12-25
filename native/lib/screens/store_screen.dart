@@ -48,6 +48,10 @@ Map<String, String> get _rarityFa => <String, String>{
 };
 
 class _StoreScreenState extends State<StoreScreen> {
+  // Real-money checkout (coin packs + premium bundles) stays hidden
+  // behind a disabled "coming soon" button until marketplace IAP
+  // (Bazaar/Myket) is integrated and server-validated.
+  bool get _paymentsOn => widget.cfg?.paymentsEnabled ?? false;
   String _tab = 'items'; // items | packs | bundles
   String _type = 'avatar';
   Set<String> _owned = {};
@@ -645,8 +649,10 @@ class _StoreScreenState extends State<StoreScreen> {
                   padding: EdgeInsets.symmetric(vertical: 8),
                   minHeight: 0,
                   fontSize: 14,
-                  onPressed: () => _purchase(p.id),
-                  child: Text(sf('toman_n', [faNum(p.price)])),
+                  onPressed: _paymentsOn ? () => _purchase(p.id) : null,
+                  child: Text(_paymentsOn
+                      ? sf('toman_n', [faNum(p.price)])
+                      : s('comingSoon')),
                 ),
               ],
             ),
@@ -709,8 +715,10 @@ class _StoreScreenState extends State<StoreScreen> {
                       EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   minHeight: 0,
                   fontSize: 14,
-                  onPressed: () => _purchase(b.id),
-                  child: Text(sf('toman_n', [faNum(b.premiumPrice ?? 0)])),
+                  onPressed: _paymentsOn ? () => _purchase(b.id) : null,
+                  child: Text(_paymentsOn
+                      ? sf('toman_n', [faNum(b.premiumPrice ?? 0)])
+                      : s('comingSoon')),
                 ),
               ],
             ),

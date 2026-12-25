@@ -257,6 +257,15 @@ class ApiClient {
     await clearSession();
   }
 
+  /// Permanent account deletion (server wipes the user + related rows).
+  Future<void> deleteAccount(String? password) async {
+    await postJson('/api/auth/account', {
+      'action': 'delete',
+      if (password != null) 'password': password,
+    });
+    await clearSession();
+  }
+
   // ---- Lobby / online match ----
   Future<Map<String, dynamic>> lobbyState() => getJson('/api/lobby',
       timeout: const Duration(seconds: 12));
