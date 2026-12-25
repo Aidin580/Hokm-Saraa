@@ -1,7 +1,7 @@
 name: hokm_saraa
 description: "حکم سرا — بازی ورق حکم ایرانی (آنلاین و آفلاین)"
 publish_to: 'none'
-version: 1.3.0+90
+version: 1.4.0+91
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -38,6 +38,7 @@ flutter:
     - assets/cardbacks/
     - assets/badges/
     - assets/cardfronts/
+    - assets/cards/classic/
     - assets/tables/
     - assets/suits/
   fonts:
