@@ -42,6 +42,7 @@ flutter:
     - assets/cards/royal/
     - assets/cards/persian/
     - assets/cards/midnight/
+    - assets/cards/shah_courts/
     - assets/tables/
     - assets/suits/
   fonts:
