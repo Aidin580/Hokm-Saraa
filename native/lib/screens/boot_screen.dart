@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 import '../core/avatar_catalog.dart';
 
 import '../core/api_client.dart';
@@ -41,6 +42,10 @@ class _BootScreenState extends State<BootScreen> {
   // the loading page, which gets its own full progress window.
   bool _showStudioPhase = true;
   Timer? _studioTimer;
+  // Animated coffeehouse background on the loading page (the
+  // still JPG underneath posters until the video is ready).
+  VideoPlayerController? _video;
+  bool _videoReady = false;
   double _pct = 0;
   int _tip = 0;
 
@@ -69,6 +74,34 @@ class _BootScreenState extends State<BootScreen> {
     _studioTimer = Timer(Duration(milliseconds: 1900), () {
       if (mounted) setState(() => _showStudioPhase = false);
     });
+    // Animated coffeehouse background for the loading page. The
+    // still JPG underneath posters until the video is ready, so a
+    // video-layer problem can never blank the launch.
+    const disableVideo = bool.fromEnvironment('DISABLE_VIDEO');
+    if (!disableVideo) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Future<void>.delayed(Duration(milliseconds: 400), () {
+          if (!mounted) return;
+          try {
+            final controller =
+                VideoPlayerController.asset('assets/art/bg-coffeehouse.mp4');
+            _video = controller;
+            controller.initialize().then((_) {
+              if (!mounted) return;
+              controller.setLooping(true);
+              controller.setVolume(0);
+              controller.play();
+              setState(() => _videoReady = true);
+            }).catchError((Object e) {
+              ErrorStore.report('video: $e');
+            });
+          } catch (e) {
+            ErrorStore.report('video: $e');
+          }
+        });
+      });
+    }
     _start();
     // First-run smoothness: decode the art the first screens need
     // and run warm-up frames during the splash, so onboarding /
@@ -115,6 +148,7 @@ class _BootScreenState extends State<BootScreen> {
   void dispose() {
     _splashTimer?.cancel();
     _studioTimer?.cancel();
+    _video?.dispose();
     super.dispose();
   }
 
@@ -303,6 +337,15 @@ class _BootScreenState extends State<BootScreen> {
                 errorBuilder: (_, __, ___) =>
                     ColoredBox(color: GameColors.bg),
               ),
+              if (_videoReady && _video != null && _video!.value.isInitialized)
+                FittedBox(
+                  fit: BoxFit.cover,
+                  child: SizedBox(
+                    width: _video!.value.size.width,
+                    height: _video!.value.size.height,
+                    child: VideoPlayer(_video!),
+                  ),
+                ),
               DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
