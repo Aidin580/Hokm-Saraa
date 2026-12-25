@@ -481,8 +481,14 @@ class CardFace extends StatelessWidget {
     // (rank over suit). Every other theme keeps the original
     // corner placement below, untouched.
     final shahCorner = themeId == 'cb_shah';
-    final cornerInsetX = shahCorner ? w * 0.03 : w * 0.08;
-    final cornerInsetY = shahCorner ? h * 0.018 : h * 0.04;
+    // Sunset/Pari fronts are programmatic over themed plates whose
+    // borders have no corner space baked in, so their corners get
+    // a small themed plaque instead (same footprint/position as
+    // the Shah baked plaques: rank over suit inside the box).
+    final plaqueCorner = themeId == 'cb_sunset' || themeId == 'cb_pari';
+    final smallCorner = shahCorner || plaqueCorner;
+    final cornerInsetX = smallCorner ? w * 0.03 : w * 0.08;
+    final cornerInsetY = smallCorner ? h * 0.018 : h * 0.04;
 
     Widget corner() {
       if (shahCorner) {
@@ -503,6 +509,55 @@ class CardFace extends StatelessWidget {
                       color: color)),
               SizedBox(height: w * 0.008),
               _SuitShape(card.s, w * 0.072, color),
+            ],
+          ),
+        );
+      }
+      if (plaqueCorner) {
+        final twoDigit = rank.length > 1;
+        final sunset = themeId == 'cb_sunset';
+        // Light ink so rank+suit read on the dark themed plaque:
+        // cream for spades/clubs, soft light red for hearts/diamonds.
+        final ink = red
+            ? const Color(0xFFFF8A7A)
+            : const Color(0xFFFFF3D6);
+        return Container(
+          width: w * 0.13,
+          height: h * 0.175,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: sunset
+                  ? [Color(0xFF571F4E), Color(0xFF8A3324)]
+                  : [Color(0xFF3B1263), Color(0xFF5B21B6)],
+            ),
+            borderRadius: BorderRadius.circular(w * 0.018),
+            border: Border.all(
+                color: sunset
+                    ? Color(0xFFE8C767)
+                    : Color(0xFFC4B5FD),
+                width: 1.5),
+            boxShadow: [
+              BoxShadow(
+                  color: Color(0x66000000),
+                  blurRadius: 4,
+                  offset: Offset(0, 1)),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(rank,
+                  style: TextStyle(
+                      fontSize: w * (twoDigit ? 0.082 : 0.115),
+                      height: 1,
+                      fontWeight: FontWeight.w800,
+                      fontFamily: serif,
+                      color: ink)),
+              SizedBox(height: w * 0.008),
+              _SuitShape(card.s, w * 0.072, ink),
             ],
           ),
         );
@@ -644,16 +699,21 @@ class CardFace extends StatelessWidget {
                 ),
               ),
             ),
+          // Physical (not directional) corners: the ambient
+          // directionality is RTL on shop/profile screens, where
+          // PositionedDirectional would flip these to the wrong
+          // visual corners — over dark relief instead of the
+          // plaques, hiding the indices entirely.
           if (!useArt)
-            PositionedDirectional(
+            Positioned(
               top: cornerInsetY,
-              start: cornerInsetX,
+              left: cornerInsetX,
               child: corner(),
             ),
           if (!useArt)
-            PositionedDirectional(
+            Positioned(
               bottom: cornerInsetY,
-              end: cornerInsetX,
+              right: cornerInsetX,
               child: Transform.rotate(angle: 3.14159, child: corner()),
             ),
           if (!useArt) Center(child: center),
