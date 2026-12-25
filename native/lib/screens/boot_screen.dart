@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../core/avatar_catalog.dart';
-import 'package:video_player/video_player.dart';
 
 import '../core/api_client.dart';
 import '../core/error_store.dart';
@@ -27,8 +26,6 @@ class BootScreen extends StatefulWidget {
 }
 
 class _BootScreenState extends State<BootScreen> {
-  VideoPlayerController? _video;
-  bool _videoReady = false;
   String? _blocker; // 'maintenance' | 'update' | 'network'
   AppConfig? _cfg;
   bool _started = false;
@@ -60,7 +57,6 @@ class _BootScreenState extends State<BootScreen> {
         _tip = (e / (5000 / 3)).floor().clamp(0, 2);
       });
     });
-    _initVideo();
     _start();
     // First-run smoothness: decode the art the first screens need
     // and run warm-up frames during the splash, so onboarding /
@@ -103,39 +99,9 @@ class _BootScreenState extends State<BootScreen> {
     });
   }
 
-  void _initVideo() {
-    // Start the video only after the first frame (logo + static image)
-    // is on screen, so a video-layer problem can never blank the launch.
-    const disableVideo = bool.fromEnvironment('DISABLE_VIDEO');
-    if (disableVideo) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      Future<void>.delayed(Duration(milliseconds: 400), () {
-        if (!mounted) return;
-        try {
-          final controller =
-              VideoPlayerController.asset('assets/art/bg-coffeehouse.mp4');
-          _video = controller;
-          controller.initialize().then((_) {
-            if (!mounted) return;
-            controller.setLooping(true);
-            controller.setVolume(0);
-            controller.play();
-            setState(() => _videoReady = true);
-          }).catchError((Object e) {
-            ErrorStore.report('video: $e');
-          });
-        } catch (e) {
-          ErrorStore.report('video: $e');
-        }
-      });
-    });
-  }
-
   @override
   void dispose() {
     _splashTimer?.cancel();
-    _video?.dispose();
     super.dispose();
   }
 
@@ -270,46 +236,15 @@ class _BootScreenState extends State<BootScreen> {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
-    final video = _video;
-    final cw = bgCacheWidth(context);
+    // First thing on launch: a plain black page with the studio
+    // mark centered (Unity-style splash). The boot work below runs
+    // over it (progress stays at the bottom); the coffeehouse art
+    // appears on the screens after this one.
     return Scaffold(
-      backgroundColor: GameColors.bg,
+      backgroundColor: Colors.black,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset(
-            'assets/art/bg-coffeehouse.jpg',
-            fit: BoxFit.cover,
-            cacheWidth: cw,
-            filterQuality: FilterQuality.high,
-            gaplessPlayback: true,
-            errorBuilder: (_, __, ___) =>
-                ColoredBox(color: GameColors.bg),
-          ),
-          if (_videoReady && video != null && video.value.isInitialized)
-            FittedBox(
-              fit: BoxFit.cover,
-              child: SizedBox(
-                width: video.value.size.width,
-                height: video.value.size.height,
-                child: VideoPlayer(video),
-              ),
-            ),
-          // web Splash gradient: from-black/55 via-transparent to-black/75
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color(0x8C000000),
-                  Color(0x00000000),
-                  Color(0xBF000000),
-                ],
-                stops: [0, 0.5, 1],
-              ),
-            ),
-          ),
           SafeArea(
             child: _blocker == null
                 ? _buildSplash()
@@ -334,21 +269,7 @@ class _BootScreenState extends State<BootScreen> {
     return Column(
       children: [
         Expanded(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: Padding(
-              padding: EdgeInsets.only(
-                  top: MediaQuery.paddingOf(context).top + 40),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const _LogoIn(),
-                  SizedBox(height: 14),
-                  const _StudioCredit(),
-                ],
-              ),
-            ),
-          ),
+          child: Center(child: _StudioSplashMark()),
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(24, 0, 24, 48),
@@ -549,87 +470,45 @@ class _BootScreenState extends State<BootScreen> {
   }
 }
 
-/// Web GameLogo logoIn (.9s cubic-bezier(.2,.9,.3,1.1)): scale .6
-/// rotate -8deg → 1.08/2deg at 60% → 1.
-class _LogoIn extends StatelessWidget {
-  const _LogoIn();
+/// Studio splash mark: the emblem large and centered on black
+/// (Unity-style first screen), gently fading/scaling in.
+class _StudioSplashMark extends StatelessWidget {
+  const _StudioSplashMark();
 
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    final w = MediaQuery.sizeOf(context).width;
+    final emblemW = w * 0.52 > 230 ? 230.0 : w * 0.52;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: Duration(milliseconds: 900),
-      curve: Cubic(0.2, 0.9, 0.3, 1.1),
-      builder: (_, t, child) {
-        double scale, rotDeg;
-        if (t < 0.6) {
-          final k = t / 0.6;
-          scale = 0.6 + 0.48 * k;
-          rotDeg = -8 + 10 * k;
-        } else {
-          final k = (t - 0.6) / 0.4;
-          scale = 1.08 - 0.08 * k;
-          rotDeg = 2 - 2 * k;
-        }
-        return Opacity(
-          opacity: t.clamp(0, 1),
-          child: Transform.rotate(
-            angle: rotDeg * 3.14159 / 180,
-            child: Transform.scale(scale: scale, child: child),
-          ),
-        );
-      },
-      child: Image.asset(
-        'assets/art/logo.webp',
-        width: 300,
-        filterQuality: FilterQuality.high,
-        errorBuilder: (_, __, ___) => SizedBox.shrink(),
-      ),
-    );
-  }
-}
-
-/// Studio mark under the game logo: fades in once the logo lands —
-/// small enough to read as a credit, not a banner.
-class _StudioCredit extends StatelessWidget {
-  const _StudioCredit();
-
-  @override
-  Widget build(BuildContext context) {
-    LangScope.of(context);
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 1500),
       curve: Curves.easeOut,
       builder: (_, t, child) {
-        final k = ((t - 0.35) / 0.65).clamp(0.0, 1.0);
+        final k = t.clamp(0.0, 1.0);
         return Opacity(
           opacity: k,
-          child: Transform.translate(
-              offset: Offset(0, 8 * (1 - k)), child: child),
+          child: Transform.scale(scale: 0.92 + 0.08 * k, child: child),
         );
       },
-      child: Row(
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Image.asset(
             'assets/art/studio_ajdara.png',
-            height: 40,
+            width: emblemW,
             filterQuality: FilterQuality.high,
             gaplessPlayback: true,
             errorBuilder: (_, __, ___) => SizedBox.shrink(),
           ),
-          SizedBox(width: 9),
+          SizedBox(height: 18),
           Text(
             s('studio_name'),
             style: TextStyle(
-              fontSize: 15,
+              fontSize: 22,
               fontWeight: FontWeight.w800,
+              letterSpacing: 0.5,
               color: GameColors.gold,
-              shadows: [
-                Shadow(color: Color(0xCC000000), blurRadius: 10),
-              ],
             ),
           ),
         ],
