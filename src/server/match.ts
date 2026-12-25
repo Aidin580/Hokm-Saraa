@@ -8,8 +8,8 @@ import { db } from "@/db";
 import { gameEvents, matchPlayers, matches, users } from "@/db/schema";
 import { and, eq, lte, sql } from "drizzle-orm";
 import {
-  GameState, PlayerView, cancelTek, canRedeal, canTek, chooseTrump, cid, nextHand, parseCard, partnerOf,
-  playCard, redeal, requestTek, resolveTrick, respondTek, sameCard, teamOf, viewFor, Suit, SUITS,
+  GameState, PlayerView, cancelTek, canRedeal, canTek, chooseTrump, cid, finishTekAnnounce, nextHand, parseCard, partnerOf,
+  playCard, redeal, resolveTrick, respondTek, sameCard, tekDecide, teamOf, viewFor, Suit, SUITS,
 } from "@/lib/hokm/engine";
 import { Level, aiPlay, aiRedealWants, aiTekCard, aiTekWants, aiTrump } from "@/lib/hokm/ai";
 import { QUICK_CHAT } from "@/lib/catalog";
@@ -33,6 +33,9 @@ const TRICK_MS = T(1500);
 const HAND_MS = T(4500);
 const DEAL_MS = T(2600);
 const TRUMP_MS = T(1800);
+const TEK_DECIDE_MS = T(10000); // single-trump decision window
+const TEK_EXCHANGE_MS = T(10000); // partner's give-a-card deadline
+const TEK_ANNOUNCE_MS = T(3000); // closing banner before first trick
 // Regain control after 3 consecutive heartbeats; a gap of up
 // to 8s between beats doesn't reset the counter (flaky links
 // often gap 5-7s right when they come back).
@@ -62,6 +65,7 @@ export interface MatchData {
   lastChat: number[];
   done: string[]; // recent action ids per match (idempotency)
   exchangeAt: number; // tek-kart partner-response deadline (epoch ms)
+  tekAt: number; // tek window deadline: decide expiry / announce end (epoch ms)
 }
 type Row = typeof matches.$inferSelect;
 
@@ -73,14 +77,21 @@ function normalizeGame(m: MatchData) {
   if (!Array.isArray(g.tekUsed) || g.tekUsed.length < 4) g.tekUsed = [false, false, false, false];
   g.pendingExchange ??= null;
   g.lastExchange ??= null;
+  g.tekStage ??= null;
+  if (!Array.isArray(g.tekEligible) || g.tekEligible.length < 4) g.tekEligible = [false, false, false, false];
+  if (!Array.isArray(g.tekDecisions) || g.tekDecisions.length < 4) g.tekDecisions = [null, null, null, null];
+  g.tekDeclared ??= [];
+  g.tekQueue ??= [];
+  g.tekOutcome ??= null;
   m.exchangeAt ??= 0;
+  m.tekAt ??= 0;
 }
 interface Ev { seq: number; type: string; data: unknown }
 
 export function newMatchData(game: GameState, seats: SeatMeta[], now: number): MatchData {
   const reveal = game.hakemReveal?.length ?? 0;
   const actAt = now + T(reveal * 160 + 3200);
-  return { game, seats, turnStart: actAt, actAt, chat: [], chatSeq: 0, lastChat: [0, 0, 0, 0], done: [], exchangeAt: 0 };
+  return { game, seats, turnStart: actAt, actAt, chat: [], chatSeq: 0, lastChat: [0, 0, 0, 0], done: [], exchangeAt: 0, tekAt: 0 };
 }
 
 function deadlineFor(m: MatchData, beats: Beats, seat: number, now: number): number {
@@ -118,14 +129,120 @@ export function computeWake(m: MatchData, beats: Beats, now: number = Date.now()
       wake = Math.max(m.actAt, deadlineFor(m, beats, actor(g), now) + 50);
     }
   }
-  // A pending tek-kart exchange must wake the sweeper at its
-  // response deadline even when every client has gone.
-  if (g.pendingExchange) {
-    const pSeat = partnerOf(g.pendingExchange.from);
-    const due = controlled(m.seats[pSeat]) ? m.actAt : m.exchangeAt || m.actAt;
-    wake = Math.min(wake, Math.max(due, m.actAt));
+  // The tek window drives its own wake-ups (AI decision pacing,
+  // the 10s decision/exchange deadlines, the announce end) so the
+  // match progresses even if every client has gone.
+  if (g.tekStage) {
+    if (g.tekStage === "decide") wake = Math.min(m.actAt, m.tekAt || m.actAt);
+    else if (g.tekStage === "exchange") wake = Math.min(m.actAt, m.exchangeAt || m.actAt);
+    else wake = m.tekAt || m.actAt;
   }
   return wake;
+}
+
+/** Timers after the window transitions into exchange/announce. */
+function tekTimers(m: MatchData, now: number) {
+  const g = m.game;
+  if (g.tekStage === "exchange") {
+    m.exchangeAt = now + TEK_EXCHANGE_MS;
+    m.actAt = now + T(1500);
+  } else if (g.tekStage === "announce") {
+    m.tekAt = now + TEK_ANNOUNCE_MS;
+    m.actAt = m.tekAt;
+  }
+}
+
+/** Timers right after trump choice opens the tek window. */
+function afterTrump(m: MatchData, now: number) {
+  const g = m.game;
+  if (g.tekStage === "decide") {
+    m.tekAt = now + TEK_DECIDE_MS;
+    m.actAt = now + TRUMP_MS;
+  } else if (g.tekStage === "announce") {
+    m.tekAt = now + TEK_ANNOUNCE_MS;
+    m.actAt = m.tekAt;
+  } else {
+    m.actAt = now + TRUMP_MS;
+  }
+}
+
+/** One step of the single-trump window. Returns "continue" when it
+ *  changed something (loop again), "break" when merely waiting. */
+function advanceTek(m: MatchData, now: number, level: Level, ev: Ev[]): "continue" | "break" {
+  const g = m.game;
+  if (g.tekStage === "decide") {
+    if (!m.tekAt) { m.tekAt = now + TEK_DECIDE_MS; return "continue"; }
+    for (let seat = 0; seat < 4; seat++) {
+      if (!canTek(g, seat) || !controlled(m.seats[seat])) continue;
+      if (now < m.actAt) return "break";
+      const lvl = (m.seats[seat].bot ? level : "medium") as Level;
+      const declare = aiTekWants(lvl);
+      tekDecide(g, seat, declare);
+      ev.push({ seq: g.seq, type: declare ? "tek_request" : "tek_pass", data: { seat, ai: true } });
+      if (g.tekStage === "decide") m.actAt = now + jit(STEP_MS);
+      else tekTimers(m, now);
+      return "continue";
+    }
+    if (now >= (m.tekAt || now + TEK_DECIDE_MS)) {
+      for (let seat = 0; seat < 4; seat++) {
+        if (!canTek(g, seat)) continue;
+        tekDecide(g, seat, false);
+        ev.push({ seq: g.seq, type: "tek_pass", data: { seat, auto: true } });
+      }
+      tekTimers(m, now);
+      return "continue";
+    }
+    return "break";
+  }
+  if (g.tekStage === "exchange") {
+    if (!g.pendingExchange) {
+      // Defensive: queue drained without a pending exchange.
+      g.tekStage = "announce";
+      g.tekOutcome = "declared";
+      tekTimers(m, now);
+      return "continue";
+    }
+    if (!m.exchangeAt) { m.exchangeAt = now + TEK_EXCHANGE_MS; return "continue"; }
+    const fromSeat = g.pendingExchange.from;
+    const pSeat = partnerOf(fromSeat);
+    const pMeta = m.seats[pSeat];
+    const stillValid = g.hands[fromSeat].some((c) => sameCard(c, g.pendingExchange!.card));
+    if (!stillValid) {
+      cancelTek(g);
+      ev.push({ seq: g.seq, type: "tek_cancel", data: { seat: fromSeat } });
+      if (g.tekStage === "exchange") { m.exchangeAt = now + TEK_EXCHANGE_MS; m.actAt = now + jit(STEP_MS); }
+      else tekTimers(m, now);
+      return "continue";
+    }
+    const finishExchange = () => {
+      if (g.tekStage === "exchange") { m.exchangeAt = now + TEK_EXCHANGE_MS; m.actAt = now + jit(STEP_MS); }
+      else tekTimers(m, now);
+    };
+    if (controlled(pMeta)) {
+      if (now < m.actAt) return "break";
+      const give = aiTekCard(viewFor(g, pSeat), (pMeta.bot ? level : "medium") as Level);
+      respondTek(g, pSeat, give);
+      ev.push({ seq: g.seq, type: "tek_done", data: { seat: pSeat, card: cid(give), ai: true } });
+      finishExchange();
+      return "continue";
+    }
+    if (now >= (m.exchangeAt || now + TEK_EXCHANGE_MS)) {
+      const give = aiTekCard(viewFor(g, pSeat), "medium");
+      respondTek(g, pSeat, give);
+      ev.push({ seq: g.seq, type: "tek_done", data: { seat: pSeat, card: cid(give), auto: true } });
+      finishExchange();
+      return "continue";
+    }
+    return "break";
+  }
+  // announce: hold the closing banner, then release the first trick
+  if (now < (m.tekAt || m.actAt)) return "break";
+  const outcome = g.tekOutcome;
+  finishTekAnnounce(g);
+  ev.push({ seq: g.seq, type: "tek_close", data: { outcome } });
+  m.actAt = now + jit(STEP_MS);
+  m.turnStart = m.actAt;
+  return "continue";
 }
 
 function aiMove(m: MatchData, seat: number, level: Level, ev: Ev[]) {
@@ -152,54 +269,13 @@ export function advance(m: MatchData, beats: Beats, now: number, level: Level, e
   for (let i = 0; i < 600; i++) {
     const g = m.game;
     if (g.phase === "matchDone") break;
-    // --- tek-kart exchange in flight ---
-    if (g.pendingExchange) {
-      const fromSeat = g.pendingExchange.from;
-      const pSeat = partnerOf(fromSeat);
-      const pMeta = m.seats[pSeat];
-      const stillValid =
-        g.phase === "play" &&
-        g.hands[fromSeat].some((c) => sameCard(c, g.pendingExchange!.card));
-      if (!stillValid) {
-        cancelTek(g);
+    // --- single-trump (tek-kart) window: decide -> exchange -> announce ---
+    if (g.tekStage) {
+      if (advanceTek(m, now, level, ev) === "continue") {
         changed = true;
         continue;
       }
-      if (controlled(pMeta)) {
-        if (now < m.actAt) break;
-        const give = aiTekCard(viewFor(g, pSeat), (pMeta.bot ? level : "medium") as Level);
-        respondTek(g, pSeat, give);
-        ev.push({ seq: g.seq, type: "tek_done", data: { seat: pSeat, card: cid(give), ai: true } });
-        m.actAt = now + jit(STEP_MS);
-        changed = true;
-        continue;
-      }
-      if (now >= (m.exchangeAt || now + 12000)) {
-        // Human partner never answered: weakest card goes (no stall).
-        const give = aiTekCard(viewFor(g, pSeat), "medium");
-        respondTek(g, pSeat, give);
-        ev.push({ seq: g.seq, type: "tek_done", data: { seat: pSeat, card: cid(give), auto: true } });
-        m.actAt = now + jit(STEP_MS);
-        changed = true;
-        continue;
-      }
-      // Human partner still deciding: normal play continues below.
-    } else if (g.phase === "play") {
-      // AI tek-kart declarations at the start of a hand.
-      let declared = false;
-      for (let seat = 0; seat < 4; seat++) {
-        if (!controlled(m.seats[seat]) || !canTek(g, seat)) continue;
-        const lvl = (m.seats[seat].bot ? level : "medium") as Level;
-        if (!aiTekWants(lvl)) continue;
-        requestTek(g, seat);
-        ev.push({ seq: g.seq, type: "tek_request", data: { seat, ai: true } });
-        m.exchangeAt = now + 12000;
-        m.actAt = now + 1500;
-        changed = true;
-        declared = true;
-        break;
-      }
-      if (declared) continue;
+      break;
     }
     if (g.phase === "trickDone") {
       if (now < m.actAt) break;
@@ -239,8 +315,12 @@ export function advance(m: MatchData, beats: Beats, now: number, level: Level, e
     // the returning player's remaining cards don't burn away in
     // seconds while they regain control.
     const subPace = !meta.bot && meta.aiReason !== null;
-    m.actAt = when + jit((g.phase as string) === "trickDone" ? TRICK_MS : wasTrump ? TRUMP_MS : subPace ? Math.round(STEP_MS * 1.6) : STEP_MS);
-    m.turnStart = m.actAt;
+    if (wasTrump) {
+      afterTrump(m, now);
+    } else {
+      m.actAt = when + jit((g.phase as string) === "trickDone" ? TRICK_MS : subPace ? Math.round(STEP_MS * 1.6) : STEP_MS);
+      m.turnStart = m.actAt;
+    }
     changed = true;
   }
   return changed;
@@ -485,7 +565,7 @@ export async function matchAction(matchId: number, user: User, body: Record<stri
             if (!SUITS.includes(suit)) throw new HttpError(400, "bad_suit");
             chooseTrump(g, seat, suit);
             ev.push({ seq: g.seq, type: "trump", data: { seat, suit } });
-            m.actAt = now + TRUMP_MS;
+            afterTrump(m, now);
           } else {
             const card = typeof body.card === "string" ? parseCard(body.card) : null;
             if (!card) throw new HttpError(400, "bad_card");
@@ -520,14 +600,27 @@ export async function matchAction(matchId: number, user: User, body: Record<stri
       case "tek": {
         if (meta.aiReason) throw new HttpError(409, "ai_control");
         try {
-          requestTek(g, seat);
+          tekDecide(g, seat, true);
           ev.push({ seq: g.seq, type: "tek_request", data: { seat } });
         } catch (e) {
           if (e instanceof HttpError) throw e;
           throw new HttpError(409, (e as Error).message || "cannot_tek");
         }
-        m.exchangeAt = now + 12000;
-        m.actAt = now + 1500;
+        if (g.tekStage === "exchange" || g.tekStage === "announce") tekTimers(m, now);
+        else m.actAt = now + jit(STEP_MS);
+        return { ok: true };
+      }
+      case "tek_pass": {
+        if (meta.aiReason) throw new HttpError(409, "ai_control");
+        try {
+          tekDecide(g, seat, false);
+          ev.push({ seq: g.seq, type: "tek_pass", data: { seat } });
+        } catch (e) {
+          if (e instanceof HttpError) throw e;
+          throw new HttpError(409, (e as Error).message || "cannot_tek");
+        }
+        if (g.tekStage === "exchange" || g.tekStage === "announce") tekTimers(m, now);
+        else m.actAt = now + jit(STEP_MS);
         return { ok: true };
       }
       case "tek_give": {
@@ -542,7 +635,11 @@ export async function matchAction(matchId: number, user: User, body: Record<stri
           throw new HttpError(409, (e as Error).message || "cannot_tek_give");
         }
         meta.timeouts = 0;
-        m.actAt = now + jit(STEP_MS);
+        if (g.tekStage === "announce") tekTimers(m, now);
+        else {
+          if (g.tekStage === "exchange") m.exchangeAt = now + TEK_EXCHANGE_MS;
+          m.actAt = now + jit(STEP_MS);
+        }
         return { ok: true };
       }
       case "resume": {

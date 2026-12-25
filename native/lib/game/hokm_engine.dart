@@ -159,6 +159,12 @@ class GameState {
   List<bool> tekUsed = [false, false, false, false];
   PendingExchange? pendingExchange;
   TekExchange? lastExchange;
+  String? tekStage; // 'decide' | 'exchange' | 'announce' | null
+  List<bool> tekEligible = [false, false, false, false];
+  List<String?> tekDecisions = [null, null, null, null];
+  List<int> tekDeclared = []; // PUBLIC declarations, in order
+  List<int> tekQueue = []; // declared seats awaiting exchange
+  String? tekOutcome; // 'none' | 'declared' | null
 
   GameState({
     required this.handsLength,
@@ -250,6 +256,12 @@ void startHand(GameState st, [Rng? rng]) {
   st.tekUsed = [false, false, false, false];
   st.pendingExchange = null;
   st.lastExchange = null;
+  st.tekStage = null;
+  st.tekEligible = [false, false, false, false];
+  st.tekDecisions = [null, null, null, null];
+  st.tekDeclared = [];
+  st.tekQueue = [];
+  st.tekOutcome = null;
   st.seq++;
 }
 
@@ -258,9 +270,13 @@ void startHand(GameState st, [Rng? rng]) {
 // 1) Hakem redeal: during trump selection, a hakem whose 5 cards
 //    are all under 10 (ranks 2-9 only) may throw all 5 face-up and
 //    (thrown cards reshuffled into the stock). Repeatable.
-// 2) Tek-kart: a non-hakem with exactly one trump, before their
-//    first play of the hand, may declare tek-kart: their sole trump
-//    goes to their partner, who gives back one card of their choice.
+// 2) Tek-kart: when the full hand is dealt (trump just chosen) a
+//    decision window opens. Every non-hakem holding exactly one
+//    trump privately decides DECLARE or PASS (10s driver deadline;
+//    expiry = pass). A DECLARE is PUBLIC — all four seats see who
+//    is tek. Then each declarer's partner gives back one card of
+//    their choosing (10s each), then a closing announce shows
+//    before the first trick. Play is gated until the window ends.
 // ---------------------------------------------------------------------------
 /// Redeal condition ("under ten"): EVERY card is a 2..9 —
 /// no 10/J/Q/K/A anywhere in the five.
@@ -285,22 +301,83 @@ List<Card> redeal(GameState st, int seat, [Rng? rng]) {
   return thrown;
 }
 
+/// Decision prompt is live for this seat right now.
 bool canTek(GameState st, int seat) {
-  if (st.phase != Phase.play || st.trump == null) return false;
-  if (seat == st.hakem) return false;
-  if (st.tekUsed[seat] || st.pendingExchange != null) return false;
-  final trumps = st.hands[seat].where((c) => c.s == st.trump).toList();
-  if (trumps.length != 1) return false;
-  if (st.history.any((h) => h.seat == seat)) return false;
-  return true;
+  return st.tekStage == 'decide' &&
+      st.tekEligible[seat] &&
+      st.tekDecisions[seat] == null;
 }
 
-void requestTek(GameState st, int seat) {
-  if (!canTek(st, seat)) throw const GameError('cannot_tek');
-  final card = st.hands[seat].firstWhere((c) => c.s == st.trump);
-  st.pendingExchange = PendingExchange(seat, card: card);
-  st.seq++;
+/// Open the single-trump window (called by chooseTrump).
+void _openTekWindow(GameState st) {
+  st.tekDecisions = [null, null, null, null];
+  st.tekDeclared = [];
+  st.tekQueue = [];
+  st.tekOutcome = null;
+  final trump = st.trump;
+  st.tekEligible = [
+    for (var seat = 0; seat < 4; seat++)
+      seat != st.hakem &&
+          trump != null &&
+          st.hands[seat].where((c) => c.s == trump).length == 1,
+  ];
+  if (st.tekEligible.any((e) => e)) {
+    st.tekStage = 'decide';
+  } else {
+    st.tekStage = 'announce';
+    st.tekOutcome = 'none';
+  }
 }
+
+void _closeTekDecide(GameState st) {
+  if (st.tekQueue.isEmpty) {
+    st.tekStage = 'announce';
+    st.tekOutcome = 'none';
+    return;
+  }
+  st.tekStage = 'exchange';
+  _startNextExchange(st);
+}
+
+void _startNextExchange(GameState st) {
+  while (st.tekQueue.isNotEmpty) {
+    final from = st.tekQueue[0];
+    Card? card;
+    for (final c in st.hands[from]) {
+      if (c.s == st.trump) {
+        card = c;
+        break;
+      }
+    }
+    if (card != null) {
+      st.pendingExchange = PendingExchange(from, card: card);
+      return;
+    }
+    st.tekQueue.removeAt(0);
+  }
+  st.pendingExchange = null;
+  st.tekStage = 'announce';
+  st.tekOutcome = 'declared';
+}
+
+/// Record one eligible seat's window decision.
+void tekDecide(GameState st, int seat, bool declare) {
+  if (!canTek(st, seat)) throw const GameError('cannot_tek');
+  st.tekDecisions[seat] = declare ? 'declare' : 'pass';
+  if (declare) {
+    st.tekDeclared.add(seat);
+    st.tekQueue.add(seat);
+  }
+  st.seq++;
+  var allDecided = true;
+  for (var s = 0; s < 4; s++) {
+    if (st.tekEligible[s] && st.tekDecisions[s] == null) allDecided = false;
+  }
+  if (allDecided) _closeTekDecide(st);
+}
+
+/// Declare tek-kart (a window decision to declare).
+void requestTek(GameState st, int seat) => tekDecide(st, seat, true);
 
 void respondTek(GameState st, int seat, Card give) {
   final pending = st.pendingExchange;
@@ -324,13 +401,43 @@ void respondTek(GameState st, int seat, Card give) {
   st.lastExchange =
       TekExchange(from, to, trumpCard: trumpCard, givenCard: givenCard);
   st.pendingExchange = null;
+  st.tekQueue = st.tekQueue.where((s) => s != from).toList();
+  if (st.tekQueue.isNotEmpty) {
+    _startNextExchange(st);
+  } else {
+    st.tekStage = 'announce';
+    st.tekOutcome = 'declared';
+  }
   st.seq++;
 }
 
-/// Drop a pending exchange without moving any cards.
+/// Drop the pending exchange without moving any cards and move
+/// the window on (next queued exchange, or the announce).
 void cancelTek(GameState st) {
   if (st.pendingExchange == null) return;
+  final from = st.pendingExchange!.from;
   st.pendingExchange = null;
+  st.tekQueue = st.tekQueue.where((s) => s != from).toList();
+  if (st.tekStage == 'exchange') {
+    if (st.tekQueue.isNotEmpty) {
+      _startNextExchange(st);
+    } else {
+      st.tekStage = 'announce';
+      st.tekOutcome = 'declared';
+    }
+  }
+  st.seq++;
+}
+
+/// End the closing announce banner; first-trick play may begin.
+void finishTekAnnounce(GameState st) {
+  if (st.tekStage != 'announce') return;
+  st.tekStage = null;
+  st.tekOutcome = null;
+  st.tekEligible = [false, false, false, false];
+  st.tekDecisions = [null, null, null, null];
+  st.tekDeclared = [];
+  st.tekQueue = [];
   st.seq++;
 }
 
@@ -351,11 +458,13 @@ void chooseTrump(GameState st, int seat, Suit suit) {
   st.phase = Phase.play;
   st.leader = st.hakem;
   st.turn = st.hakem;
+  _openTekWindow(st);
   st.seq++;
 }
 
 List<Card> legalCards(GameState st, int seat) {
   final hand = st.hands[seat];
+  if (st.tekStage != null) return [];
   if (st.phase != Phase.play || st.turn != seat) return [];
   if (st.trick.isEmpty) return List<Card>.from(hand);
   final lead = st.trick[0].card.s;
@@ -386,6 +495,7 @@ int trickWinnerOf(List<PlayedCard> trick, Suit? trump) {
 
 void playCard(GameState st, int seat, Card card) {
   if (st.phase != Phase.play) throw const GameError('not_play_phase');
+  if (st.tekStage != null) throw const GameError('tek_window_open');
   if (st.turn != seat) throw const GameError('not_your_turn');
   final idx = st.hands[seat].indexWhere((c) => sameCard(c, card));
   if (idx < 0) throw const GameError('card_not_in_hand');
@@ -485,6 +595,9 @@ class PlayerView {
   final TekExchange? lastExchange;
   final bool canRedeal;
   final bool canTek;
+  final String? tekStage;
+  final List<int> tekDeclared;
+  final String? tekOutcome;
 
   const PlayerView({
     required this.seat,
@@ -515,6 +628,9 @@ class PlayerView {
     this.lastExchange,
     this.canRedeal = false,
     this.canTek = false,
+    this.tekStage,
+    this.tekDeclared = const [],
+    this.tekOutcome,
   });
 }
 
@@ -563,5 +679,8 @@ PlayerView viewFor(GameState st, int seat) {
             givenCard: inPair(last.from) ? last.givenCard : null),
     canRedeal: canRedeal(st, seat),
     canTek: canTek(st, seat),
+    tekStage: st.tekStage,
+    tekDeclared: List<int>.from(st.tekDeclared),
+    tekOutcome: st.tekStage == 'announce' ? st.tekOutcome : null,
   );
 }
