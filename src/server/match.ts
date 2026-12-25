@@ -435,37 +435,56 @@ async function settle(tx: Tx, row: Row, m: MatchData, cfg: AppConfig) {
     let coins = 0, xp = 0, levelBefore = meta.level, levelAfter = meta.level;
     if (meta.userId) {
       const uid = meta.userId;
-      if (left) {
-        // Seat never came back after leaving: deferred abandonment
-        // penalty (leave itself no longer bans — rejoining must
-        // stay possible for the whole match).
-        const [u] = await tx.select().from(users).where(eq(users.id, uid)).for("update");
-        const v = u.leaveViolations + 1;
-        const mins = cfg.leavePenaltyMinutes[Math.min(v - 1, cfg.leavePenaltyMinutes.length - 1)];
-        await tx
+      // Seat payments run inside a savepoint: one seat's data
+      // problem (deleted user mid-match, prod schema drift such
+      // as a missing ledger unique index) must roll back only
+      // that seat — never the whole settlement, which would
+      // freeze the finished match for every player forever.
+      // Idempotency keys keep the outer 30s retry safe.
+      await tx.execute(sql.raw(`savepoint settle_seat_${seat}`));
+      try {
+        const [u0] = await tx.select({ id: users.id }).from(users).where(eq(users.id, uid)).for("update");
+        if (!u0) throw new Error(`settle seat user missing match=${row.id} seat=${seat} uid=${uid}`);
+        if (left) {
+          // Seat never came back after leaving: deferred abandonment
+          // penalty (leave itself no longer bans — rejoining must
+          // stay possible for the whole match).
+          const [u] = await tx.select().from(users).where(eq(users.id, uid)).for("update");
+          const v = u.leaveViolations + 1;
+          const mins = cfg.leavePenaltyMinutes[Math.min(v - 1, cfg.leavePenaltyMinutes.length - 1)];
+          await tx
+            .update(users)
+            .set({ leaveViolations: v, onlineBanUntil: new Date(Date.now() + mins * 60000) })
+            .where(eq(users.id, uid));
+        }
+        if (paid) {
+          await adjustCoins(tx, uid, prize, "match_prize", `prize:${row.id}:${uid}`, `match:${row.id}`);
+          coins = prize;
+          const r = await grantXp(tx, uid, xpWin, "match_win", `xp:${row.id}:${uid}`);
+          xp = r.gained;
+          levelBefore = r.before;
+        }
+        const [u] = await tx
           .update(users)
-          .set({ leaveViolations: v, onlineBanUntil: new Date(Date.now() + mins * 60000) })
-          .where(eq(users.id, uid));
+          .set({ matches: sql`${users.matches} + 1`, wins: sql`${users.wins} + ${paid ? 1 : 0}`, activeMatchId: null })
+          .where(eq(users.id, uid))
+          .returning({ level: users.level });
+        if (!paid) levelBefore = u.level;
+        levelAfter = u.level;
+        await tx
+          .update(matchPlayers)
+          .set({ won: paid, coinsDelta: paid ? prize - row.entryFee : -row.entryFee, xpGained: xp, finishedAt: new Date() })
+          .where(and(eq(matchPlayers.matchId, row.id), eq(matchPlayers.seat, seat)));
+        await notify(tx, uid, "result", { matchId: row.id, won: paid, coins, xp });
+        await tx.execute(sql.raw(`release savepoint settle_seat_${seat}`));
+      } catch (e) {
+        await tx.execute(sql.raw(`rollback to savepoint settle_seat_${seat}`));
+        console.error("settle seat failed match", row.id, "seat", seat, e);
+        coins = 0;
+        xp = 0;
+        levelBefore = meta.level;
+        levelAfter = meta.level;
       }
-      if (paid) {
-        await adjustCoins(tx, uid, prize, "match_prize", `prize:${row.id}:${uid}`, `match:${row.id}`);
-        coins = prize;
-        const r = await grantXp(tx, uid, xpWin, "match_win", `xp:${row.id}:${uid}`);
-        xp = r.gained;
-        levelBefore = r.before;
-      }
-      const [u] = await tx
-        .update(users)
-        .set({ matches: sql`${users.matches} + 1`, wins: sql`${users.wins} + ${paid ? 1 : 0}`, activeMatchId: null })
-        .where(eq(users.id, uid))
-        .returning({ level: users.level });
-      if (!paid) levelBefore = u.level;
-      levelAfter = u.level;
-      await tx
-        .update(matchPlayers)
-        .set({ won: paid, coinsDelta: paid ? prize - row.entryFee : -row.entryFee, xpGained: xp, finishedAt: new Date() })
-        .where(and(eq(matchPlayers.matchId, row.id), eq(matchPlayers.seat, seat)));
-      await notify(tx, uid, "result", { matchId: row.id, won: paid, coins, xp });
     }
     players.push({
       seat, name: meta.name, avatar: meta.avatar, frame: meta.frame, bot: meta.bot, publicId: meta.publicId,
