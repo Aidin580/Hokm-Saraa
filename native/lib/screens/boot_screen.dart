@@ -69,7 +69,6 @@ class _BootScreenState extends State<BootScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       const assets = [
-        'assets/art/bg-coffeehouse.jpg',
         'assets/art/logo.webp',
         'assets/cardbacks/cb_classic.webp',
         'assets/cardfronts/cb_classic.webp',
@@ -77,6 +76,14 @@ class _BootScreenState extends State<BootScreen> {
       for (final a in assets) {
         precacheImage(AssetImage(a), context);
       }
+      // Bg precached at the exact resize GameBackground displays
+      // with (bgCacheWidth). A plain precache misses that cache
+      // key, so the resized variant would decode — and hitch —
+      // on first show instead of during the splash.
+      precacheImage(
+          ResizeImage(AssetImage('assets/art/bg-coffeehouse.jpg'),
+              width: bgCacheWidth(context)),
+          context);
       precacheImage(AssetImage(avatarAsset('av_cyrus')), context);
       precacheImage(AssetImage(avatarAsset('av_tiger')), context);
       final fr = frameAsset('fr_basic');

@@ -365,7 +365,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         setState(() => _avatar = a.id);
       },
       child: Container(
-        padding: EdgeInsets.symmetric(vertical: 12),
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
           color: selected ? Color(0xB35A341D) : Color(0x40000000),
           borderRadius: BorderRadius.circular(16),
@@ -386,13 +386,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
         child: Stack(
           clipBehavior: Clip.none,
+          // Center the portrait+label in the card (the default
+          // topStart alignment pinned them to the RTL start edge).
+          alignment: Alignment.topCenter,
           children: [
             Opacity(
               opacity: selected ? 1 : 0.7,
               child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  AvatarWidget(avatar: a.id, frame: 'fr_basic', size: 84),
-                  SizedBox(height: 20),
+                  AvatarWidget(avatar: a.id, frame: 'fr_basic', size: 72),
+                  SizedBox(height: 16),
                   Text(a.name,
                       style: TextStyle(
                           fontSize: 14, fontWeight: FontWeight.bold)),

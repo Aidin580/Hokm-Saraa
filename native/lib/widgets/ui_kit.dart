@@ -236,7 +236,11 @@ class SlideUpIn extends StatelessWidget {
         opacity: t,
         child: Transform.translate(offset: Offset(0, 40 * (1 - t)), child: child),
       ),
-      child: child,
+      // Rasterize the subtree once: the entrance then animates a
+      // cached texture instead of repainting/resampling every
+      // frame at fractional offsets (visible shimmer on photos
+      // and avatar art during the slide).
+      child: RepaintBoundary(child: child),
     );
   }
 }
