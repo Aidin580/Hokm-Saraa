@@ -70,6 +70,7 @@ class _BootScreenState extends State<BootScreen> {
       if (!mounted) return;
       const assets = [
         'assets/art/logo.webp',
+        'assets/art/studio_ajdara.png',
         'assets/cardbacks/cb_classic.webp',
         'assets/cardfronts/cb_classic.webp',
       ];
@@ -330,7 +331,14 @@ class _BootScreenState extends State<BootScreen> {
             child: Padding(
               padding: EdgeInsets.only(
                   top: MediaQuery.paddingOf(context).top + 40),
-              child: const _LogoIn(),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const _LogoIn(),
+                  SizedBox(height: 14),
+                  const _StudioCredit(),
+                ],
+              ),
             ),
           ),
         ),
@@ -569,6 +577,54 @@ class _LogoIn extends StatelessWidget {
         width: 300,
         filterQuality: FilterQuality.high,
         errorBuilder: (_, __, ___) => SizedBox.shrink(),
+      ),
+    );
+  }
+}
+
+/// Studio mark under the game logo: fades in once the logo lands —
+/// small enough to read as a credit, not a banner.
+class _StudioCredit extends StatelessWidget {
+  const _StudioCredit();
+
+  @override
+  Widget build(BuildContext context) {
+    LangScope.of(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 1500),
+      curve: Curves.easeOut,
+      builder: (_, t, child) {
+        final k = ((t - 0.35) / 0.65).clamp(0.0, 1.0);
+        return Opacity(
+          opacity: k,
+          child: Transform.translate(
+              offset: Offset(0, 8 * (1 - k)), child: child),
+        );
+      },
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset(
+            'assets/art/studio_ajdara.png',
+            height: 40,
+            filterQuality: FilterQuality.high,
+            gaplessPlayback: true,
+            errorBuilder: (_, __, ___) => SizedBox.shrink(),
+          ),
+          SizedBox(width: 9),
+          Text(
+            s('studio_name'),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: GameColors.gold,
+              shadows: [
+                Shadow(color: Color(0xCC000000), blurRadius: 10),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
