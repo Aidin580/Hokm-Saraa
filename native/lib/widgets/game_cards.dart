@@ -18,10 +18,18 @@ Widget suitIcon(Suit suit, double size) {
       suit, size, isRedSuit(suit) ? Color(0xFFC3202B) : Color(0xFF111111));
 }
 
-/// Vector suit pip (heart/spade/club/diamond paths). Text glyphs are
-/// avoided on purpose: Android renders the ♥/♦/♣ codepoints as
-/// multicolor emoji at unpredictable sizes, which destroyed pip
-/// placement/size consistency across ranks and screens.
+/// Suit pip (heart/spade/club/diamond). Text glyphs are avoided on
+/// purpose: Android renders the ♥/♦/♣ codepoints as multicolor emoji
+/// at unpredictable sizes, which destroyed pip placement/size
+/// consistency across ranks and screens.
+///
+/// The artwork is the classic French-deck silhouette set from the
+/// public-domain "vector-playing-cards" deck (code.google.com/p/
+/// vector-playing-cards, mirrored at github.com/notpeter/
+/// Vector-Playing-Cards), extracted as transparent PNGs under
+/// assets/suits/ and tinted to [color] here. The hand-drawn
+/// _SuitPainter below remains only as a fallback if an asset is
+/// missing.
 class _SuitShape extends StatelessWidget {
   final Suit suit;
   final double size;
@@ -31,10 +39,27 @@ class _SuitShape extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final name = switch (suit) {
+      Suit.s => 'spades',
+      Suit.c => 'clubs',
+      Suit.h => 'hearts',
+      Suit.d => 'diamonds',
+    };
     return SizedBox(
       width: size,
       height: size,
-      child: CustomPaint(painter: _SuitPainter(suit, color)),
+      child: ColorFiltered(
+        colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+        child: Image.asset(
+          'assets/suits/$name.png',
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) =>
+              CustomPaint(painter: _SuitPainter(suit, color)),
+        ),
+      ),
     );
   }
 }

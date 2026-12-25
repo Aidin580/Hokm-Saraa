@@ -39,6 +39,7 @@ flutter:
     - assets/badges/
     - assets/cardfronts/
     - assets/tables/
+    - assets/suits/
   fonts:
     - family: Vazirmatn
       fonts:
