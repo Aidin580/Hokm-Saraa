@@ -128,6 +128,9 @@ class _TableViewState extends State<TableView> {
   String? _selCardId; // tap-selected hand card (tap again / drag up = play)
   bool _revealDone = false;
   String? _revealKey;
+  // Trump landing effects fire once per hand (see didUpdateWidget).
+  int _trumpFxHand = -1;
+  String? _trumpFxKey;
   bool _collecting = false;
   Timer? _collectTimer;
   Timer? _tickTimer;
@@ -155,6 +158,11 @@ class _TableViewState extends State<TableView> {
   void initState() {
     super.initState();
     _revealKey = widget.matchKey;
+    // Trump landing effects already fired before this mount stay fired.
+    final g0 = widget.game;
+    if (g0.trump != null && g0.trick.any((p) => p.card.s == g0.trump)) {
+      _trumpFxHand = g0.handNo;
+    }
     if (widget.deadlineMs != null) {
       _tickTimer = Timer.periodic(Duration(milliseconds: 100), (_) {
         if (mounted) setState(() => _nowMs = DateTime.now().millisecondsSinceEpoch);
@@ -170,6 +178,24 @@ class _TableViewState extends State<TableView> {
       _revealDone = false;
     }
     final g = widget.game;
+    // Trump landing effects (table shake + burst): only for the
+    // FIRST trump played in each hand — not again on every trick
+    // someone trumps in.
+    String? firstTrumpKey;
+    if (g.trump != null) {
+      for (final p in g.trick) {
+        if (p.card.s == g.trump) {
+          firstTrumpKey = '${g.handNo}-${p.card.id}';
+          break;
+        }
+      }
+    }
+    if (firstTrumpKey != null && _trumpFxHand != g.handNo) {
+      _trumpFxHand = g.handNo;
+      _trumpFxKey = firstTrumpKey;
+    } else if (firstTrumpKey != _trumpFxKey) {
+      _trumpFxKey = null;
+    }
     // trick collection + sound cues (web useEffect)
     if (g.phase == Phase.trickDone && _pPhase != Phase.trickDone) {
       setState(() => _collecting = false);
@@ -984,18 +1010,9 @@ class _TableViewState extends State<TableView> {
     final winnerRel = g.trickWinner == null ? null : _rel(g.trickWinner!, you);
     final hasArt = widget.tableArt != null;
 
-    // Last trump played this trick (table-shake trigger identity).
-    String? trumpShakeKey;
-    if (g.trump != null) {
-      for (final p in g.trick) {
-        if (p.card.s == g.trump) {
-          // Only the trick's FIRST trump shakes the table (once),
-          // not every trump played into the trick.
-          trumpShakeKey = '${g.handNo}-${p.card.id}';
-          break;
-        }
-      }
-    }
+    // First-trump-of-the-hand trigger identity (tracked in
+    // didUpdateWidget): later trump-ins stay plain card landings.
+    final trumpShakeKey = _trumpFxKey;
 
     return LayoutBuilder(builder: (context, c) {
       final fw = c.maxWidth;
