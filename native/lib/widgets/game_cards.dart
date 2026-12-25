@@ -441,23 +441,62 @@ class CardFace extends StatelessWidget {
     final face = card.r >= 11 && card.r <= 13;
     const serif = 'Georgia';
 
-    Widget corner() => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(rank,
-                style: TextStyle(
-                    fontSize: w * 0.21,
-                    height: 1,
-                    fontWeight: FontWeight.w800,
-                    fontFamily: serif,
-                    color: color)),
-            SizedBox(height: w * 0.015),
-            _SuitShape(card.s, w * 0.17, color),
-          ],
-        );
+    Widget corner() {
+      final inner = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(rank,
+              style: TextStyle(
+                  fontSize: w * 0.21,
+                  height: 1,
+                  fontWeight: FontWeight.w800,
+                  fontFamily: serif,
+                  color: color)),
+          SizedBox(height: w * 0.015),
+          _SuitShape(card.s, w * 0.17, color),
+        ],
+      );
+      // Shah theme: the plate's dark relief borders would swallow
+      // the index, so it sits on a small cream plaque (as on real
+      // court decks) — indices stay exact and readable.
+      if (themeId != 'cb_shah') return inner;
+      return Container(
+        padding: EdgeInsets.symmetric(
+            horizontal: w * 0.045, vertical: w * 0.03),
+        decoration: BoxDecoration(
+          color: const Color(0xF2F7EFDB),
+          border: Border.all(color: GameColors.gold, width: 1.4),
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: inner,
+      );
+    }
 
     Widget center;
-    if (face) {
+    if (face && themeId == 'cb_shah') {
+      // Shah bundle courts: illustrated Achaemenid portraits
+      // (Cyrus / queen / Immortal guard) in suit-colored frames.
+      // Corners stay programmatic, so indices are always exact.
+      final court = card.r == 13 ? 'king' : card.r == 12 ? 'queen' : 'jack';
+      center = Container(
+        width: w * 0.58,
+        height: h * 0.54,
+        decoration: BoxDecoration(
+          color: const Color(0xFF241A12),
+          border: Border.all(color: color, width: 2),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(5),
+          child: Image.asset(
+            'assets/cards/shah_courts/$court.webp',
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.medium,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          ),
+        ),
+      );
+    } else if (face) {
       center = Container(
         width: w * 0.5,
         height: h * 0.5,
