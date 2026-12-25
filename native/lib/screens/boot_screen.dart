@@ -36,8 +36,9 @@ class _BootScreenState extends State<BootScreen> {
   final Stopwatch _sw = Stopwatch()..start();
   Timer? _splashTimer;
 
-  // Studio splash phase: the mark fades in soft, holds briefly,
-  // then fades out soft; loading then continues without it.
+  // Studio splash phase (before loading, not part of it): black
+  // page, mark fades in soft, holds ~1s, then crossfades out into
+  // the loading page, which gets its own full progress window.
   bool _showStudioPhase = true;
   Timer? _studioTimer;
   double _pct = 0;
@@ -57,12 +58,15 @@ class _BootScreenState extends State<BootScreen> {
     _splashTimer = Timer.periodic(Duration(milliseconds: 80), (_) {
       if (!mounted) return;
       final e = _sw.elapsedMilliseconds;
+      // Loading progress runs only in the loading phase (after the
+      // studio splash crossfade): 0% at 2.5s, full at 7.0s.
+      final loadE = e - 2500;
       setState(() {
-        _pct = (e / 5000 * 100).clamp(0, 100);
-        _tip = (e / (5000 / 3)).floor().clamp(0, 2);
+        _pct = loadE <= 0 ? 0 : (loadE / 4500 * 100).clamp(0, 100);
+        _tip = loadE <= 0 ? 0 : (loadE / 1500).floor().clamp(0, 2);
       });
     });
-    _studioTimer = Timer(Duration(milliseconds: 1800), () {
+    _studioTimer = Timer(Duration(milliseconds: 1900), () {
       if (mounted) setState(() => _showStudioPhase = false);
     });
     _start();
@@ -172,11 +176,12 @@ class _BootScreenState extends State<BootScreen> {
     _enterOfflineOrOnboarding(cfg: cfg);
   }
 
-  /// Waits until the splash has been up for its full 5s window
-  /// (web Splash parity) before routing onward. Returns false if
-  /// this screen went away meanwhile.
+  /// Waits until the studio splash + loading windows have run
+  /// their course (2.5s splash/crossfade + 4.5s loading = 7s)
+  /// before routing onward. Returns false if this screen went
+  /// away meanwhile.
   Future<bool> _waitMinSplash() async {
-    final remaining = 5000 - _sw.elapsedMilliseconds;
+    final remaining = 7000 - _sw.elapsedMilliseconds;
     if (remaining > 0) {
       await Future.delayed(Duration(milliseconds: remaining));
     }
@@ -186,7 +191,7 @@ class _BootScreenState extends State<BootScreen> {
   Future<void> _enterOfflineOrOnboarding({AppConfig? cfg}) async {
     final cached = widget.api.readCachedMe();
     final effectiveCfg = cfg ?? _cfg;
-    // Full 5s loading before routing onward; the network blocker
+    // Full splash+loading before routing onward; the network blocker
     // (no config and no cached profile) shows immediately instead.
     if (cached != null || effectiveCfg != null) {
       if (!await _waitMinSplash()) return;
@@ -275,90 +280,151 @@ class _BootScreenState extends State<BootScreen> {
 
   Widget _buildSplash() {
     final label = _pct >= 100 ? _status : _tips[_tip];
-    return Column(
+    final cw = bgCacheWidth(context);
+    return Stack(
+      fit: StackFit.expand,
       children: [
-        Expanded(
-          child: Center(
-            child: AnimatedOpacity(
-              opacity: _showStudioPhase ? 1 : 0,
-              duration: Duration(milliseconds: 650),
-              curve: Curves.easeInOut,
-              child: _StudioSplashMark(),
-            ),
-          ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(24, 0, 24, 48),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: 320),
-            child: Column(
-              children: [
-                Text(
-                  label,
-                  key: ValueKey<String>(label),
-                  style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: GameColors.gold),
-                ),
-                SizedBox(height: 8),
-                Container(
-                  height: 14,
-                  padding: EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: Color(0x8C000000),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                        color: GameColors.gold.withAlpha(179), width: 1),
+        // Loading page (fades in as the studio mark fades out):
+        // coffeehouse art + game logo + progress. No studio name
+        // here — that only belongs to the splash before it.
+        AnimatedOpacity(
+          opacity: _showStudioPhase ? 0 : 1,
+          duration: Duration(milliseconds: 600),
+          curve: Curves.easeInOut,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset(
+                'assets/art/bg-coffeehouse.jpg',
+                fit: BoxFit.cover,
+                cacheWidth: cw,
+                filterQuality: FilterQuality.high,
+                gaplessPlayback: true,
+                errorBuilder: (_, __, ___) =>
+                    ColoredBox(color: GameColors.bg),
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x8C000000),
+                      Color(0x00000000),
+                      Color(0xBF000000),
+                    ],
+                    stops: [0, 0.5, 1],
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+              Column(
+                children: [
+                  Expanded(
                     child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: FractionallySizedBox(
-                        widthFactor: _pct / 100,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.centerLeft,
-                              end: Alignment.centerRight,
-                              colors: [Color(0xFFB9812A), Color(0xFFF7D27C)],
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                  color: Color(0xB3F7D27C),
-                                  blurRadius: 10),
-                            ],
-                          ),
-                        ),
+                      alignment: Alignment.topCenter,
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                            top: MediaQuery.paddingOf(context).top + 40),
+                        // Keyed by phase so the logo entrance replays
+                        // as the loading page fades in.
+                        child: _LogoIn(
+                            key: ValueKey(_showStudioPhase
+                                ? 'studio'
+                                : 'loading')),
                       ),
                     ),
                   ),
-                ),
-                SizedBox(height: 6),
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text('${_pct.floor()}%',
-                      style: TextStyle(
-                          fontSize: 12, color: Color(0x99FFFFFF))),
-                ),
-                ValueListenableBuilder<String>(
-                  valueListenable: ErrorStore.notifier,
-                  builder: (_, message, ___) => message.isEmpty
-                      ? SizedBox.shrink()
-                      : Padding(
-                          padding: EdgeInsets.only(top: 8),
-                          child: Text(
-                            message,
-                            textAlign: TextAlign.center,
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(24, 0, 24, 48),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: 320),
+                      child: Column(
+                        children: [
+                          Text(
+                            label,
+                            key: ValueKey<String>(label),
                             style: TextStyle(
-                                color: Colors.redAccent, fontSize: 11),
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: GameColors.gold),
                           ),
-                        ),
-                ),
-              ],
-            ),
+                          SizedBox(height: 8),
+                          Container(
+                            height: 14,
+                            padding: EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              color: Color(0x8C000000),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                  color: GameColors.gold.withAlpha(179),
+                                  width: 1),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(999),
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: FractionallySizedBox(
+                                  widthFactor: _pct / 100,
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.centerLeft,
+                                        end: Alignment.centerRight,
+                                        colors: [
+                                          Color(0xFFB9812A),
+                                          Color(0xFFF7D27C)
+                                        ],
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                            color: Color(0xB3F7D27C),
+                                            blurRadius: 10),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          SizedBox(height: 6),
+                          Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Text('${_pct.floor()}%',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0x99FFFFFF))),
+                          ),
+                          ValueListenableBuilder<String>(
+                            valueListenable: ErrorStore.notifier,
+                            builder: (_, message, ___) => message.isEmpty
+                                ? SizedBox.shrink()
+                                : Padding(
+                                    padding: EdgeInsets.only(top: 8),
+                                    child: Text(
+                                      message,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                          color: Colors.redAccent,
+                                          fontSize: 11),
+                                    ),
+                                  ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
+        ),
+        // Studio splash page: black + centered mark, fades out soft
+        // into the loading page above (crossfade).
+        AnimatedOpacity(
+          opacity: _showStudioPhase ? 1 : 0,
+          duration: Duration(milliseconds: 600),
+          curve: Curves.easeInOut,
+          child: Center(child: _StudioSplashMark()),
         ),
       ],
     );
@@ -482,6 +548,49 @@ class _BootScreenState extends State<BootScreen> {
           Text(s('exitHint'),
               style: TextStyle(fontSize: 12, color: Color(0x99FFFFFF))),
       ],
+    );
+  }
+}
+
+/// Web GameLogo logoIn (.9s cubic-bezier(.2,.9,.3,1.1)): scale .6
+/// rotate -8deg -> 1.08/2deg at 60% -> 1. Restored for the loading
+/// page (phase-keyed in _buildSplash so the entrance replays when
+/// the loading page fades in).
+class _LogoIn extends StatelessWidget {
+  const _LogoIn({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    LangScope.of(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 900),
+      curve: Cubic(0.2, 0.9, 0.3, 1.1),
+      builder: (_, t, child) {
+        double scale, rotDeg;
+        if (t < 0.6) {
+          final k = t / 0.6;
+          scale = 0.6 + 0.48 * k;
+          rotDeg = -8 + 10 * k;
+        } else {
+          final k = (t - 0.6) / 0.4;
+          scale = 1.08 - 0.08 * k;
+          rotDeg = 2 - 2 * k;
+        }
+        return Opacity(
+          opacity: t.clamp(0, 1),
+          child: Transform.rotate(
+            angle: rotDeg * 3.14159 / 180,
+            child: Transform.scale(scale: scale, child: child),
+          ),
+        );
+      },
+      child: Image.asset(
+        'assets/art/logo.webp',
+        width: 300,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, __, ___) => SizedBox.shrink(),
+      ),
     );
   }
 }
