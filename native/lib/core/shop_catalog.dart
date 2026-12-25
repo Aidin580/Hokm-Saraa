@@ -98,7 +98,7 @@ const catalog = <ShopItem>[
       fa: 'بسته دربار شاهی',
       en: 'Shah\'s Court Bundle',
       rarity: 'legendary',
-      premiumPrice: 290000,
+      premiumPrice: 69000,
       emoji: '🎁',
       bundleItems: ['av_shah', 'fr_shah', 'cb_shah', 'bd_shah']),
   ShopItem(
@@ -107,7 +107,7 @@ const catalog = <ShopItem>[
       fa: 'بسته باغ پریان',
       en: 'Pari Garden Bundle',
       rarity: 'legendary',
-      premiumPrice: 290000,
+      premiumPrice: 69000,
       emoji: '🎁',
       bundleItems: ['av_pari', 'fr_pari', 'cb_pari', 'bd_pari']),
 ];
