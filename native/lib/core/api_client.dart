@@ -12,7 +12,7 @@ import 'models.dart';
 import 'strings.dart';
 
 /// Mirrors web APP_VERSION (src/lib/client.ts). Bump together with store releases.
-const appVersion = '1.6.0';
+const appVersion = '1.7.0';
 
 class ApiException implements Exception {
   final int status;
