@@ -35,6 +35,11 @@ class _BootScreenState extends State<BootScreen> {
   // splash progress (web Splash: 5s window)
   final Stopwatch _sw = Stopwatch()..start();
   Timer? _splashTimer;
+
+  // Studio splash phase: the mark fades in soft, holds briefly,
+  // then fades out soft; loading then continues without it.
+  bool _showStudioPhase = true;
+  Timer? _studioTimer;
   double _pct = 0;
   int _tip = 0;
 
@@ -56,6 +61,9 @@ class _BootScreenState extends State<BootScreen> {
         _pct = (e / 5000 * 100).clamp(0, 100);
         _tip = (e / (5000 / 3)).floor().clamp(0, 2);
       });
+    });
+    _studioTimer = Timer(Duration(milliseconds: 1800), () {
+      if (mounted) setState(() => _showStudioPhase = false);
     });
     _start();
     // First-run smoothness: decode the art the first screens need
@@ -102,6 +110,7 @@ class _BootScreenState extends State<BootScreen> {
   @override
   void dispose() {
     _splashTimer?.cancel();
+    _studioTimer?.cancel();
     super.dispose();
   }
 
@@ -269,7 +278,14 @@ class _BootScreenState extends State<BootScreen> {
     return Column(
       children: [
         Expanded(
-          child: Center(child: _StudioSplashMark()),
+          child: Center(
+            child: AnimatedOpacity(
+              opacity: _showStudioPhase ? 1 : 0,
+              duration: Duration(milliseconds: 650),
+              curve: Curves.easeInOut,
+              child: _StudioSplashMark(),
+            ),
+          ),
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(24, 0, 24, 48),
