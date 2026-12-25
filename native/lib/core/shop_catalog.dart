@@ -145,10 +145,10 @@ class CoinPack {
 const coinPacks = <CoinPack>[
   CoinPack('pack_1', 1000, 10000, 10000, 0),
   CoinPack('pack_2', 2500, 25000, 25000, 0),
-  CoinPack('pack_3', 5500, 52250, 55000, 0.05),
-  CoinPack('pack_4', 12000, 110400, 120000, 0.08),
-  CoinPack('pack_5', 26000, 234000, 260000, 0.1),
-  CoinPack('pack_6', 60000, 510000, 600000, 0.15),
+  CoinPack('pack_3', 5500, 49500, 55000, 0.1),
+  CoinPack('pack_4', 12000, 102000, 120000, 0.15),
+  CoinPack('pack_5', 26000, 208000, 260000, 0.2),
+  CoinPack('pack_6', 50000, 375000, 500000, 0.25),
 ];
 
 const quickChat = <(String, String)>[

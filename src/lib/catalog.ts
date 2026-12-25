@@ -103,10 +103,10 @@ export const COIN_PACK_BASE_RATE = 10; // IRT per coin (undiscounted)
 export const COIN_PACKS = [
   { id: "pack_1", coins: 1000, discount: 0 },
   { id: "pack_2", coins: 2500, discount: 0 },
-  { id: "pack_3", coins: 5500, discount: 0.05 },
-  { id: "pack_4", coins: 12000, discount: 0.08 },
-  { id: "pack_5", coins: 26000, discount: 0.1 },
-  { id: "pack_6", coins: 60000, discount: 0.15 }, // largest pack: always 15% off
+  { id: "pack_3", coins: 5500, discount: 0.1 },
+  { id: "pack_4", coins: 12000, discount: 0.15 },
+  { id: "pack_5", coins: 26000, discount: 0.2 },
+  { id: "pack_6", coins: 50000, discount: 0.25 }, // largest pack: 50k coins, always 25% off
 ].map((p) => ({ ...p, undiscounted: p.coins * COIN_PACK_BASE_RATE, price: Math.round(p.coins * COIN_PACK_BASE_RATE * (1 - p.discount)) }));
 
 export const QUICK_CHAT = [
