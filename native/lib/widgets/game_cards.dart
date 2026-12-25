@@ -417,11 +417,12 @@ class CardFace extends StatelessWidget {
     final themeItem = themeId == null ? null : shopItemById[themeId];
     final isPlainDefault = themeId == 'cb_classic';
     // Full-deck artwork themes (real illustrated faces, no accent
-    // tint/border): the default classic deck (public-domain
-    // vector-playing-cards) and royal/persian/midnight with the
-    // illustrated sets from github.com/ianrastall/playing-cards
-    // designs 1-3 (MIT). Sunset and the bundle themes keep the
-    // programmatic face over their designed front plate.
+    // tint/border): the default classic deck is ianrastall's
+    // standard design (github.com/ianrastall/playing-cards,
+    // designs/standard; card assets CC0-1.0) — same maker as
+    // royal/persian/midnight (designs 1-3, MIT). Sunset and the
+    // bundle themes keep the programmatic face over their
+    // designed front plate.
     final String? artDir;
     if (themeId == null || isPlainDefault) {
       artDir = 'classic';
