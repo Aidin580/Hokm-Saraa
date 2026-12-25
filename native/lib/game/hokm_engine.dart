@@ -256,19 +256,21 @@ void startHand(GameState st, [Rng? rng]) {
 // ---------------------------------------------------------------------------
 // House abilities (mirror of engine.ts)
 // 1) Hakem redeal: during trump selection, a hakem whose 5 cards
-//    contain no 10 may throw all 5 face-up and draw 5 fresh ones
+//    are all under 10 (ranks 2-9 only) may throw all 5 face-up and
 //    (thrown cards reshuffled into the stock). Repeatable.
 // 2) Tek-kart: a non-hakem with exactly one trump, before their
 //    first play of the hand, may declare tek-kart: their sole trump
 //    goes to their partner, who gives back one card of their choice.
 // ---------------------------------------------------------------------------
-bool hasTen(List<Card> hand) => hand.any((c) => c.r == 10);
+/// Redeal condition ("under ten"): EVERY card is a 2..9 —
+/// no 10/J/Q/K/A anywhere in the five.
+bool allUnderTen(List<Card> hand) => hand.every((c) => c.r < 10);
 
 bool canRedeal(GameState st, int seat) =>
     st.phase == Phase.trump &&
     seat == st.hakem &&
     st.hands[seat].length == 5 &&
-    !hasTen(st.hands[seat]);
+    allUnderTen(st.hands[seat]);
 
 List<Card> redeal(GameState st, int seat, [Rng? rng]) {
   if (!canRedeal(st, seat)) throw const GameError('cannot_redeal');

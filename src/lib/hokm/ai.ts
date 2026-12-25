@@ -138,7 +138,7 @@ export const inHand = (hand: Card[], c: Card) => hand.some((h) => sameCard(h, c)
 
 // ---- house-ability decisions (AI only ever sees its own view) ----
 export function aiRedealWants(hand: Card[], level: Level, used: number, rng: Rng = secureInt): boolean {
-  if (hand.some((c) => c.r === 10)) return false;
+  if (!hand.every((c) => c.r < 10)) return false;
   if (level === "hard") return used < 3;
   if (level === "medium") return used < 2 && rng(100) < 70;
   return used < 1 && rng(100) < 35;

@@ -181,7 +181,7 @@ bool inHand(List<Card> hand, Card c) => hand.any((h) => sameCard(h, c));
 // ---- house-ability decisions (mirror of ai.ts) ----
 bool aiRedealWants(List<Card> hand, AiLevel level, int used, [Rng? rng]) {
   final rand = rng ?? _secureInt;
-  if (hand.any((c) => c.r == 10)) return false;
+  if (!hand.every((c) => c.r < 10)) return false;
   if (level == AiLevel.hard) return used < 3;
   if (level == AiLevel.medium) return used < 2 && rand(100) < 70;
   return used < 1 && rand(100) < 35;
