@@ -308,8 +308,10 @@ class CardFace extends StatelessWidget {
   final bool dim;
   final bool isTrump;
 
-  /// Equipped card-theme item id: accents the front (border, inner
-  /// hairline, watermark, tint). Pips stay programmatic and exact.
+  /// Equipped card-theme item id. Themes with full-deck artwork
+  /// (classic/royal/persian/midnight) show real illustrated faces;
+  /// the rest accent the programmatic front (border, hairline,
+  /// watermark, tint) over their designed front plate.
   final String? themeId;
 
   CardFace({
@@ -413,15 +415,27 @@ class CardFace extends StatelessWidget {
     final color = red ? Color(0xFFC3202B) : Color(0xFF111111);
     final rank = _rankLabel(card.r);
     final themeItem = themeId == null ? null : shopItemById[themeId];
-    // cb_classic is the default deck every new player starts with.
-    // Its faces are the real classic deck artwork (full 52-card
-    // set under assets/cards/classic/, from the public-domain
-    // vector-playing-cards deck) — no accent tint/border. A
-    // bought/equipped theme keeps the programmatic face over its
-    // designed front plate instead.
     final isPlainDefault = themeId == 'cb_classic';
-    final useClassicArt = themeId == null || isPlainDefault;
-    final acc = themeItem == null || isPlainDefault
+    // Full-deck artwork themes (real illustrated faces, no accent
+    // tint/border): the default classic deck (public-domain
+    // vector-playing-cards) and royal/persian/midnight with the
+    // illustrated sets from github.com/ianrastall/playing-cards
+    // designs 1-3 (MIT). Sunset and the bundle themes keep the
+    // programmatic face over their designed front plate.
+    final String? artDir;
+    if (themeId == null || isPlainDefault) {
+      artDir = 'classic';
+    } else if (themeId == 'cb_royal') {
+      artDir = 'royal';
+    } else if (themeId == 'cb_persian') {
+      artDir = 'persian';
+    } else if (themeId == 'cb_midnight') {
+      artDir = 'midnight';
+    } else {
+      artDir = null;
+    }
+    final useArt = artDir != null;
+    final acc = themeItem == null || isPlainDefault || useArt
         ? null
         : parseHex(themeItem.accent);
     final face = card.r >= 11 && card.r <= 13;
@@ -513,7 +527,7 @@ class CardFace extends StatelessWidget {
           // the back); pips/corners render on top. The default
           // classic theme has no plate — it uses the real deck
           // artwork layer below instead.
-          if (themeItem != null && !isPlainDefault)
+          if (themeItem != null && !useArt)
             Positioned.fill(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(9),
@@ -524,34 +538,47 @@ class CardFace extends StatelessWidget {
                 ),
               ),
             ),
-          // Classic deck faces: the full illustrated card artwork
+          // Full-deck faces: the illustrated card artwork
           // (jokers excluded — Hokm never deals them). Contain over
           // the white gradient so the card's own border stays whole.
-          if (useClassicArt)
+          if (useArt)
             Positioned.fill(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(9),
                 child: Image.asset(
-                  'assets/cards/classic/${card.id}.webp',
+                  'assets/cards/$artDir/${card.id}.webp',
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.medium,
                   errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                 ),
               ),
             ),
-          if (!useClassicArt)
+          if (!useArt)
             PositionedDirectional(
               top: h * 0.04,
               start: w * 0.08,
               child: corner(),
             ),
-          if (!useClassicArt)
+          if (!useArt)
             PositionedDirectional(
               bottom: h * 0.04,
               end: w * 0.08,
               child: Transform.rotate(angle: 3.14159, child: corner()),
             ),
-          if (!useClassicArt) Center(child: center),
+          if (!useArt) Center(child: center),
+          // Trump ring drawn OVER the artwork (the container's own
+          // border sits under the card image and would be hidden).
+          if (isTrump)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(color: GameColors.gold, width: 2.5),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
