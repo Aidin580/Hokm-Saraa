@@ -217,7 +217,9 @@ class _LobbyScreenState extends State<LobbyScreen> {
   }
 
   void _invite() {
-    if (_inviteOpen) return;
+    // Friend invites only belong to private tables; a quick-game
+    // (public matchmaking) lobby never shows the invite entry.
+    if (_isPublic || _inviteOpen) return;
     _inviteCloseTimer?.cancel();
     final gen = ++_inviteGen;
     setState(() {
@@ -380,12 +382,14 @@ class _LobbyScreenState extends State<LobbyScreen> {
                       : s('start_fill')),
                 ),
               ],
-              SizedBox(height: 12),
-              GameButton.ghost(
-                expand: true,
-                onPressed: _invite,
-                child: Text(s('invite_friend')),
-              ),
+              if (!_isPublic) ...[
+                SizedBox(height: 12),
+                GameButton.ghost(
+                  expand: true,
+                  onPressed: _invite,
+                  child: Text(s('invite_friend')),
+                ),
+              ],
             ],
           ),
               ),
