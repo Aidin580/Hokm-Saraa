@@ -23,15 +23,21 @@ import type { User } from "./auth";
 const SPEED = Math.max(1, Number(process.env.HOKM_TEST_SPEED) || 1);
 const T = (ms: number) => Math.round(ms / SPEED);
 export const TURN_MS = T(15000);
-export const DISCONNECT_MS = T(10000);
+// Grace for a vanished heartbeat before the AI takes the seat
+// over: 20s, so brief mobile-network dips (Wi-Fi↔4G switch,
+// elevator, tunnel) don't hand the player's cards to a bot.
+export const DISCONNECT_MS = T(20000);
 const STEP_MS = T(800); // calm pacing between automated steps
 const jit = (ms: number) => Math.round(ms * (0.7 + Math.random() * 0.6)); // human-like bot pacing variance
 const TRICK_MS = T(1500);
 const HAND_MS = T(4500);
 const DEAL_MS = T(2600);
 const TRUMP_MS = T(1800);
-const STABLE_BEATS = 5;
-const BEAT_GAP_MS = T(4500);
+// Regain control after 3 consecutive heartbeats; a gap of up
+// to 8s between beats doesn't reset the counter (flaky links
+// often gap 5-7s right when they come back).
+const STABLE_BEATS = 3;
+const BEAT_GAP_MS = T(8000);
 
 export type Beats = Record<string, { seen: number; beat: number; stable: number }>;
 export interface SeatMeta {
@@ -81,11 +87,14 @@ function deadlineFor(m: MatchData, beats: Beats, seat: number, now: number): num
   const base = m.turnStart + TURN_MS;
   const seen = beats[String(seat)]?.seen ?? 0;
 
-  // If the player was connected at turn start, keep the full deadline
-  // while their heartbeat is still fresh.
-  // If they disconnect during the turn, allow 10 seconds to reconnect.
-  if (seen >= m.turnStart && now - seen > DISCONNECT_MS) {
-    return Math.min(base, seen + DISCONNECT_MS);
+  // Present and polling: the plain 15s turn cap applies.
+  // Unseen for >3s (network dip): the turn waits until
+  // last-seen + grace instead of the bare cap, so a brief dip
+  // never burns the player's card. Returning before the grace
+  // deadline restores the normal cap (and control — the seat is
+  // only marked disconnected if still gone at the deadline).
+  if (now - seen > 3000) {
+    return Math.max(base, seen + DISCONNECT_MS);
   }
 
   return base;
@@ -93,7 +102,7 @@ function deadlineFor(m: MatchData, beats: Beats, seat: number, now: number): num
 const controlled = (s: SeatMeta) => s.bot || s.aiReason !== null;
 const actor = (g: GameState) => (g.phase === "trump" ? g.hakem : g.turn);
 
-export function computeWake(m: MatchData, beats: Beats): number {
+export function computeWake(m: MatchData, beats: Beats, now: number = Date.now()): number {
   const g = m.game;
   if (g.phase === "matchDone") return 9e15;
   let wake: number;
@@ -104,8 +113,9 @@ export function computeWake(m: MatchData, beats: Beats): number {
     if (controlled(s)) {
       wake = m.actAt;
     } else {
-      const seen = Math.max(beats[String(actor(g))]?.seen ?? 0, m.turnStart);
-      wake = Math.max(m.actAt, Math.min(m.turnStart + TURN_MS, seen + DISCONNECT_MS + 50));
+      // Wake exactly when this actor's deadline fires (which may
+      // be the extended reconnect grace, past turnStart+TURN_MS).
+      wake = Math.max(m.actAt, deadlineFor(m, beats, actor(g), now) + 50);
     }
   }
   // A pending tek-kart exchange must wake the sweeper at its
@@ -225,7 +235,11 @@ export function advance(m: MatchData, beats: Beats, now: number, level: Level, e
     }
     const wasTrump = g.phase === "trump";
     aiMove(m, seat, (meta.bot ? level : "medium") as Level, ev);
-    m.actAt = when + jit((g.phase as string) === "trickDone" ? TRICK_MS : wasTrump ? TRUMP_MS : STEP_MS);
+    // A substitute AI playing a human's seat moves slower, so
+    // the returning player's remaining cards don't burn away in
+    // seconds while they regain control.
+    const subPace = !meta.bot && meta.aiReason !== null;
+    m.actAt = when + jit((g.phase as string) === "trickDone" ? TRICK_MS : wasTrump ? TRUMP_MS : subPace ? Math.round(STEP_MS * 1.6) : STEP_MS);
     m.turnStart = m.actAt;
     changed = true;
   }
