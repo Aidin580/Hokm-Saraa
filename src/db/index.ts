@@ -16,6 +16,10 @@ export const pool =
   new Pool({
     connectionString: databaseUrl,
     max: 20,
+    // Bound connection setup so a saturated pool fails fast
+    // instead of queueing requests into minutes-long stalls.
+    connectionTimeoutMillis: 8000,
+    idleTimeoutMillis: 10000,
   });
 
 if (process.env.NODE_ENV !== "production") {

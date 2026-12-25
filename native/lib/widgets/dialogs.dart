@@ -77,6 +77,23 @@ class _DailyBodyState extends State<_DailyBody> {
       safePop(context, true);
     } on ApiException catch (e) {
       if (!mounted) return;
+      if (e.code == 'already_claimed') {
+        // The reward is already in (e.g. a duplicated submission
+        // raced it server-side): refresh and close like a success
+        // instead of dead-ending on the error toast.
+        try {
+          final status = await widget.api.dailyStatus();
+          if (!mounted) return;
+          setState(() {
+            _status = status;
+            _busy = false;
+          });
+        } catch (_) {
+          setState(() => _busy = false);
+        }
+        safePop(context, true);
+        return;
+      }
       setState(() => _busy = false);
       toastErr(errorFa(e.code));
     } catch (_) {
