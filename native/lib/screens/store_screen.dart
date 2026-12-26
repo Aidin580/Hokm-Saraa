@@ -746,7 +746,7 @@ class _StoreScreenState extends State<StoreScreen> {
                           fontWeight: FontWeight.bold,
                           letterSpacing: 1.6,
                           color: Color(0x66FFFFFF))),
-                  SizedBox(height: 12),
+                  SizedBox(height: 24),
                   if (item.type == 'avatar')
                     AvatarWidget(avatar: item.id, frame: _me.frame, size: 110)
                   else if (item.type == 'frame')
@@ -757,13 +757,13 @@ class _StoreScreenState extends State<StoreScreen> {
                     ItemPreview(item: item, size: 110),
                 ],
               ),
-              SizedBox(height: 16),
+              SizedBox(height: 28),
               if (item.sub != null) ...[
                 Text(item.sub!,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                         fontSize: 13, color: Color(0x99E8C767))),
-                SizedBox(height: 10),
+                SizedBox(height: 14),
               ],
               if (owned)
                 if (equipped)
