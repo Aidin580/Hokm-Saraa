@@ -76,6 +76,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   _PublicProfile? _profile;
   String? _relation;
   bool _failed = false;
+  Me? _latestMe; // newest self Me after inventory equips (live)
 
   @override
   void initState() {
@@ -105,10 +106,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _openInventory() async {
-    final me = widget.me;
+    final me = _latestMe ?? widget.me;
     if (me == null) return;
-    final updated = await showInventoryModal(context, widget.api, me);
-    if (updated != null) widget.onMeChanged?.call(updated);
+    // Forward every equip refresh live: Home's header (and any
+    // re-open of this modal) must see the current loadout at once,
+    // not the stale snapshot captured when the profile was opened.
+    await showInventoryModal(context, widget.api, me, onMeChanged: (m) {
+      _latestMe = m;
+      widget.onMeChanged?.call(m);
+    });
   }
 
   @override
@@ -647,14 +653,24 @@ class _MatchHistoryState extends State<_MatchHistory> {
 // ---------------------------------------------------------------------------
 
 Future<Me?> showInventoryModal(
-    BuildContext context, ApiClient api, Me me) async {
-  return showGameModal<Me>(
+    BuildContext context, ApiClient api, Me me,
+    {ValueChanged<Me>? onMeChanged}) async {
+  Me? latest;
+  await showGameModal<Me>(
     context,
     title: s('collection'),
     wide: true,
     sheet: true,
-    child: _InventoryBody(api: api, me: me),
+    child: _InventoryBody(
+      api: api,
+      me: me,
+      onMeChanged: (m) {
+        latest = m;
+        onMeChanged?.call(m);
+      },
+    ),
   );
+  return latest;
 }
 
 List<(String, String, String)> get _slots => <(String, String, String)>[
@@ -674,7 +690,8 @@ const _previewSize = <String, double>{
 class _InventoryBody extends StatefulWidget {
   final ApiClient api;
   final Me me;
-  const _InventoryBody({required this.api, required this.me});
+  final ValueChanged<Me>? onMeChanged;
+  const _InventoryBody({required this.api, required this.me, this.onMeChanged});
 
   @override
   State<_InventoryBody> createState() => _InventoryBodyState();
@@ -718,6 +735,9 @@ class _InventoryBodyState extends State<_InventoryBody> {
       final r = await widget.api.fetchMe();
       if (!mounted) return;
       setState(() => _me = r.me);
+      // Propagate immediately so Home/profile never show the old
+      // loadout until the next app restart.
+      widget.onMeChanged?.call(r.me);
     } catch (_) {}
   }
 
