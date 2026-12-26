@@ -685,16 +685,51 @@ class _LogoIn extends StatelessWidget {
 
 /// Studio splash mark: the emblem large and centered on black
 /// (Unity-style first screen), gently fading/scaling in.
-class _StudioSplashMark extends StatelessWidget {
+class _StudioSplashMark extends StatefulWidget {
   const _StudioSplashMark();
+
+  @override
+  State<_StudioSplashMark> createState() => _StudioSplashMarkState();
+}
+
+class _StudioSplashMarkState extends State<_StudioSplashMark> {
+  bool _ready = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_ready) return;
+    // The emblem and the studio name must appear together, never
+    // the text first: hold the fade at 0 until the emblem variant
+    // actually displayed has decoded. The 700ms fallback only
+    // guarantees the splash proceeds on a pathologically slow
+    // first frame.
+    final w = MediaQuery.sizeOf(context).width;
+    final emblemW = w * 0.52 > 230 ? 230.0 : w * 0.52;
+    final cacheW =
+        (emblemW * MediaQuery.of(context).devicePixelRatio).round();
+    precacheImage(
+      ResizeImage(const AssetImage('assets/art/studio_ajdara.png'),
+          width: cacheW),
+      context,
+    ).whenComplete(() {
+      if (mounted) setState(() => _ready = true);
+    });
+    Future<void>.delayed(const Duration(milliseconds: 700), () {
+      if (mounted) setState(() => _ready = true);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
     final w = MediaQuery.sizeOf(context).width;
     final emblemW = w * 0.52 > 230 ? 230.0 : w * 0.52;
+    // PNG is 659x648: reserve the decoded size up front so the
+    // column can't shift when the emblem lands.
+    final emblemH = emblemW * 648 / 659;
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
+      tween: Tween(begin: 0, end: _ready ? 1 : 0),
       duration: Duration(milliseconds: 900),
       curve: Curves.easeOut,
       builder: (_, t, child) {
@@ -711,10 +746,12 @@ class _StudioSplashMark extends StatelessWidget {
             child: Image.asset(
               'assets/art/studio_ajdara.png',
               width: emblemW,
+              height: emblemH,
+              fit: BoxFit.contain,
               cacheWidth: (emblemW * MediaQuery.of(context).devicePixelRatio).round(),
               filterQuality: FilterQuality.medium,
               gaplessPlayback: true,
-              errorBuilder: (_, __, ___) => SizedBox.shrink(),
+              errorBuilder: (_, __, ___) => SizedBox(width: emblemW, height: emblemH),
             ),
           ),
           SizedBox(height: 18),
