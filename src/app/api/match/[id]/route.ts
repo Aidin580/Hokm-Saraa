@@ -15,7 +15,10 @@ const matchId = async (ctx: { params: Promise<Record<string, string>> }) => {
 export const GET = handler(async (req, ctx) => {
   const u = await requireUser(req);
   rateLimit(`mget:${u.id}`, 240, 60000);
-  await maybeSweep();
+  // Best-effort only: a lazy sweep must never delay (or, under lock
+  // contention, stall) this poll. getMatchView still runs a bounded
+  // sweep for THIS match when due; the cron covers the rest.
+  void maybeSweep().catch(() => {});
   // getMatchView runs the heartbeat/sweep first, so a 304 here
   // never skips presence updates — it only saves the payload.
   const { out, etag } = await getMatchView(await matchId(ctx), u);

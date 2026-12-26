@@ -2,7 +2,7 @@ import { db } from "@/db";
 import { leaderboardRewards } from "@/db/schema";
 import { SQL, sql } from "drizzle-orm";
 import { getConfig } from "./config";
-import { adjustCoins } from "./economy";
+import { adjustCoins, withLockTimeout } from "./economy";
 import { grantItem } from "./auth";
 import { notify } from "./notify";
 import { PeriodKind, period } from "./time";
@@ -78,6 +78,7 @@ export async function settleLeaderboards() {
         const coins = cat === "wealth" ? 0 : cfg.leaderboardRewards[kind][r.pos - 1] ?? 0;
         const item = kind === "weekly" && r.pos === 1 ? cfg.weeklyRewardItem : null;
         await db.transaction(async (tx) => {
+          await withLockTimeout(tx);
           const ins = await tx
             .insert(leaderboardRewards)
             .values({ periodKey: key, category: cat, rank: r.pos, userId: r.uid, coins, itemId: item })
@@ -96,6 +97,7 @@ export async function settleLeaderboards() {
     for (const r of await rankings(cat, "lifetime", 0, 3, null, null)) {
       if (r.pos > 3) continue;
       await db.transaction(async (tx) => {
+        await withLockTimeout(tx);
         if (await grantItem(tx, r.uid, cfg.lifetimeBadge, "leaderboard")) await notify(tx, r.uid, "leaderboard", { period: "lifetime", category: cat, rank: r.pos, item: cfg.lifetimeBadge });
       });
     }

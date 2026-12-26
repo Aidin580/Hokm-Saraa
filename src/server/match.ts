@@ -14,7 +14,7 @@ import {
 import { Level, aiPlay, aiRedealWants, aiTekCard, aiTekWants, aiTrump } from "@/lib/hokm/ai";
 import { QUICK_CHAT } from "@/lib/catalog";
 import { AppConfig, getConfig } from "./config";
-import { DbOrTx, Tx, adjustCoins, grantXp } from "./economy";
+import { DbOrTx, Tx, adjustCoins, grantXp, withLockTimeout } from "./economy";
 import { notify } from "./notify";
 import { HttpError } from "./util";
 import type { User } from "./auth";
@@ -371,6 +371,7 @@ async function mutate<T>(
 ): Promise<T> {
   const cfg = await getConfig();
   const pending = await db.transaction(async (tx) => {
+    await withLockTimeout(tx);
     const [row] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
     if (!row) throw new HttpError(404, "no_match");
     const m = row.state as unknown as MatchData;
@@ -417,6 +418,7 @@ async function mutate<T>(
     // keys make retries safe against double payment.
     try {
       await db.transaction(async (tx) => {
+        await withLockTimeout(tx);
         const [row] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
         if (!row || row.settled) return;
         const m = row.state as unknown as MatchData;
@@ -608,9 +610,18 @@ export async function getMatchView(matchId: number, user: User): Promise<{ out: 
     const b = (row.beats as Beats)[String(seat)] ?? { seen: 0, beat: 0, stable: 0 };
     const nb = { seen: now, beat: now, stable: now - b.beat <= BEAT_GAP_MS ? b.stable + 1 : 1 };
     (row.beats as Beats)[String(seat)] = nb;
-    await db.execute(
-      sql`update matches set beats = jsonb_set(beats, ${`{${seat}}`}::text[], ${JSON.stringify(nb)}::jsonb, true) where id = ${matchId}`
-    );
+    try {
+      await db.transaction(async (tx) => {
+        await withLockTimeout(tx);
+        await tx.execute(
+          sql`update matches set beats = jsonb_set(beats, ${`{${seat}}`}::text[], ${JSON.stringify(nb)}::jsonb, true) where id = ${matchId}`
+        );
+      });
+    } catch (e) {
+      // A row lock held by a stuck writer must not stall the view:
+      // presence just turns stale for this poll; the next retries.
+      console.error("getMatchView heartbeat failed match", matchId, e);
+    }
     const meta = (row.state as unknown as MatchData).seats[seat];
     if (now >= row.nextWake || (meta.aiReason === "disconnect" && nb.stable >= STABLE_BEATS)) {
       try {

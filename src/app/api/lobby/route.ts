@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export const GET = handler(async (req) => {
   const u = await requireUser(req);
-  await maybeSweep();
+  void maybeSweep().catch(() => {});
   return lobbyState(u);
 });
 

@@ -4,7 +4,7 @@ import { and, eq, inArray, lte, sql } from "drizzle-orm";
 import { createGame, secureInt } from "@/lib/hokm/engine";
 import { FREE_ITEMS, ITEM_MAP, SERVER_BOT_NAMES } from "@/lib/catalog";
 import { AppConfig, getConfig } from "./config";
-import { Tx, adjustCoins } from "./economy";
+import { Tx, adjustCoins, withLockTimeout } from "./economy";
 import { SeatMeta, newMatchData, computeWake, Beats } from "./match";
 import { effectiveStatus, type User } from "./auth";
 import { notify } from "./notify";
@@ -13,6 +13,7 @@ import { HttpError, rateLimit } from "./util";
 const LENGTHS = [3, 5, 7];
 
 async function lockLobby(tx: Tx, id: number) {
+  await withLockTimeout(tx);
   const [lb] = await tx.select().from(lobbies).where(eq(lobbies.id, id)).for("update");
   if (!lb || lb.status !== "open") throw new HttpError(404, "no_lobby");
   return lb;
@@ -183,6 +184,7 @@ export async function lobbyAction(user: User, body: Record<string, unknown>) {
     case "quick": {
       if (!LENGTHS.includes(len)) throw new HttpError(400, "bad_length");
       return db.transaction(async (tx) => {
+        await withLockTimeout(tx);
         await assertCanEnter(tx, user.id, cfg.entryFee[String(len)]);
         // serialize quick-match joins per table type so concurrent players fill one lobby instead of fragmenting
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"mm:" + len}))`);
@@ -209,6 +211,7 @@ export async function lobbyAction(user: User, body: Record<string, unknown>) {
     case "create": {
       if (!LENGTHS.includes(len)) throw new HttpError(400, "bad_length");
       return db.transaction(async (tx) => {
+        await withLockTimeout(tx);
         await assertCanEnter(tx, user.id, cfg.entryFee[String(len)]);
         const [nl] = await tx.insert(lobbies).values({ length: len, isPublic: false, hostId: user.id }).returning({ id: lobbies.id });
         await tx.insert(lobbyMembers).values({ lobbyId: nl.id, userId: user.id, seat: 0, ready: true });
@@ -300,6 +303,7 @@ export async function lobbyAction(user: User, body: Record<string, unknown>) {
 }
 
 async function leaveLobby(tx: Tx, userId: number) {
+  await withLockTimeout(tx);
   const [mem] = await tx.select().from(lobbyMembers).where(eq(lobbyMembers.userId, userId));
   if (!mem) return { ok: true };
   const [lb] = await tx.select().from(lobbies).where(eq(lobbies.id, mem.lobbyId)).for("update");

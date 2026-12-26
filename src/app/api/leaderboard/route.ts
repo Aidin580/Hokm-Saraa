@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const GET = handler(async (req) => {
   const u = await requireUser(req);
   rateLimit(`lb:${u.id}`, 30, 60000);
-  await maybeSweep();
+  void maybeSweep().catch(() => {});
   const sp = new URL(req.url).searchParams;
   const cat = sp.get("cat") as Category;
   const kind = sp.get("kind") as PeriodKind;
