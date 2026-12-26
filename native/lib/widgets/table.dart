@@ -129,6 +129,10 @@ class _TableViewState extends State<TableView> {
   bool _revealDone = false;
   bool _revealShown = false; // latch: reveal stays mounted once shown
   String? _revealKey;
+  // Process-level reveal latch: survives this State being recreated
+  // when a parent rebuild remounts the table mid-reveal (which used
+  // to replay the whole ceremony from zero).
+  static String? _revealFinishedKey;
   // Trump landing effects: EVERY trump played in the hand fires
   // (see didUpdateWidget); keys are '${handNo}-${card.id}'.
   int _trumpFxHand = -1;
@@ -161,6 +165,10 @@ class _TableViewState extends State<TableView> {
   void initState() {
     super.initState();
     _revealKey = widget.matchKey;
+    if (_revealFinishedKey == '${widget.matchKey}#1') {
+      _revealDone = true;
+      _revealShown = true;
+    }
     // Trump landings already on the table at mount count as fired
     // (no shake replay on rejoin; the shake key moves only when a
     // NEW trump lands).
@@ -1139,13 +1147,19 @@ class _TableViewState extends State<TableView> {
           // Painted UNDER the seats so profiles stay fully visible
           // above its dim layer; its card groups are also laid out
           // clear of every profile zone (see _HakemReveal).
-          if (showReveal)
+          if (g.hakemReveal != null &&
+              g.handNo == 1 &&
+              g.phase == Phase.trump &&
+              _revealShown)
             Positioned.fill(
+              key: const ValueKey('hakem-reveal-slot'),
               child: _HakemReveal(
                 key: const ValueKey('hakem-reveal'),
                 mv: widget,
                 reduceFx: reduceFx,
+                finished: _revealDone,
                 onDone: () {
+                  _revealFinishedKey = '${widget.matchKey}#1';
                   if (mounted) setState(() => _revealDone = true);
                 },
               ),
@@ -2501,12 +2515,16 @@ class _HakemReveal extends StatefulWidget {
   final TableView mv;
   final bool reduceFx;
   final VoidCallback onDone;
+  // True once the ceremony has played: renders nothing and never
+  // animates/sounds again, even if this State is recreated.
+  final bool finished;
 
   const _HakemReveal(
       {super.key,
       required this.mv,
       required this.reduceFx,
-      required this.onDone});
+      required this.onDone,
+      required this.finished});
 
   @override
   State<_HakemReveal> createState() => _HakemRevealState();
@@ -2522,6 +2540,7 @@ class _HakemRevealState extends State<_HakemReveal> {
   @override
   void initState() {
     super.initState();
+    if (widget.finished) return;
     GameAudio.deal();
     final len = _reveal.length;
     _timer = Timer.periodic(Duration(milliseconds: 150), (_) {
@@ -2552,6 +2571,7 @@ class _HakemRevealState extends State<_HakemReveal> {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    if (widget.finished) return const SizedBox.shrink();
     final mv = widget.mv;
     final g = mv.game;
     final done = _idx >= _reveal.length;
