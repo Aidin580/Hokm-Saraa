@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
+
 import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
@@ -77,6 +79,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? _relation;
   bool _failed = false;
   Me? _latestMe; // newest self Me after inventory equips (live)
+  // Self match history, lifted here so swapping the popup content
+  // to a match detail (_detail) doesn't drop the loaded list.
+  List<_HistoryItem>? _histItems;
+  int _histBestStreak = 0;
+  int _histNetCoins = 0;
+  bool _histErr = false;
+  _HistoryItem? _detail;
 
   @override
   void initState() {
@@ -93,6 +102,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Map<String, dynamic>.from(r['profile'] as Map));
         _relation = '${r['relation'] ?? 'none'}';
       });
+      if (_relation == 'self' && _histItems == null) _loadHistory();
     } on ApiException catch (e) {
       if (!mounted) return;
       toastErr(errorFa(e.code));
@@ -102,6 +112,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() => _failed = true);
       toastErr(errorFa('network'));
       safePop(context);
+    }
+  }
+
+  Future<void> _loadHistory() async {
+    try {
+      final r = await widget.api.history();
+      if (!mounted) return;
+      final items = <_HistoryItem>[
+        for (final e in (r['items'] as List? ?? []))
+          if (e is Map)
+            _HistoryItem(
+              matchId: (e['matchId'] as num?)?.toInt() ?? 0,
+              at: '${e['at'] ?? ''}',
+              length: (e['length'] as num?)?.toInt() ?? 0,
+              won: e['won'] == true,
+              left: e['left'] == true,
+              mine: (e['mine'] as num?)?.toInt(),
+              theirs: (e['theirs'] as num?)?.toInt(),
+              coins: (e['coins'] as num?)?.toInt() ?? 0,
+              xp: (e['xp'] as num?)?.toInt() ?? 0,
+              fee: (e['fee'] as num?)?.toInt() ?? 0,
+            ),
+      ];
+      setState(() {
+        _histItems = items;
+        _histBestStreak = (r['bestStreak'] as num?)?.toInt() ?? 0;
+        _histNetCoins = (r['netCoins'] as num?)?.toInt() ?? 0;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _histErr = true);
     }
   }
 
@@ -162,18 +202,216 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Container(
                 padding: EdgeInsets.all(20),
                 child: SingleChildScrollView(
-                child: p == null
-                    ? Padding(
-                        padding: EdgeInsets.symmetric(vertical: 24),
-                        child: Center(child: GameSpinner()),
-                      )
-                    : _body(p),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  transitionBuilder: (child, anim) => FadeTransition(
+                    opacity: anim,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                              begin: const Offset(0, 0.05),
+                              end: Offset.zero)
+                          .animate(anim),
+                      child: child,
+                    ),
+                  ),
+                  child: p == null
+                      ? KeyedSubtree(
+                          key: const ValueKey('profile-loading'),
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(vertical: 24),
+                            child: Center(child: GameSpinner()),
+                          ),
+                        )
+                      : (_detail != null
+                          ? KeyedSubtree(
+                              key: ValueKey('match-${_detail!.matchId}'),
+                              child: _matchDetail(_detail!),
+                            )
+                          : KeyedSubtree(
+                              key: const ValueKey('profile'),
+                              child: _body(p),
+                            )),
+                ),
                 ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _detailRow(String label, String value, {bool gold = false}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0x40000000),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Text(label,
+              style: const TextStyle(
+                  fontSize: 13, color: Color(0x99FFFFFF))),
+          const Spacer(),
+          Text(value,
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: gold ? GameColors.gold : Colors.white)),
+        ],
+      ),
+    );
+  }
+
+  /// Compact match summary swapped into the profile popup when a
+  /// history row is tapped: result hero + score, then plain stat
+  /// rows. Deliberately NOT a play-by-play replay.
+  Widget _matchDetail(_HistoryItem it) {
+    final won = it.won;
+    final when = faDateTime(
+        parseServerDate(it.at) ?? DateTime.now().toUtc());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            GestureDetector(
+              onTap: () => setState(() => _detail = null),
+              child: Container(
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0x1AFFFFFF),
+                  shape: BoxShape.circle,
+                ),
+                child: const Text('›',
+                    style:
+                        TextStyle(fontSize: 20, color: Colors.white70)),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(s('matchDetail'),
+                  style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: GameColors.gold)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+          decoration: BoxDecoration(
+            color: won
+                ? const Color(0x261B5E3F)
+                : const Color(0x265B1D1D),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+                color: won
+                    ? const Color(0xFF2E7D52)
+                    : const Color(0xFF7D2E2E)),
+          ),
+          child: Column(
+            children: [
+              Text(won ? s('won') : s('lost'),
+                  style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                      color: won
+                          ? const Color(0xFF7BE0A8)
+                          : const Color(0xFFFF9C9C))),
+              if (it.mine != null && it.theirs != null) ...[
+                const SizedBox(height: 10),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Column(
+                        children: [
+                          Text(s('us'),
+                              style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0x99FFFFFF))),
+                          Text(faNum(it.mine!),
+                              style: TextStyle(
+                                  fontSize: 34,
+                                  fontWeight: FontWeight.w900,
+                                  color: won
+                                      ? GameColors.gold
+                                      : Colors.white)),
+                        ],
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 18),
+                        child: Text('–',
+                            style: TextStyle(
+                                fontSize: 20,
+                                color: Color(0x66FFFFFF))),
+                      ),
+                      Column(
+                        children: [
+                          Text(s('them'),
+                              style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0x99FFFFFF))),
+                          Text(faNum(it.theirs!),
+                              style: TextStyle(
+                                  fontSize: 34,
+                                  fontWeight: FontWeight.w900,
+                                  color: won
+                                      ? Colors.white
+                                      : GameColors.gold)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (it.left) ...[
+                const SizedBox(height: 8),
+                const Text('ترک زودهنگام',
+                    style: TextStyle(
+                        fontSize: 12, color: Color(0xFFFF9C9C))),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _detailRow(s('hands'), sf('hands_n', [faNum(it.length)])),
+        if (it.fee > 0) ...[
+          const SizedBox(height: 8),
+          _detailRow(s('entryFee'), faNum(it.fee)),
+        ],
+        if (it.coins != 0) ...[
+          const SizedBox(height: 8),
+          _detailRow(s('coins'), faSigned(it.coins), gold: it.coins > 0),
+        ],
+        if (it.xp != 0) ...[
+          const SizedBox(height: 8),
+          _detailRow(s('xp'), '+${faNum(it.xp)}'),
+        ],
+        const SizedBox(height: 8),
+        _detailRow(s('date'), when),
+        const SizedBox(height: 16),
+        GameButton.gold(
+          expand: true,
+          onPressed: () {
+            final score = (it.mine != null && it.theirs != null)
+                ? ' ${faNum(it.mine!)}-${faNum(it.theirs!)}'
+                : '';
+            Clipboard.setData(ClipboardData(
+                    text:
+                        '${s('matchDetail')}: ${won ? s('won') : s('lost')}$score • $when'))
+                .then((_) => toastOk(s('copied')));
+          },
+          child: Text(s('shareResult')),
+        ),
+      ],
     );
   }
 
@@ -277,7 +515,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             SizedBox(height: 12),
             if (isSelf)
-              _MatchHistory(api: widget.api)
+              _MatchHistory(
+                items: _histItems,
+                bestStreak: _histBestStreak,
+                netCoins: _histNetCoins,
+                err: _histErr,
+                onSelect: (it) => setState(() => _detail = it),
+              )
             else
               _actions(),
           ],
@@ -465,81 +709,29 @@ class _ReportBodyState extends State<_ReportBody> {
   }
 }
 
-class _MatchHistory extends StatefulWidget {
-  final ApiClient api;
-  const _MatchHistory({required this.api});
+class _MatchHistory extends StatelessWidget {
+  final List<_HistoryItem>? items;
+  final int bestStreak;
+  final int netCoins;
+  final bool err;
+  final ValueChanged<_HistoryItem>? onSelect;
 
-  @override
-  State<_MatchHistory> createState() => _MatchHistoryState();
-}
-
-class _HistoryItem {
-  final int matchId;
-  final String at;
-  final int length;
-  final bool won;
-  final bool left;
-  final int? mine;
-  final int? theirs;
-
-  const _HistoryItem({
-    required this.matchId,
-    required this.at,
-    required this.length,
-    required this.won,
-    required this.left,
-    this.mine,
-    this.theirs,
+  const _MatchHistory({
+    super.key,
+    required this.items,
+    required this.bestStreak,
+    required this.netCoins,
+    required this.err,
+    this.onSelect,
   });
-}
-
-class _MatchHistoryState extends State<_MatchHistory> {
-  List<_HistoryItem>? _items;
-  int _bestStreak = 0;
-  int _netCoins = 0;
-  bool _err = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final r = await widget.api.history();
-      if (!mounted) return;
-      final items = <_HistoryItem>[
-        for (final e in (r['items'] as List? ?? []))
-          if (e is Map)
-            _HistoryItem(
-              matchId: (e['matchId'] as num?)?.toInt() ?? 0,
-              at: '${e['at'] ?? ''}',
-              length: (e['length'] as num?)?.toInt() ?? 0,
-              won: e['won'] == true,
-              left: e['left'] == true,
-              mine: (e['mine'] as num?)?.toInt(),
-              theirs: (e['theirs'] as num?)?.toInt(),
-            ),
-      ];
-      setState(() {
-        _items = items;
-        _bestStreak = (r['bestStreak'] as num?)?.toInt() ?? 0;
-        _netCoins = (r['netCoins'] as num?)?.toInt() ?? 0;
-      });
-    } catch (_) {
-      if (mounted) setState(() => _err = true);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
-    if (_err) {
+    if (err) {
       return Text(s('errors'),
           style: TextStyle(fontSize: 12, color: Color(0x80FFFFFF)));
     }
-    final items = _items;
     if (items == null) return GameSpinner();
     return Align(
       alignment: AlignmentDirectional.centerStart,
@@ -567,11 +759,11 @@ class _MatchHistoryState extends State<_MatchHistory> {
           else ...[
             Row(
               children: [
-                _tile(s('bestStreak'), faNum(_bestStreak)),
+                _tile(s('bestStreak'), faNum(bestStreak)),
                 SizedBox(width: 8),
                 _tile(
                   s('netCoins'),
-                  faSigned(_netCoins),
+                  faSigned(netCoins),
                   ltr: true,
                 ),
               ],
@@ -583,9 +775,12 @@ class _MatchHistoryState extends State<_MatchHistory> {
                 shrinkWrap: true,
                 children: [
                   for (final it in items) ...[
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onSelect == null ? null : () => onSelect!(it),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
                         color: Color(0x40000000),
                         borderRadius: BorderRadius.circular(12),
@@ -629,6 +824,7 @@ class _MatchHistoryState extends State<_MatchHistory> {
                                 fontSize: 12, color: Color(0x73FFFFFF)),
                           ),
                         ],
+                        ),
                       ),
                     ),
                     SizedBox(height: 6),
@@ -668,6 +864,32 @@ class _MatchHistoryState extends State<_MatchHistory> {
       ),
     );
   }
+}
+
+class _HistoryItem {
+  final int matchId;
+  final String at;
+  final int length;
+  final bool won;
+  final bool left;
+  final int? mine;
+  final int? theirs;
+  final int coins;
+  final int xp;
+  final int fee;
+
+  const _HistoryItem({
+    required this.matchId,
+    required this.at,
+    required this.length,
+    required this.won,
+    required this.left,
+    this.mine,
+    this.theirs,
+    this.coins = 0,
+    this.xp = 0,
+    this.fee = 0,
+  });
 }
 
 // ---------------------------------------------------------------------------
