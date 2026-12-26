@@ -200,7 +200,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       Image.asset(
                         'assets/art/logo.webp',
                         width: 120,
-                        filterQuality: FilterQuality.high,
+                        cacheWidth:
+                            (120 * MediaQuery.of(context).devicePixelRatio)
+                                .round(),
+                        gaplessPlayback: true,
+                        filterQuality: FilterQuality.medium,
                         errorBuilder: (_, __, ___) => SizedBox.shrink(),
                       ),
                       SizedBox.shrink(),

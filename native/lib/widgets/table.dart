@@ -1094,6 +1094,10 @@ class _TableViewState extends State<TableView> {
                           child: Image.asset(
                             widget.tableArt!,
                             fit: BoxFit.cover,
+                            cacheWidth: (MediaQuery.sizeOf(context).width *
+                                    MediaQuery.of(context).devicePixelRatio)
+                                .round(),
+                            gaplessPlayback: true,
                             filterQuality: FilterQuality.high,
                             errorBuilder: (_, __, ___) =>
                                 const SizedBox.shrink(),
@@ -1937,7 +1941,8 @@ class _TrickCardState extends State<_TrickCard>
           ],
         );
       },
-      child: CardFace(card: widget.card, w: widget.w, themeId: widget.themeId, isTrump: widget.isTrump),
+      child: RepaintBoundary(
+          child: CardFace(card: widget.card, w: widget.w, themeId: widget.themeId, isTrump: widget.isTrump)),
     );
   }
 }
@@ -2027,8 +2032,9 @@ class _DealInState extends State<_DealIn> {
           turns: widget.fanAngle / (2 * 3.14159),
           child: Transform.scale(
             scale: lifted ? 1.06 : 1.0,
-            child: CardFace(
-                card: card, w: cw, dim: widget.dim, themeId: widget.themeId),
+            child: RepaintBoundary(
+                child: CardFace(
+                    card: card, w: cw, dim: widget.dim, themeId: widget.themeId)),
           ),
         ),
       ),

@@ -221,6 +221,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           width: 36,
                           height: 36,
                           fit: BoxFit.cover,
+                          cacheWidth:
+                              (36 * MediaQuery.of(context).devicePixelRatio)
+                                  .round(),
+                          gaplessPlayback: true,
+                          filterQuality: FilterQuality.medium,
                           errorBuilder: (_, __, ___) => Center(
                             child: Text(shopItemById[b]?.emoji ?? '✦',
                                 style: TextStyle(fontSize: 18, height: 1)),
