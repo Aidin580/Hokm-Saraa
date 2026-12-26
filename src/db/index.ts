@@ -20,6 +20,15 @@ export const pool =
     // instead of queueing requests into minutes-long stalls.
     connectionTimeoutMillis: 8000,
     idleTimeoutMillis: 10000,
+    // Bound every DB wait at the session level: a lock waiter fails
+    // after 3s (55P03) instead of parking until the platform kills
+    // the invocation, statements cap at 20s, and a transaction left
+    // idle by a frozen/throttled process is rolled back after 60s
+    // so its row locks release. Transaction-level SET LOCAL (see
+    // withLockTimeout) repeats the first two bounds so they also
+    // hold under transaction-mode pooling.
+    options:
+      "-c lock_timeout=3000 -c statement_timeout=20000 -c idle_in_transaction_session_timeout=60000",
   });
 
 if (process.env.NODE_ENV !== "production") {

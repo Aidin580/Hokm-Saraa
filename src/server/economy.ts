@@ -7,6 +7,21 @@ export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type DbOrTx = typeof db | Tx;
 
 /**
+ * Bounds row-lock and statement waits inside a transaction. A
+ * holder frozen mid-transaction (throttled realtime process,
+ * descheduled serverless invocation) must never park waiters
+ * indefinitely: after 3s a lock wait fails with 55P03 and the
+ * caller degrades (serve the stale view, retry the sweep on the
+ * next poll) instead of hanging until the platform timeout.
+ * SET LOCAL is transaction-scoped, so this is safe under
+ * transaction-mode connection poolers too.
+ */
+export async function withLockTimeout(tx: Tx): Promise<void> {
+  await tx.execute(sql`SET LOCAL lock_timeout = '3s'`);
+  await tx.execute(sql`SET LOCAL statement_timeout = '20s'`);
+}
+
+/**
  * Atomically change a coin balance. Idempotent on `key`: a repeated key is a no-op (returns duplicate=true).
  * Must be called inside a transaction; throws 402 (rolling the transaction back) on insufficient funds.
  */

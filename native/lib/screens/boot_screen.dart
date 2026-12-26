@@ -58,6 +58,10 @@ class _BootScreenState extends State<BootScreen> {
   @override
   void initState() {
     super.initState();
+    // Rehydrate the previous session's persisted boot error (if the
+    // app died before it could be read): it stays on screen under the
+    // progress text until this boot succeeds and clears it.
+    ErrorStore.load();
     // Background music already on the loading screen.
     GameAudio.syncMusic();
     _splashTimer = Timer.periodic(Duration(milliseconds: 80), (_) {
@@ -241,6 +245,8 @@ class _BootScreenState extends State<BootScreen> {
   }
 
   void _goHome(Me me, int unread, {required bool online, AppConfig? cfg}) {
+    // Boot succeeded: the persisted boot error has been served.
+    unawaited(ErrorStore.clear());
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => HomeScreen(
@@ -260,6 +266,8 @@ class _BootScreenState extends State<BootScreen> {
     // disposed, so Navigator.of(context) here would throw on a
     // defunct element and strand the user on the onboarding screen
     // (token already saved, hence relaunch "worked").
+    // Boot succeeded: the persisted boot error has been served.
+    unawaited(ErrorStore.clear());
     final navigator = Navigator.of(context);
     navigator.pushReplacement(
       MaterialPageRoute(
