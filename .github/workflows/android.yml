@@ -283,6 +283,16 @@ jobs:
           flutter build apk --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=WS_URL=${{ inputs.ws_url }} 2>&1 | tee /tmp/apk-build.log
           flutter build appbundle --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=WS_URL=${{ inputs.ws_url }} 2>&1 | tee /tmp/aab-build.log
 
+      - name: Report build errors
+        if: failure()
+        run: |
+          for f in /tmp/apk-build.log /tmp/aab-build.log; do
+            [ -f "$f" ] || continue
+            grep -E "Error|FAILURE|What went wrong|Execution failed|Could not|Failed to|error:" "$f" 2>/dev/null | head -n 25 | while IFS= read -r line; do
+              printf '::error::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
+            done
+          done
+
       - name: Inspect built APK (ABI / schemes / alignment)
         run: |
           set +e
