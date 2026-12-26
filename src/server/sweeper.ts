@@ -15,9 +15,9 @@ export function startSweeper() {
     if (busy) return;
     busy = true;
     try {
-      await ensureSeed();
-      await sweepDueMatches();
-      await sweepLobbies();
+      try { await ensureSeed(); } catch (e) { console.error("seed error", (e as Error).message); }
+      try { await sweepDueMatches(); } catch (e) { console.error("match sweep error", (e as Error).message); }
+      try { await sweepLobbies(); } catch (e) { console.error("lobby sweep error", (e as Error).message); }
       if (Date.now() - lastLb > 60000) {
         lastLb = Date.now();
         await settleLeaderboards();
@@ -44,13 +44,11 @@ export async function maybeSweep() {
   const now = Date.now();
   if (now - lastLazySweep < 1500) return;
   lastLazySweep = now;
-  try {
-    await ensureSeed();
-    await sweepDueMatches();
-    await sweepLobbies();
-  } catch (e) {
-    console.error("lazy sweep error", (e as Error).message);
-  }
+  // Each step isolated: a throwing match sweep (e.g. one poisoned
+  // match row) must never starve lobby starts, and vice versa.
+  try { await ensureSeed(); } catch (e) { console.error("seed error", (e as Error).message); }
+  try { await sweepDueMatches(); } catch (e) { console.error("lazy match sweep error", (e as Error).message); }
+  try { await sweepLobbies(); } catch (e) { console.error("lazy lobby sweep error", (e as Error).message); }
   // Leaderboard settlement is idempotent and stamp-guarded, so it
   // runs unawaited: awaited, it used to tax the first poll of every
   // fresh serverless instance before the response could go out.

@@ -26,10 +26,14 @@ export const GET = handler(async (req) => {
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
     throw new HttpError(401, "bad_cron_secret");
   }
-  await sweepDueMatches();
-  await sweepLobbies();
+  // Isolated steps: one sweep throwing must not skip the other.
+  const step = async (name: string, fn: () => Promise<unknown>) => {
+    try { await fn(); } catch (e) { console.error(`cron ${name} failed`, (e as Error).message); }
+  };
+  await step("sweepDueMatches", sweepDueMatches);
+  await step("sweepLobbies", sweepLobbies);
   await sleep(20_000);
-  await sweepDueMatches();
-  await sweepLobbies();
+  await step("sweepDueMatches", sweepDueMatches);
+  await step("sweepLobbies", sweepLobbies);
   return { ok: true, now: Date.now() };
 });
