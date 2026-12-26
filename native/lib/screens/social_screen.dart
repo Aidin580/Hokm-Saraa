@@ -414,8 +414,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   String _text(_Notif x) {
     final d = x.data;
-    final username = '${d['username'] ?? ''}';
-    final from = '${d['from'] ?? ''}';
+    // Bidi-isolate the name (U+2066 FSI … U+2069 PDI): a Latin
+    // username embedded in an RTL sentence must stay one chunk at
+    // the sentence start — without isolation, boundary neutrals
+    // (the colon/quotes in the casual invite wording) can drag it
+    // to the wrong end and scramble the word order.
+    final username = '\u2066${d['username'] ?? ''}\u2069';
+    final from = '\u2066${d['from'] ?? ''}\u2069';
     final length = faNum((d['length'] as num?)?.toInt() ?? 0);
     final res = d['won'] == true ? s('won') : s('lost');
     final period = '${d['period'] ?? ''}';
