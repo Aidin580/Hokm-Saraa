@@ -139,6 +139,10 @@ class _TableViewState extends State<TableView> {
   final Set<String> _trumpFxFired = {};
   String? _trumpFxKey;
   final Set<String> _fxFreshKeys = {}; // trump keys added by the current update (burst gate)
+  // Global centers of hand cards (recorded on paint) + felt anchor,
+  // for rect-measured card flight into the trick.
+  final Map<String, Offset> _handCenters = {};
+  final GlobalKey _feltKey = GlobalKey();
   bool _collecting = false;
   Timer? _collectTimer;
   Timer? _tickTimer;
@@ -907,7 +911,10 @@ class _TableViewState extends State<TableView> {
         curve: Curves.easeOut,
         left: startX + i * step,
         top: dy - (selected ? 18 : (myTurn && legal ? 8 : 0)),
-        child: _DealIn(
+        child: _RectRecorder(
+          id: c.id,
+          sink: _handCenters,
+          child: _DealIn(
           index: i,
           card: c,
           cw: cw,
@@ -942,6 +949,7 @@ class _TableViewState extends State<TableView> {
           onDragPlay: (!exchangeMode && myTurn)
               ? (legal ? play : () => GameAudio.error())
               : null,
+          ),
         ),
       );
     }
@@ -1066,6 +1074,7 @@ class _TableViewState extends State<TableView> {
       final oppPileTop = fh * 0.34 + 98;
       final oppPileMaxH = math.max(48.0, (fh - 96) - oppPileTop);
       return Stack(
+        key: _feltKey,
         children: [
           // felt surface + wooden rim
           Positioned.fill(
@@ -1222,6 +1231,20 @@ class _TableViewState extends State<TableView> {
                         final rot = rots[r];
                         final cdx = winnerRel != null ? _dir[winnerRel][0] : 0.0;
                         final cdy = winnerRel != null ? _dir[winnerRel][1] : 0.0;
+                        // Flight origin: where this card actually sat
+                        // in the hand (rect recorder), in felt coords;
+                        // seat-direction fallback for unseen hands.
+                        final fromC = _handCenters[p.card.id];
+                        final fb = _feltKey.currentContext?.findRenderObject()
+                            as RenderBox?;
+                        final flyFrom = (fromC != null && fb != null)
+                            ? fb.globalToLocal(fromC)
+                            : null;
+                        final slotC = Offset(fw / 2 + offX, fh * 0.46 + offY);
+                        final flyDx =
+                            flyFrom == null ? dx * 230 : flyFrom.dx - slotC.dx;
+                        final flyDy =
+                            flyFrom == null ? dy * 230 : flyFrom.dy - slotC.dy;
                         return Positioned(
                           left: tw / 2 - tw / 2 + offX,
                           top: tw * 1.42 / 2 - tw * 1.42 / 2 + offY,
@@ -1240,6 +1263,8 @@ class _TableViewState extends State<TableView> {
                             isTrump: _trumpFxFired.contains('${g.handNo}-${p.card.id}'),
                             animateEnter: p.card.s != g.trump ||
                                 _fxFreshKeys.contains('${g.handNo}-${p.card.id}'),
+                            flyDx: flyDx,
+                            flyDy: flyDy,
                             reduceFx: reduceFx,
                           ),
                         );
@@ -1758,11 +1783,25 @@ class _TrumpBurstPainter extends CustomPainter {
     if (fade <= 0) return;
     final c = Offset(size.width / 2, size.height / 2);
     final maxR = math.max(size.width, size.height) * 0.62;
+    // soft gold glow blooming at the landing point
+    final glow = Paint()
+      ..color = Color(0xFFE8C767).withAlpha((64 * fade).round());
+    canvas.drawCircle(c, maxR * (0.35 + 0.3 * t), glow);
     final ring = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1 + 3 * fade
       ..color = Color(0xFFE8C767).withAlpha((190 * fade).round());
     canvas.drawCircle(c, maxR * (0.45 + 0.55 * t), ring);
+    // delayed echo ring trailing the main one
+    final t2 = ((t - 0.3) / 0.7).clamp(0.0, 1.0);
+    if (t2 > 0) {
+      final fade2 = 1 - t2;
+      final ring2 = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1 + 2 * fade2
+        ..color = Color(0xFFFFD98A).withAlpha((140 * fade2).round());
+      canvas.drawCircle(c, maxR * (0.3 + 0.55 * t2), ring2);
+    }
     final ray = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
@@ -1770,8 +1809,10 @@ class _TrumpBurstPainter extends CustomPainter {
       ..color = Color(0xFFFFD98A).withAlpha((170 * fade).round());
     for (var i = 0; i < 8; i++) {
       final a = i * math.pi / 4 + t * 0.6;
-      final r1 = maxR * (0.55 + 0.35 * t);
-      final r2 = r1 + maxR * 0.14 * fade;
+      // deterministic per-ray length variance (no salt shaker look)
+      final jitter = 0.82 + 0.3 * (0.5 + 0.5 * math.sin(i * 2.39));
+      final r1 = maxR * (0.55 + 0.35 * t) * jitter;
+      final r2 = r1 + maxR * 0.14 * fade * jitter;
       canvas.drawLine(
         Offset(c.dx + r1 * math.cos(a), c.dy + r1 * math.sin(a)),
         Offset(c.dx + r2 * math.cos(a), c.dy + r2 * math.sin(a)),
@@ -1844,6 +1885,43 @@ class _TrickShakeState extends State<_TrickShake>
   }
 }
 
+/// Records the global center of its child (keyed by [id]) on every
+/// paint, so a card landing in the trick can fly from where it
+/// actually sat in the hand — rect-measured flight. (Independent
+/// implementation of the generic technique used by vemore/zapzap's
+/// felt animations; that project is GPL-3, no code was taken.)
+class _RectRecorder extends SingleChildRenderObjectWidget {
+  final String id;
+  final Map<String, Offset> sink;
+
+  const _RectRecorder(
+      {super.key, required this.id, required this.sink, required Widget child})
+      : super(child: child);
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderRectRecorder(id, sink);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderRectRecorder ro) {
+    ro.id = id;
+    ro.sink = sink;
+  }
+}
+
+class _RenderRectRecorder extends RenderProxyBox {
+  _RenderRectRecorder(this.id, this.sink);
+
+  String id;
+  Map<String, Offset> sink;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    sink[id] = localToGlobal(Offset(size.width / 2, size.height / 2));
+    super.paint(context, offset);
+  }
+}
+
 /// Trick card with playFrom enter + collect exit animations.
 class _TrickCard extends StatefulWidget {
   final Card card;
@@ -1861,6 +1939,9 @@ class _TrickCard extends StatefulWidget {
   // the table: skip the enter animation (and with it the trump
   // burst) instead of replaying the landing.
   final bool animateEnter;
+  // Flight start offset (slot-relative), measured from the hand.
+  final double flyDx;
+  final double flyDy;
 
   const _TrickCard({
     super.key,
@@ -1876,6 +1957,8 @@ class _TrickCard extends StatefulWidget {
     required this.reduceFx,
     this.isTrump = false,
     this.animateEnter = true,
+    this.flyDx = 0,
+    this.flyDy = 0,
   });
 
   @override
@@ -1886,7 +1969,7 @@ class _TrickCardState extends State<_TrickCard>
     with TickerProviderStateMixin {
   late final AnimationController _enter = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: widget.reduceFx ? 140 : 320));
+      duration: Duration(milliseconds: widget.reduceFx ? 140 : 440));
   late final AnimationController _collect = AnimationController(
       vsync: this,
       duration: Duration(milliseconds: widget.reduceFx ? 200 : 500));
@@ -1927,9 +2010,17 @@ class _TrickCardState extends State<_TrickCard>
         final e = enterCurve.transform(_enter.value);
         final c = Curves.easeIn.transform(_collect.value);
         final fx = widget.reduceFx ? 0.25 : 1.0;
-        final fromX = widget.dx * 150 * (1 - e) * fx;
-        final fromY = widget.dy * 150 * (1 - e) * fx;
-        final scaleVal = 0.8 + 0.2 * e;
+        // Arced flight from the measured hand position, with a
+        // small parabolic lift and a landing settle.
+        final mt = Curves.easeOutCubic.transform(_enter.value);
+        final fromX = widget.flyDx * (1 - mt);
+        final fromY =
+            widget.flyDy * (1 - mt) - math.sin(mt * math.pi) * 34 * fx;
+        final settle =
+            math.sin(math.min(_enter.value * 1.3, 1.0) * math.pi);
+        final scaleVal = 0.8 +
+            0.2 * e +
+            0.05 * settle * (widget.isTrump ? 1.5 : 1.0);
         final pop = widget.isTrump && !widget.reduceFx
             ? 0.20 * math.sin(e * math.pi)
             : 0.0;
@@ -1958,22 +2049,51 @@ class _TrickCardState extends State<_TrickCard>
             ),
           ),
         );
-        if (!widget.isTrump || widget.reduceFx) return core;
+        // Soft contact shadow: tightens and darkens as the card
+        // settles onto the felt.
+        final shadow = Positioned.fill(
+          child: IgnorePointer(
+            child: Center(
+              child: Transform.translate(
+                offset: Offset(0, 12 * (1 - mt) + 2),
+                child: Container(
+                  width: widget.w * (0.7 + 0.22 * mt),
+                  height: widget.w * 1.42 * (0.7 + 0.22 * mt) * 0.5,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.black.withAlpha(
+                        ((0.10 + 0.12 * (1 - mt)) * (1 - c) * 255).round()),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withAlpha(
+                            ((0.30 * (1 - mt) + 0.12) * (1 - c) * 255).round()),
+                        blurRadius: 16 * (1 - mt) + 7,
+                        spreadRadius: 1,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
         // Trump on the table: landing burst ring/rays only
         // (the old pulsing rectangle frame was removed — it
         // read as an ugly box around the card).
         return Stack(
           clipBehavior: Clip.none,
           children: [
+            shadow,
             core,
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: _TrumpBurstPainter(_enter.value),
-                  child: SizedBox.expand(),
+            if (widget.isTrump && !widget.reduceFx)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _TrumpBurstPainter(_enter.value),
+                    child: SizedBox.expand(),
+                  ),
                 ),
               ),
-            ),
           ],
         );
       },
