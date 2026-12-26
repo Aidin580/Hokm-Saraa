@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Card;
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 
 import '../core/game_audio.dart';
 import '../core/shop_catalog.dart';
