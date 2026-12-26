@@ -138,6 +138,7 @@ class _TableViewState extends State<TableView> {
   int _trumpFxHand = -1;
   final Set<String> _trumpFxFired = {};
   String? _trumpFxKey;
+  final Set<String> _fxFreshKeys = {}; // trump keys added by the current update (burst gate)
   bool _collecting = false;
   Timer? _collectTimer;
   Timer? _tickTimer;
@@ -212,12 +213,16 @@ class _TableViewState extends State<TableView> {
       _trumpFxFired.clear();
       _trumpFxKey = null;
     }
+    _fxFreshKeys.clear();
     if (g.trump != null) {
       String? newest;
       for (final p in g.trick) {
         if (p.card.s == g.trump) {
           final k = '${g.handNo}-${p.card.id}';
-          if (_trumpFxFired.add(k)) newest = k;
+          if (_trumpFxFired.add(k)) {
+            newest = k;
+            _fxFreshKeys.add(k);
+          }
         }
       }
       if (newest != null) _trumpFxKey = newest;
@@ -1233,6 +1238,8 @@ class _TableViewState extends State<TableView> {
                             themeId: widget.seats[p.seat].cardBack,
                             // Burst/pulse on every trump played in the hand.
                             isTrump: _trumpFxFired.contains('${g.handNo}-${p.card.id}'),
+                            animateEnter: p.card.s != g.trump ||
+                                _fxFreshKeys.contains('${g.handNo}-${p.card.id}'),
                             reduceFx: reduceFx,
                           ),
                         );
@@ -1800,12 +1807,10 @@ class _TrickShakeState extends State<_TrickShake>
   late final AnimationController _c = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 420));
 
-  @override
-  void initState() {
-    super.initState();
-    if (widget.trigger != null && !widget.reduceFx) _c.forward();
-  }
-
+  // No initState fire: the shake must replay ONLY when the trigger
+  // actually changes. Firing on mount replayed it whenever this
+  // element was remounted with a stale trigger — half of the
+  // "trump animation plays twice" bug.
   @override
   void didUpdateWidget(_TrickShake old) {
     super.didUpdateWidget(old);
@@ -1852,6 +1857,10 @@ class _TrickCard extends StatefulWidget {
   final String themeId;
   final bool isTrump;
   final bool reduceFx;
+  // False when this mount is a remount of a card already settled on
+  // the table: skip the enter animation (and with it the trump
+  // burst) instead of replaying the landing.
+  final bool animateEnter;
 
   const _TrickCard({
     super.key,
@@ -1866,6 +1875,7 @@ class _TrickCard extends StatefulWidget {
     required this.themeId,
     required this.reduceFx,
     this.isTrump = false,
+    this.animateEnter = true,
   });
 
   @override
@@ -1876,11 +1886,23 @@ class _TrickCardState extends State<_TrickCard>
     with TickerProviderStateMixin {
   late final AnimationController _enter = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: widget.reduceFx ? 140 : 320))
-    ..forward();
+      duration: Duration(milliseconds: widget.reduceFx ? 140 : 320));
   late final AnimationController _collect = AnimationController(
       vsync: this,
       duration: Duration(milliseconds: widget.reduceFx ? 200 : 500));
+
+  @override
+  void initState() {
+    super.initState();
+    // Only a card that just landed animates in; a settled card
+    // remounted by a parent rebuild starts at rest (no burst replay).
+    if (widget.animateEnter) {
+      _enter.forward();
+    } else {
+      _enter.value = 1;
+    }
+  }
+
   @override
   void didUpdateWidget(_TrickCard old) {
     super.didUpdateWidget(old);

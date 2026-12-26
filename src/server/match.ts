@@ -31,7 +31,7 @@ export const TURN_MS = T(20000);
 // over: 20s, so brief mobile-network dips (Wi-Fi↔4G switch,
 // elevator, tunnel) don't hand the player's cards to a bot.
 export const DISCONNECT_MS = T(20000);
-const STEP_MS = T(800); // calm pacing between automated steps
+const STEP_MS = T(1300); // calm pacing between automated steps: bots must not insta-play after a human card (the 320ms enter + landing FX need ~1s of table time to read)
 const jit = (ms: number) => Math.round(ms * (0.7 + Math.random() * 0.6)); // human-like bot pacing variance
 const TRICK_MS = T(1500);
 const HAND_MS = T(4500);

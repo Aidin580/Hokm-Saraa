@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import '../core/avatar_catalog.dart';
+import '../core/shop_catalog.dart';
 
 import '../core/api_client.dart';
 import '../core/error_store.dart';
@@ -142,6 +143,38 @@ class _BootScreenState extends State<BootScreen> {
       precacheImage(AssetImage(avatarAsset('av_tiger')), context);
       final fr = frameAsset('fr_basic');
       if (fr != null) precacheImage(AssetImage(fr), context);
+      // Shop previews: warm the decodes during the splash so the
+      // first shop scroll doesn't decode most assets cold (which
+      // read as severe image noise while scrolling).
+      final dpr = MediaQuery.of(context).devicePixelRatio;
+      for (final item in catalog) {
+        switch (item.type) {
+          case 'avatar':
+            precacheImage(
+                ResizeImage(AssetImage(avatarAsset(item.id)),
+                    width: (84 * dpr).round()),
+                context);
+            break;
+          case 'badge':
+            precacheImage(
+                ResizeImage(AssetImage('assets/badges/${item.id}.webp'),
+                    width: (84 * dpr).round()),
+                context);
+            break;
+          case 'cardback':
+            precacheImage(
+                ResizeImage(AssetImage('assets/cardbacks/${item.id}.webp'),
+                    width: (132 * 0.66 * dpr).round()),
+                context);
+            precacheImage(
+                AssetImage('assets/cardfronts/${item.id}.webp'), context);
+            break;
+          case 'frame':
+            final fp = frameAsset(item.id);
+            if (fp != null) precacheImage(AssetImage(fp), context);
+            break;
+        }
+      }
       for (var i = 0; i < 3; i++) {
         WidgetsBinding.instance.scheduleWarmUpFrame();
       }
