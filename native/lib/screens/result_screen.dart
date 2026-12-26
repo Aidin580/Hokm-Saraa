@@ -181,7 +181,7 @@ class _ResultPopupState extends State<ResultPopup>
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x8C000000), Color(0xBF000000)],  // lighter: the glass card blurs this
+                  colors: [Color(0x73000000), Color(0xA6000000)],  // light enough for the table to tint through the glass
                 ),
               ),
             ),
@@ -272,7 +272,7 @@ class _ResultPopupState extends State<ResultPopup>
       child: ClipRRect(
         borderRadius: BorderRadius.circular(28),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
           child: Container(
             padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
             decoration: BoxDecoration(
@@ -281,14 +281,14 @@ class _ResultPopupState extends State<ResultPopup>
                 end: Alignment.bottomRight,
                 colors: _won
                     ? const [
-                        Color(0x59FFE1A8),
-                        Color(0x26E8C767),
-                        Color(0x1A000000),
+                        Color(0x40FFE1A8),
+                        Color(0x14E8C767),
+                        Color(0x08000000),
                       ]
                     : const [
-                        Color(0x40FFFFFF),
-                        Color(0x26FFFFFF),
-                        Color(0x1A000000),
+                        Color(0x2EFFFFFF),
+                        Color(0x14FFFFFF),
+                        Color(0x08000000),
                       ],
               ),
               borderRadius: BorderRadius.circular(28),
