@@ -658,7 +658,13 @@ class _PlayButtonState extends State<PlayButton> {
 
     Widget content = AnimatedContainer(
       duration: Duration(milliseconds: 120),
-      height: 84,
+      // minHeight, not fixed height: under large system font
+      // scales the label must GROW the button instead of being
+      // sliced by the ClipRRect (device report: play-offline text
+      // clipped mid-glyph on a phone with big fonts).
+      constraints: const BoxConstraints(minHeight: 84),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+      alignment: Alignment.center,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: Color(0xFFE8C767), width: 1.5),
@@ -681,7 +687,7 @@ class _PlayButtonState extends State<PlayButton> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
         child: Stack(
-          fit: StackFit.expand,
+          alignment: Alignment.center,
           children: [
             DecoratedBox(
               decoration: BoxDecoration(
@@ -719,7 +725,9 @@ class _PlayButtonState extends State<PlayButton> {
                 ),
               ),
             ),
-            Center(child: PlayLabel(title: widget.title, sub: widget.sub)),
+            SizedBox(
+                width: double.infinity,
+                child: PlayLabel(title: widget.title, sub: widget.sub)),
           ],
         ),
       ),
