@@ -47,6 +47,20 @@ class ApiClient {
         _clients =
             httpClient != null ? [httpClient] : _createClients();
 
+  /// Realtime WebSocket endpoint for live matches.
+  /// `--dart-define=WS_URL=wss://...` wins; otherwise derive
+  /// wss/ws from the API base and append /ws (only correct when
+  /// the realtime server shares the API host). Connection failure
+  /// is harmless: the match screen falls back to HTTP polling.
+  String get wsUrl {
+    final env = String.fromEnvironment('WS_URL');
+    if (env.isNotEmpty) return env;
+    final u = Uri.parse(baseUrl);
+    final scheme = u.scheme == 'https' ? 'wss' : 'ws';
+    final port = u.hasPort ? ':${u.port}' : '';
+    return '$scheme://${u.host}$port${u.path}/ws';
+  }
+
   /// Two independent network stacks, tried in order per request:
   ///
   /// 1. Cronet — Chrome's own engine (TLS fingerprint, HTTP/2;

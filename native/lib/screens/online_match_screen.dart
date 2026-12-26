@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:flutter/material.dart' hide Card;
 
 import '../core/api_client.dart';
@@ -86,6 +87,16 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
   StreamSubscription<List<ConnectivityResult>>? _connSub;
   bool _wasOffline = false; // connectivity edge (see initState)
   bool _acting = false; // a play POST is in flight
+  // Realtime socket (preferred transport; HTTP polling remains
+  // the fallback whenever the socket is down).
+  WebSocketChannel? _ws;
+  StreamSubscription<dynamic>? _wsSub;
+  bool _wsLive = false;
+  bool _wsConnecting = false;
+  bool _wsWant = true;
+  int _wsRetryDelayMs = 1000;
+  Timer? _wsRetryTimer;
+  Timer? _actSafetyTimer;
   int _nowMs = DateTime.now().millisecondsSinceEpoch;
   final _rng = Random();
 
@@ -106,13 +117,26 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
       // through several intermediate states on lossy mobile
       // networks, and a load per flap piles up hanging GETs
       // competing with the play POST.
-      if (hasNet && _wasOffline) unawaited(_load());
+      if (hasNet && _wasOffline) {
+        _wsRetryDelayMs = 1000;
+        _wsConnect();
+        unawaited(_load());
+      }
       _wasOffline = !hasNet;
     }, onError: (Object _) {});
     _lastOkMs = DateTime.now().millisecondsSinceEpoch;
     _restoreSnapshot();
     _load();
-    _poll = Timer.periodic(const Duration(milliseconds: 1000), (_) => _load());
+    _poll = Timer.periodic(const Duration(milliseconds: 1000), (_) {
+      // Socket live: views arrive pushed. Poll only as a safety
+      // net (auth death / missed push) when nothing landed lately;
+      // when the socket is down this stays the transport.
+      if (_wsLive &&
+          DateTime.now().millisecondsSinceEpoch - _lastOkMs < 15000) {
+        return;
+      }
+      unawaited(_load());
+    });
     _nowTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (!mounted) return;
       // Fetch watchdog: a poll can hang inside the HTTP stack far
@@ -131,24 +155,137 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
       }
       setState(() => _nowMs = DateTime.now().millisecondsSinceEpoch);
     });
+    _wsConnect();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Back in the foreground after a background dip: resync right
     // away (the OS may have throttled the periodic poll).
-    if (state == AppLifecycleState.resumed) unawaited(_load());
+    if (state == AppLifecycleState.resumed) {
+      _wsConnect();
+      unawaited(_load());
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _connSub?.cancel();
+    _wsWant = false;
+    _wsRetryTimer?.cancel();
+    _actSafetyTimer?.cancel();
+    _wsSub?.cancel();
+    _ws?.sink.close();
     _poll?.cancel();
     _nowTimer?.cancel();
     _finishTimer?.cancel();
     _retryTimer?.cancel();
     super.dispose();
+  }
+
+  // ---- realtime socket transport ----
+
+  void _wsConnect() {
+    if (!_wsWant || _wsLive || _wsConnecting || _dead || _leaving) return;
+    final token = widget.api.token;
+    if (token == null || token.isEmpty) {
+      _wsBackoff();
+      return;
+    }
+    _wsConnecting = true;
+    try {
+      final uri = Uri.parse(
+          '${widget.api.wsUrl}?token=${Uri.encodeQueryComponent(token)}&matchId=${widget.matchId}');
+      final ch = WebSocketChannel.connect(uri);
+      _ws = ch;
+      _wsSub = ch.stream.listen(
+        _onWsData,
+        onError: (Object _) => _wsGone(),
+        onDone: _wsGone,
+        cancelOnError: true,
+      );
+      // A handshake that never answers must not pin the state
+      // machine in "connecting" forever: drop it and back off
+      // (HTTP polling covers the match meanwhile).
+      Timer(const Duration(seconds: 10), () {
+        if (mounted && _wsConnecting && !_wsLive) {
+          try {
+            ch.sink.close();
+          } catch (_) {}
+          _wsGone();
+        }
+      });
+    } catch (_) {
+      _wsConnecting = false;
+      _wsBackoff();
+    }
+  }
+
+  void _wsBackoff() {
+    if (!_wsWant || _dead || _leaving) return;
+    _wsRetryTimer?.cancel();
+    final d = _wsRetryDelayMs;
+    _wsRetryDelayMs = math.min(15000, _wsRetryDelayMs * 2);
+    _wsRetryTimer =
+        Timer(Duration(milliseconds: d + _rng.nextInt(250)), _wsConnect);
+  }
+
+  void _wsGone() {
+    if (!mounted) return;
+    _wsLive = false;
+    _wsConnecting = false;
+    _wsSub?.cancel();
+    _wsSub = null;
+    try {
+      _ws?.sink.close();
+    } catch (_) {}
+    _ws = null;
+    // HTTP polling resumes by itself (the poll timer checks
+    // _wsLive); retry the socket with backoff in the background.
+    _wsBackoff();
+  }
+
+  void _onWsData(dynamic raw) {
+    if (!mounted || raw is! String) return;
+    Map<String, dynamic> m;
+    try {
+      m = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    } catch (_) {
+      return;
+    }
+    final type = m['type'];
+    if (type == 'view') {
+      _wsConnecting = false;
+      _wsLive = true;
+      _wsRetryDelayMs = 1000;
+      final view = m['view'];
+      if (view is Map) {
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final vm = Map<String, dynamic>.from(view);
+        setState(() => _applyView(vm, now, now));
+        _etag = (m['etag'] as String?) ?? _etag;
+        _hasLiveView = true;
+        _saveSnapshot(vm);
+      }
+    } else if (type == 'error') {
+      // Action-level rejection (wrong turn, bad card, rate limit):
+      // mirror the HTTP path — sound for client errors, then
+      // resync so the table converges on the server truth.
+      final status = (m['status'] as num?)?.toInt() ?? 0;
+      if (status != 0 && status < 500) GameAudio.error();
+      unawaited(_load());
+    } else if (type == 'closing') {
+      _wsGone();
+    } else if (type == 'ack') {
+      // Any server frame proves the socket is alive end-to-end;
+      // stamp liveness so the _act safety timer (which watches
+      // for silence after a send) stays quiet on healthy paths.
+      _lastOkMs = DateTime.now().millisecondsSinceEpoch;
+      _actSafetyTimer?.cancel();
+    }
+    // The fresh view the server broadcasts right after acking
+    // reconciles the table (and the optimistic hand removal).
   }
 
   void _scheduleRetry() {
@@ -344,6 +481,35 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
       final cardId = body['card'] as String?;
       if (cardId != null) {
         setState(() => _game!.hand.removeWhere((c) => c.id == cardId));
+      }
+    }
+    // Preferred transport: the realtime socket. The server
+    // broadcasts the fresh view right after acking; if that push
+    // never lands, a safety timer resyncs over HTTP.
+    if (_wsLive && _ws != null) {
+      try {
+        final aid = _actionId();
+        _ws!.sink.add(jsonEncode({
+          'type': 'action',
+          'actionId': aid,
+          'body': {...body, 'actionId': aid},
+        }));
+        _acting = false;
+        _actSafetyTimer?.cancel();
+        final sentAtLiveness = _lastOkMs;
+        _actSafetyTimer = Timer(const Duration(seconds: 4), () {
+          // Silence since the send = half-open socket (mobile NAT
+          // ate the connection; no close event will ever come).
+          // Drop it, reconnect, and resync over HTTP so the card
+          // truthfully returns to the fan instead of vanishing.
+          if (!mounted || _lastOkMs > sentAtLiveness) return;
+          if (_wsLive) _wsGone();
+          unawaited(_load());
+        });
+        return;
+      } catch (_) {
+        // Socket died mid-send: fall through to the HTTP path.
+        _wsGone();
       }
     }
     try {
