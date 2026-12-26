@@ -122,8 +122,10 @@ class ApiClient {
       var failures = 0;
       for (final client in _clients) {
         op(client).timeout(perTry).then((res) {
-          _noteStackSuccess();
-          if (!completer.isCompleted) completer.complete(res);
+          if (!completer.isCompleted) {
+            _noteStackSuccess();
+            completer.complete(res);
+          }
         }).catchError((Object e) {
           failures++;
           if (failures == _clients.length && !completer.isCompleted) {
@@ -154,7 +156,7 @@ class ApiClient {
     throw ApiException(0, 'network', {'detail': '$lastError'});
   }
 
-  /// Records a total (all-stacks) failure. Three in a row rebuilds
+  /// Records a total (all-stacks) failure. Two in a row rebuilds
   /// the HTTP stacks from scratch: a wedged Cronet engine (seen
   /// after NAT/link drops) otherwise fails every request for the
   /// rest of the process lifetime, and with the io stack blocked
@@ -164,17 +166,25 @@ class ApiClient {
     ErrorStore.report('$label failed: $error');
     if (!_ownsClients) return;
     _stackFailStreak++;
-    if (_stackFailStreak >= 3) {
-      _stackFailStreak = 0;
-      final old = _clients;
-      _clients = _createClients();
-      for (final c in old) {
-        c.close().ignore();
-      }
-    }
+    if (_stackFailStreak >= 2) rebuildStacks();
   }
 
   void _noteStackSuccess() => _stackFailStreak = 0;
+
+  /// Throws the HTTP stacks away and builds fresh ones (new
+  /// Cronet engine + io client). The match screen's rescue
+  /// watchdog calls this directly when nothing has landed for
+  /// 20s; _noteStackFailure calls it after 2 straight all-stack
+  /// failures. Injected clients are never rebuilt.
+  void rebuildStacks() {
+    if (!_ownsClients) return;
+    _stackFailStreak = 0;
+    final old = _clients;
+    _clients = _createClients();
+    for (final c in old) {
+      c.close().ignore();
+    }
+  }
 
   static String _trimSlash(String url) {
     var u = url.trim();
