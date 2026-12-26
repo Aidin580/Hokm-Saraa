@@ -492,7 +492,13 @@ class _TableViewState extends State<TableView> {
                                                   height: 1.1)),
                                         ],
                                       ),
-                                      SizedBox(width: 62),
+                                      // Gap shrinks on narrow windows
+                                      // so the score pill never
+                                      // overflows the top bar.
+                                      SizedBox(
+                                          width: w < 340
+                                              ? 26.0
+                                              : (w < 420 ? 44.0 : 62.0)),
                                       Column(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
@@ -804,7 +810,8 @@ class _TableViewState extends State<TableView> {
             bottom: 48,
             end: 0,
             child: Container(
-              width: 224,
+              width: math.min(
+                  224.0, MediaQuery.sizeOf(context).width * 0.8),
               padding: EdgeInsets.all(8),
               decoration: panelDecoration(),
               child: Directionality(
@@ -2322,8 +2329,10 @@ class _TrumpPickerOverlay extends StatelessWidget {
     LangScope.of(context);
     // Shrink the diamond cluster on short screens so it never
     // reaches the hand fan below.
-    final box =
-        math.min(252.0, MediaQuery.of(context).size.height * 0.38);
+    final box = math.min(
+        252.0,
+        math.min(MediaQuery.of(context).size.height * 0.38,
+            MediaQuery.of(context).size.width * 0.82));
     final tile = box * (88.0 / 252.0);
     final o = (box - tile) / 2;
     Widget at(Suit suit, int i,
@@ -2767,7 +2776,10 @@ class _HakemRevealState extends State<_HakemReveal> {
     final done = _idx >= _reveal.length;
     final hk = mv.seats[g.hakem];
     final shown = _reveal.take(_idx).toList();
-    const cw = 46.0;
+    // Reveal cards scale down on short felts (tiny freeform
+    // windows) so the four groups don't collide.
+    final cw = math.min(
+        46.0, math.max(38.0, MediaQuery.of(context).size.height * 0.075));
     final ch = cw * 1.42;
 
     Widget seatCards(int r) {

@@ -120,7 +120,11 @@ class _BootScreenState extends State<BootScreen> {
       // is what made the logo land ~1s after the studio name on
       // slower devices). Replaces the old full-size precache.
       final mw = MediaQuery.sizeOf(context).width;
-      final emblemW = mw * 0.52 > 230 ? 230.0 : mw * 0.52;
+      final mh = MediaQuery.sizeOf(context).height;
+      // Height cap too: short freeform windows must keep the
+      // emblem + studio name column on screen.
+      final capW = mh * 0.55 > 230 ? 230.0 : mh * 0.55;
+      final emblemW = mw * 0.52 > capW ? capW : mw * 0.52;
       precacheImage(
         ResizeImage(const AssetImage('assets/art/studio_ajdara.png'),
             width: (emblemW * MediaQuery.of(context).devicePixelRatio)
@@ -532,9 +536,15 @@ class _BootScreenState extends State<BootScreen> {
     required String body,
     required List<Widget> actions,
   }) {
-    return Center(
-      child: PopIn(
-        child: Container(
+    // Scrollable centering: on short windows / huge font scales
+    // the panel scrolls instead of overflowing the screen.
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Center(
+            child: PopIn(
+              child: Container(
           width: double.infinity,
           margin: EdgeInsets.symmetric(horizontal: 24),
           constraints: BoxConstraints(maxWidth: 384),
@@ -560,6 +570,9 @@ class _BootScreenState extends State<BootScreen> {
               ],
             ],
           ),
+        ),
+      ),
+        ),
         ),
       ),
     );
@@ -658,6 +671,12 @@ class _LogoIn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    // Cap by both window axes: a wide-but-short freeform popup
+    // must not let the 300dp logo overlap the progress block.
+    final mq = MediaQuery.sizeOf(context);
+    final byW = mq.width * 0.85;
+    final byH = mq.height * 0.45;
+    final logoW = byW > 300 ? 300.0 : (byH < byW ? byH : byW);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: Duration(milliseconds: 900),
@@ -684,8 +703,8 @@ class _LogoIn extends StatelessWidget {
       child: RepaintBoundary(
         child: Image.asset(
           'assets/art/logo.webp',
-          width: 300,
-          cacheWidth: (300 * MediaQuery.of(context).devicePixelRatio).round(),
+          width: logoW,
+          cacheWidth: (logoW * MediaQuery.of(context).devicePixelRatio).round(),
           gaplessPlayback: true,
           filterQuality: FilterQuality.medium,
           errorBuilder: (_, __, ___) => SizedBox.shrink(),
@@ -722,7 +741,9 @@ class _StudioSplashMarkState extends State<_StudioSplashMark> {
     // The studio phase window itself is unchanged, so total
     // splash time never grows.
     final w = MediaQuery.sizeOf(context).width;
-    final emblemW = w * 0.52 > 230 ? 230.0 : w * 0.52;
+    final mh = MediaQuery.sizeOf(context).height;
+    final capW = mh * 0.55 > 230 ? 230.0 : mh * 0.55;
+    final emblemW = w * 0.52 > capW ? capW : w * 0.52;
     final cacheW =
         (emblemW * MediaQuery.of(context).devicePixelRatio).round();
     precacheImage(
@@ -741,7 +762,9 @@ class _StudioSplashMarkState extends State<_StudioSplashMark> {
   Widget build(BuildContext context) {
     LangScope.of(context);
     final w = MediaQuery.sizeOf(context).width;
-    final emblemW = w * 0.52 > 230 ? 230.0 : w * 0.52;
+    final mh = MediaQuery.sizeOf(context).height;
+    final capW = mh * 0.55 > 230 ? 230.0 : mh * 0.55;
+    final emblemW = w * 0.52 > capW ? capW : w * 0.52;
     // PNG is 659x648: reserve the decoded size up front so the
     // column can't shift when the emblem lands.
     final emblemH = emblemW * 648 / 659;

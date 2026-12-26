@@ -151,6 +151,12 @@ class _StoreScreenState extends State<StoreScreen> {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    // Effective font scale (already clamped app-wide): grid cells
+    // grow with it so card text never overflows its cell.
+    final tsF = MediaQuery.textScalerOf(context)
+        .scale(1)
+        .clamp(1.0, 1.9)
+        .toDouble();
     return GameBackground(
       child: SafeArea(
         child: ScreenScaffold(
@@ -240,7 +246,7 @@ class _StoreScreenState extends State<StoreScreen> {
                     crossAxisCount: 2,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    mainAxisExtent: _stageHeightFor(_type) + 124,
+                    mainAxisExtent: _stageHeightFor(_type) + 124 * tsF,
                   ),
                   itemCount: _items.length,
                   itemBuilder: (context, i) =>
@@ -255,7 +261,7 @@ class _StoreScreenState extends State<StoreScreen> {
                   physics: NeverScrollableScrollPhysics(),
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
-                  childAspectRatio: 1.0,
+                  childAspectRatio: 1.0 / tsF,
                   children: [
                     for (var i = 0; i < coinPacks.length; i++)
                       RepaintBoundary(child: _packCard(coinPacks[i], i)),

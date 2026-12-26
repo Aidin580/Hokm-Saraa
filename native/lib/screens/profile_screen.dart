@@ -1078,7 +1078,13 @@ class _InventoryBodyState extends State<_InventoryBody> {
                       crossAxisSpacing: 8,
                       mainAxisSpacing: 8,
                       padding: EdgeInsets.only(top: 12),
-                      childAspectRatio: 0.82,
+                      // Taller cells as the effective font scale
+                      // grows so tile text never clips.
+                      childAspectRatio: 0.82 /
+                          MediaQuery.textScalerOf(context)
+                              .scale(1)
+                              .clamp(1.0, 1.8)
+                              .toDouble(),
                       children: [
                         for (final item in items)
                           _tile(item, _stateOf(item), previewSize),
