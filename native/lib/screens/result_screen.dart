@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
@@ -180,7 +181,7 @@ class _ResultPopupState extends State<ResultPopup>
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0xB3000000), Color(0xE6000000)],
+                  colors: [Color(0x8C000000), Color(0xBF000000)],  // lighter: the glass card blurs this
                 ),
               ),
             ),
@@ -248,29 +249,14 @@ class _ResultPopupState extends State<ResultPopup>
         return w != 0 ? w : a.seat - b.seat;
       });
 
+    // Frosted-glass card: blur the dimmed table behind (the
+    // BackdropFilter is clipped to the card, so the cost stays
+    // local), then a warm translucent tint + bright rim keeps it
+    // in the game's palette and readable. The shadow lives on
+    // the outer wrapper — ClipRRect would clip an inner shadow.
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: _won
-              ? const [
-                  Color(0xFF3D2A10),
-                  Color(0xFF241708),
-                  Color(0xFF150D04)
-                ]
-              : const [
-                  Color(0xFF26303F),
-                  Color(0xFF171D28),
-                  Color(0xFF10131A)
-                ],
-        ),
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: _won ? GameColors.gold.withAlpha(150) : Colors.white24,
-          width: 1.5,
-        ),
         boxShadow: [
           const BoxShadow(
               color: Color(0x80000000),
@@ -283,7 +269,37 @@ class _ResultPopupState extends State<ResultPopup>
                 offset: Offset.zero),
         ],
       ),
-      child: Column(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: _won
+                    ? const [
+                        Color(0x59FFE1A8),
+                        Color(0x26E8C767),
+                        Color(0x1A000000),
+                      ]
+                    : const [
+                        Color(0x40FFFFFF),
+                        Color(0x26FFFFFF),
+                        Color(0x1A000000),
+                      ],
+              ),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(
+                color: _won
+                    ? GameColors.gold.withAlpha(170)
+                    : Colors.white.withAlpha(70),
+                width: 1.5,
+              ),
+            ),
+            child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           _medallion(),
@@ -366,6 +382,9 @@ class _ResultPopupState extends State<ResultPopup>
             ),
           ),
         ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -442,7 +461,7 @@ class _ResultPopupState extends State<ResultPopup>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: const Color(0x55000000),
+        color: const Color(0x70000000),  // darker on glass for readability
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.white.withAlpha(26)),
       ),
