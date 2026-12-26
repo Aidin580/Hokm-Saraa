@@ -89,11 +89,8 @@ export const CATALOG: CatalogItem[] = [
   tb("tb_emerald", "نمد زمردی", "Emerald Felt", ["#0f9d73", "#055040"], 1200),
   tb("tb_sand", "نمد ماسه‌ای", "Desert Felt", ["#b8893f", "#5e3d12"], 1800),
   tb("tb_night", "نمد شب", "Midnight Felt", ["#27306b", "#0a0f2e"], 2500),
-  { id: "tb_shah", type: "table", fa: "نمد شاهی", en: "Royal Felt", price: null, bundleId: "bundle_shah", rarity: "legendary", data: { felt: ["#6d1a2a", "#2d0710"] } },
-  { id: "tb_pari", type: "table", fa: "نمد شبانه", en: "Twilight Felt", price: null, bundleId: "bundle_pari", rarity: "legendary", data: { felt: ["#3b1a63", "#150629"] } },
-
-  { id: "bundle_shah", type: "bundle", fa: "بسته دربار شاهی", en: "Shah's Court Bundle", price: null, premiumPrice: 69000, rarity: "legendary", data: { items: ["av_shah", "fr_shah", "cb_shah", "tb_shah", "bd_shah"] } },
-  { id: "bundle_pari", type: "bundle", fa: "بسته باغ پریان", en: "Pari Garden Bundle", price: null, premiumPrice: 69000, rarity: "legendary", data: { items: ["av_pari", "fr_pari", "cb_pari", "tb_pari", "bd_pari"] } },
+  { id: "bundle_shah", type: "bundle", fa: "بسته دربار شاهی", en: "Shah's Court Bundle", price: null, premiumPrice: 69000, rarity: "legendary", data: { items: ["av_shah", "fr_shah", "cb_shah", "bd_shah"] } },
+  { id: "bundle_pari", type: "bundle", fa: "بسته باغ پریان", en: "Pari Garden Bundle", price: null, premiumPrice: 69000, rarity: "legendary", data: { items: ["av_pari", "fr_pari", "cb_pari", "bd_pari"] } },
 ];
 
 export const ITEM_MAP: Record<string, CatalogItem> = Object.fromEntries(CATALOG.map((i) => [i.id, i]));
