@@ -226,7 +226,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     if (!_wsWant || _dead || _leaving) return;
     _wsRetryTimer?.cancel();
     final d = _wsRetryDelayMs;
-    _wsRetryDelayMs = math.min(15000, _wsRetryDelayMs * 2);
+    _wsRetryDelayMs = min(15000, _wsRetryDelayMs * 2);
     _wsRetryTimer =
         Timer(Duration(milliseconds: d + _rng.nextInt(250)), _wsConnect);
   }
