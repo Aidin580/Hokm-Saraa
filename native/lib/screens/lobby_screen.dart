@@ -1,12 +1,14 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
-import 'package:flutter_spinkit/flutter_spinkit.dart';
+import 'package:flutter/material.dart' hide Card;
+import 'package:flip_card_plus/flip_card_plus.dart';
 
 import '../core/api_client.dart';
 import '../core/game_audio.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../game/hokm_engine.dart';
+import '../widgets/game_cards.dart';
 import '../widgets/avatar_widget.dart';
 import '../widgets/game_background.dart';
 import '../widgets/ui_kit.dart';
@@ -357,16 +359,13 @@ class _LobbyScreenState extends State<LobbyScreen> {
               if (secs != null) ...[
                 // Quick-game search: the seat grid is pointless
                 // here (a match lands within seconds and bots fill
-                // any gap). Show a gold loading indicator
-                // (flutter_spinkit, MIT) while the pill counts down.
-                SizedBox(height: 28),
-                Center(
-                  child: MediaQuery.of(context).disableAnimations
-                      ? GameSpinner(size: 56)
-                      : SpinKitFadingCircle(
-                          color: GameColors.gold, size: 72),
-                ),
-                SizedBox(height: 20),
+                // any gap). Center-screen: the trump ace flips
+                // (flip_card_plus, BSD-3) while the pill below
+                // counts down the search.
+                SizedBox(
+                    height: MediaQuery.of(context).size.height * 0.30),
+                const Center(child: _SearchingCardFlip()),
+                SizedBox(height: 26),
                 Container(
                   padding: EdgeInsets.symmetric(vertical: 12),
                   decoration: BoxDecoration(
@@ -716,6 +715,77 @@ class _LobbyScreenState extends State<LobbyScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Quick-search centerpiece: the trump ace flips back and forth
+/// (flip_card_plus, BSD-3-Clause — github.com/Itsxhadi/flip_card_plus).
+/// Static card back when OS animations are disabled.
+class _SearchingCardFlip extends StatefulWidget {
+  const _SearchingCardFlip();
+
+  @override
+  State<_SearchingCardFlip> createState() => _SearchingCardFlipState();
+}
+
+class _SearchingCardFlipState extends State<_SearchingCardFlip> {
+  final FlipCardPlusController _ctrl = FlipCardPlusController();
+  Timer? _timer;
+  bool _started = false;
+
+  static const _w = 112.0;
+  static const _h = 160.0;
+
+  Widget _back() {
+    return SizedBox(
+      width: _w,
+      height: _h,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Image.asset(
+          'assets/cardbacks/cb_classic.webp',
+          width: _w,
+          height: _h,
+          fit: BoxFit.cover,
+        ),
+      ),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (!MediaQuery.of(context).disableAnimations) {
+      _timer = Timer.periodic(const Duration(milliseconds: 1600), (_) {
+        if (mounted) _ctrl.flip();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.of(context).disableAnimations) return _back();
+    return FlipCardPlus(
+      controller: _ctrl,
+      fill: Fill.back,
+      direction: Axis.horizontal,
+      duration: const Duration(milliseconds: 700),
+      curve: Curves.easeInOutCubic,
+      front: SizedBox(
+        width: _w,
+        height: _h,
+        child: CardFace(card: const Card(Suit.s, 14), w: _w, isTrump: true),
+      ),
+      back: _back(),
     );
   }
 }
