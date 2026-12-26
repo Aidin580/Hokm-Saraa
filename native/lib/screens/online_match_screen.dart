@@ -87,7 +87,10 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
   Timer? _retryTimer;
   StreamSubscription<List<ConnectivityResult>>? _connSub;
   bool _wasOffline = false; // connectivity edge (see initState)
-  bool _acting = false; // a play POST is in flight
+  bool _acting = false; // an action was sent and is unconfirmed
+  int _actSeq = -1; // server seq when the current action was sent
+  int _actSentMs = 0; // wall-clock of the send (lock fallback)
+  Timer? _actLockTimer; // hard fallback release for the lock
   // Realtime socket (preferred transport; HTTP polling remains
   // the fallback whenever the socket is down).
   WebSocketChannel? _ws;
@@ -217,6 +220,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     _wsWant = false;
     _wsRetryTimer?.cancel();
     _actSafetyTimer?.cancel();
+    _actLockTimer?.cancel();
     _wsPing?.cancel();
     _wsSub?.cancel();
     _ws?.sink.close();
@@ -379,6 +383,13 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
           _pollFails = 0;
           _hasLiveView = true;
         });
+        // 304 = server view unchanged: our action was either
+        // already confirmed via WS (lock released in _applyView)
+        // or silently rejected — release after a grace window.
+        if (_acting && t1 - _actSentMs > 1200) {
+          _acting = false;
+          _actLockTimer?.cancel();
+        }
         return;
       }
       _etag = res.etag ?? _etag;
@@ -469,6 +480,15 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
       _lastOkMs = t1;
       _pollFails = 0;
       _skew = ((r['serverNow'] as num?)?.toInt() ?? t1) - ((t0 + t1) ~/ 2);
+      // Release the action lock once the server truth lands:
+      // either the view advanced past our send (play confirmed)
+      // or enough time passed that this is a rejection resync
+      // (the played card returns via the view replace below).
+      if (_acting &&
+          (seq == null || seq > _actSeq || t1 - _actSentMs > 1200)) {
+        _acting = false;
+        _actLockTimer?.cancel();
+      }
     }
     _view = r;
     _game = gameMap == null ? null : _parseView(gameMap);
@@ -548,6 +568,18 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     // actionId and waste the seconds the first one needs.
     if (_acting) return;
     _acting = true;
+    // The lock spans until the confirming view lands (released
+    // in _applyView / the 304 path / the fallback timers below).
+    // Releasing it at socket-send let rapid extra taps inside the
+    // flight window fire duplicate plays; their optimistic hand
+    // removals + error-frame resyncs splashed ghost cards across
+    // the felt. Anchors: the seq at send time + send wall-clock.
+    _actSeq = _lastSeq;
+    _actSentMs = DateTime.now().millisecondsSinceEpoch;
+    _actLockTimer?.cancel();
+    _actLockTimer = Timer(const Duration(seconds: 5), () {
+      if (mounted) setState(() => _acting = false);
+    });
     // Optimistic hand: a played card leaves the fan immediately,
     // even while its POST crawls on a bad network; the next poll
     // reconciles (and restores the card if the server rejected
@@ -569,7 +601,9 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
           'actionId': aid,
           'body': {...body, 'actionId': aid},
         }));
-        _acting = false;
+        // _acting stays set until the confirming view is applied
+        // (see _applyView) — not merely until the socket accepts
+        // the frame; that gap is exactly the duplicate-play window.
         _actSafetyTimer?.cancel();
         final sentAtLiveness = _lastOkMs;
         _actSafetyTimer = Timer(const Duration(seconds: 4), () {
@@ -596,9 +630,10 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
       if (!e.isNetwork) GameAudio.error();
     } catch (_) {
       // network errors swallowed (web behavior)
-    } finally {
-      _acting = false;
     }
+    // Lock release happens in _applyView once this _load lands
+    // the server truth (or the fallback timers fire) — not here,
+    // where only our own send completing is known.
     await _load();
   }
 
