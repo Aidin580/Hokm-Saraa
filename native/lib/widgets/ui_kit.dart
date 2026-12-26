@@ -1389,11 +1389,15 @@ Future<T?> showGameModal<T>(
             // Scroll safety: a tall dialog column (large font
             // scale / short freeform window) must scroll inside
             // the 0.88-screen cap instead of overflowing it.
-            // shrinkWrap keeps short dialogs hugging content.
+            // A shrinkWrap ListView hugs short content (panel
+            // stays compact) and scrolls when the cap binds.
+            // (SingleChildScrollView has no shrinkWrap; padding
+            // is zeroed so system-bar insets don't add spacing.)
             Flexible(
-              child: SingleChildScrollView(
+              child: ListView(
                 shrinkWrap: true,
-                child: child,
+                padding: EdgeInsets.zero,
+                children: [child],
               ),
             ),
           ],
