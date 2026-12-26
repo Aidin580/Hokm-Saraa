@@ -62,6 +62,14 @@ input, textarea, select { font-family: inherit; user-select: text; }
 .cardback::after { content: ""; position: absolute; left: 50%; top: 50%; width: calc(var(--cw, 40px) * .5); height: calc(var(--cw, 40px) * .5); transform: translate(-50%, -50%); background: var(--acc, #e8c767); opacity: .9; -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M12%2C2C9%2C7%204%2C9%204%2C14C4%2C16%206%2C18%208%2C18C9%2C18%2010%2C18%2011%2C17C11%2C17%2011.32%2C19%209%2C22H15C13%2C19%2013%2C17%2013%2C17C14%2C18%2015%2C18%2016%2C18C18%2C18%2020%2C16%2020%2C14C20%2C9%2015%2C7%2012%2C2Z%27/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M12%2C2C9%2C7%204%2C9%204%2C14C4%2C16%206%2C18%208%2C18C9%2C18%2010%2C18%2011%2C17C11%2C17%2011.32%2C19%209%2C22H15C13%2C19%2013%2C17%2013%2C17C14%2C18%2015%2C18%2016%2C18C18%2C18%2020%2C16%2020%2C14C20%2C9%2015%2C7%2012%2C2Z%27/%3E%3C/svg%3E") center / contain no-repeat; }
 .legalglow { box-shadow: 0 0 0 2px var(--gold), 0 0 16px rgba(232,199,103,.7), 0 6px 10px rgba(0,0,0,.5); }
 
+/* quick-search loader: trump-ace <-> cardback flip (mirrors Flutter _SearchingCardFlip; flips every 1.6s with holds between) */
+.search-flip-scene { width: 112px; height: 159px; perspective: 900px; }
+.search-flip { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; animation: searchFlip 3.2s ease-in-out infinite; }
+.search-flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.search-flip-back { transform: rotateY(180deg); }
+@keyframes searchFlip { 0%, 28% { transform: rotateY(0deg); } 50%, 78% { transform: rotateY(180deg); } 100% { transform: rotateY(360deg); } }
+@media (prefers-reduced-motion: reduce) { .search-flip { animation: none; transform: rotateY(180deg); } }
+
 @keyframes dealIn { from { transform: translate(var(--fx, 0), var(--fy, -160px)) rotate(var(--fr, 0deg)) scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes playFrom { from { transform: translate(var(--px), var(--py)) scale(.8) rotate(var(--pr, 0deg)); opacity: .2; } to { transform: translate(0,0) scale(1) rotate(var(--rot, 0deg)); opacity: 1; } }
 @keyframes collect { to { transform: translate(var(--cx), var(--cy)) scale(.5) rotate(25deg); opacity: 0; } }

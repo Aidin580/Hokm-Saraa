@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { api } from "@/lib/client";
 import { sfx } from "@/lib/audio";
-import { Avatar, Coin, Modal, Screen, Spinner, useToast } from "../ui";
+import { Avatar, CardBack, Coin, Modal, PlayingCard, Screen, Spinner, useToast } from "../ui";
 import { useApp } from "../ctx";
 
 interface LobbyState {
@@ -81,7 +81,10 @@ export function Lobby() {
         })}
       </div>
       {secs !== null && (
-        <div className="mt-4 flex items-center justify-center gap-3 rounded-2xl bg-black/30 py-3 text-sm font-bold text-[var(--gold)]"><Spinner />{t("searching")} {n(secs)}s</div>
+        <>
+          <div className="mt-5 flex justify-center"><SearchingCardFlip back={me?.cardBack ?? "cb_classic"} /></div>
+          <div className="mt-4 flex items-center justify-center gap-3 rounded-2xl bg-black/30 py-3 text-sm font-bold text-[var(--gold)]">{t("searching")} {n(secs)}s</div>
+        </>
       )}
       <div className="mt-4 grid gap-3">
         {!lb.isPublic && mine && <button className={`btn ${mine.ready ? "btn-ghost" : "btn-green"}`} onClick={() => act({ action: "ready", ready: !mine.ready })}>{mine.ready ? t("notReady") : t("ready")}</button>}
@@ -102,7 +105,18 @@ export function Lobby() {
           </div>
         </Modal>
       )}
-      {void me}
     </Screen>
+  );
+}
+
+/** Quick-search loader: the trump ace flips to the player's cardback and back every 1.6s (mirrors the Flutter _SearchingCardFlip). Shows a static cardback when the OS asks for reduced motion (see globals.css). */
+function SearchingCardFlip({ back }: { back: string }) {
+  return (
+    <div className="search-flip-scene" aria-hidden="true">
+      <div className="search-flip">
+        <div className="search-flip-face"><PlayingCard card={{ s: "S", r: 14 }} w={112} legal /></div>
+        <div className="search-flip-face search-flip-back"><CardBack w={112} back={back} /></div>
+      </div>
+    </div>
   );
 }
