@@ -119,8 +119,8 @@ class ApiClient {
     for (var i = 0; i < _clients.length; i++) {
       // First stack gets a short grace budget so a hanging
       // handshake can't eat the whole timeout before fallback.
-      final budget = i == 0 && perTry > const Duration(seconds: 9)
-          ? const Duration(seconds: 9)
+      final budget = i == 0 && perTry > const Duration(seconds: 3)
+          ? const Duration(seconds: 3)
           : perTry;
       try {
         return await op(_clients[i]).timeout(budget);
@@ -299,7 +299,12 @@ class ApiClient {
   }
   Future<Map<String, dynamic>> matchAction(
           int matchId, Map<String, dynamic> body) =>
-      postJson('/api/match/$matchId', body);
+      // Plays race the server's turn deadline: cap the whole
+      // submission at 12s (3s first-stack grace + fallback) so a
+      // dying network fails fast and the poll resyncs, instead of
+      // eating the full 25s per-stack budget past the deadline.
+      postJson('/api/match/$matchId', body,
+          timeout: const Duration(seconds: 12));
 
   // ---- Offline entry fee / rewarded ads ----
   Future<Map<String, dynamic>> startOfflineFee(String id,

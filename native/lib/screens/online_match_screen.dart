@@ -84,6 +84,8 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
   Timer? _finishTimer;
   Timer? _retryTimer;
   StreamSubscription<List<ConnectivityResult>>? _connSub;
+  bool _wasOffline = false; // connectivity edge (see initState)
+  bool _acting = false; // a play POST is in flight
   int _nowMs = DateTime.now().millisecondsSinceEpoch;
   final _rng = Random();
 
@@ -99,10 +101,14 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     // waiting for the next 1s tick through the retry chain.
     _connSub = Connectivity().onConnectivityChanged.listen((results) {
       if (!mounted) return;
-      if (results.any((r) => r != ConnectivityResult.none)) {
-        unawaited(_load());
-      }
-    });
+      final hasNet = results.any((r) => r != ConnectivityResult.none);
+      // Fire only on the offline-to-online edge: radios flap
+      // through several intermediate states on lossy mobile
+      // networks, and a load per flap piles up hanging GETs
+      // competing with the play POST.
+      if (hasNet && _wasOffline) unawaited(_load());
+      _wasOffline = !hasNet;
+    }, onError: (Object _) {});
     _lastOkMs = DateTime.now().millisecondsSinceEpoch;
     _restoreSnapshot();
     _load();
@@ -325,6 +331,21 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     // acting on it could send stale moves — drop silently (the
     // confirming poll lands within one 2s tick).
     if (!_hasLiveView) return;
+    // One play in flight at a time: a second tap while the POST
+    // is still landing would submit a duplicate play with a fresh
+    // actionId and waste the seconds the first one needs.
+    if (_acting) return;
+    _acting = true;
+    // Optimistic hand: a played card leaves the fan immediately,
+    // even while its POST crawls on a bad network; the next poll
+    // reconciles (and restores the card if the server rejected
+    // the play). No more guessing what got played.
+    if (body['type'] == 'play' && _game != null) {
+      final cardId = body['card'] as String?;
+      if (cardId != null) {
+        setState(() => _game!.hand.removeWhere((c) => c.id == cardId));
+      }
+    }
     try {
       await widget.api.matchAction(widget.matchId, {
         ...body,
@@ -334,6 +355,8 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
       if (!e.isNetwork) GameAudio.error();
     } catch (_) {
       // network errors swallowed (web behavior)
+    } finally {
+      _acting = false;
     }
     await _load();
   }
