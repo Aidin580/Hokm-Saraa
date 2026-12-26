@@ -58,39 +58,42 @@ export function Lobby() {
   return (
     <Screen title={`${t("lobby")} · ${t("hands", { n: lb.length })}`} onBack={() => act({ action: "leave" }).then(() => go({ name: "online" }))}
       right={<div className="chip flex items-center gap-1 font-bold text-[var(--gold)]"><Coin />{n(lb.fee)}</div>}>
-      <p className="mb-3 text-center text-xs text-white/60">{t("activeSeatsHint")}</p>
-      <div className="grid grid-cols-2 gap-3">
-        {[0, 1, 2, 3].map((seat) => {
-          const m = lb.members.find((x) => x.seat === seat);
-          const team = seat % 2 === (lb.mySeat % 2) ? t("yourTeam") : t("theirTeam");
-          return (
-            <button key={seat} disabled={!!m} onClick={() => !m && act({ action: "seat", seat })}
-              className={`panel anim-pop relative flex min-h-[132px] flex-col items-center justify-center gap-2 p-3 ${m ? "" : "border-dashed opacity-80 hover:opacity-100"} ${m && m.seat === lb.mySeat ? "ring-2 ring-[var(--gold)]" : ""}`}>
-              <span className={`absolute start-2 top-2 rounded-full px-2 text-[10px] font-bold ${seat % 2 === lb.mySeat % 2 ? "bg-[var(--gold)] text-[#2a1d00]" : "bg-white/15"}`}>{team}</span>
-              {m ? (
-                <>
-                  <Avatar avatar={m.avatar} frame={m.frame} size={56} />
-                  <div className="max-w-full truncate text-sm font-bold">{m.publicId === lb.hostPublicId && "👑 "}{m.username}</div>
-                  <div className={`text-xs font-bold ${m.ready ? "text-[#7be0a8]" : "text-white/50"}`}>{m.ready ? `✓ ${t("ready")}` : t("notReady")}</div>
-                </>
-              ) : (
-                <><div className="grid h-14 w-14 place-items-center rounded-full border-2 border-dashed border-white/30 text-2xl text-white/40">+</div><div className="text-xs text-white/60">{t("empty")}</div></>
-              )}
-            </button>
-          );
-        })}
-      </div>
-      {secs !== null && (
+      {secs !== null ? (
+        <div className="flex h-full flex-col items-center justify-center gap-6">
+          <SearchingCardFlip back={me?.cardBack ?? "cb_classic"} w={168} />
+          <div className="flex items-center justify-center gap-3 rounded-2xl bg-black/30 px-5 py-3 text-base font-bold text-[var(--gold)]">{t("searching")} {n(secs)}s</div>
+        </div>
+      ) : (
         <>
-          <div className="mt-5 flex justify-center"><SearchingCardFlip back={me?.cardBack ?? "cb_classic"} /></div>
-          <div className="mt-4 flex items-center justify-center gap-3 rounded-2xl bg-black/30 py-3 text-sm font-bold text-[var(--gold)]">{t("searching")} {n(secs)}s</div>
+          <p className="mb-3 text-center text-xs text-white/60">{t("activeSeatsHint")}</p>
+          <div className="grid grid-cols-2 gap-3">
+            {[0, 1, 2, 3].map((seat) => {
+              const m = lb.members.find((x) => x.seat === seat);
+              const team = seat % 2 === (lb.mySeat % 2) ? t("yourTeam") : t("theirTeam");
+              return (
+                <button key={seat} disabled={!!m} onClick={() => !m && act({ action: "seat", seat })}
+                  className={`panel anim-pop relative flex min-h-[132px] flex-col items-center justify-center gap-2 p-3 ${m ? "" : "border-dashed opacity-80 hover:opacity-100"} ${m && m.seat === lb.mySeat ? "ring-2 ring-[var(--gold)]" : ""}`}>
+                  <span className={`absolute start-2 top-2 rounded-full px-2 text-[10px] font-bold ${seat % 2 === lb.mySeat % 2 ? "bg-[var(--gold)] text-[#2a1d00]" : "bg-white/15"}`}>{team}</span>
+                  {m ? (
+                    <>
+                      <Avatar avatar={m.avatar} frame={m.frame} size={56} />
+                      <div className="max-w-full truncate text-sm font-bold">{m.publicId === lb.hostPublicId && "👑 "}{m.username}</div>
+                      <div className={`text-xs font-bold ${m.ready ? "text-[#7be0a8]" : "text-white/50"}`}>{m.ready ? `✓ ${t("ready")}` : t("notReady")}</div>
+                    </>
+                  ) : (
+                    <><div className="grid h-14 w-14 place-items-center rounded-full border-2 border-dashed border-white/30 text-2xl text-white/40">+</div><div className="text-xs text-white/60">{t("empty")}</div></>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-4 grid gap-3">
+            {!lb.isPublic && mine && <button className={`btn ${mine.ready ? "btn-ghost" : "btn-green"}`} onClick={() => act({ action: "ready", ready: !mine.ready })}>{mine.ready ? t("notReady") : t("ready")}</button>}
+            {lb.isHost && !lb.searchUntil && <button className="btn btn-gold" disabled={!allReady} onClick={() => act({ action: "start" })}>{lb.members.length === 4 ? t("startMatch") : `${t("startMatch")} (${t("fillAI")})`}</button>}
+            {!lb.isPublic && <button className="btn btn-ghost" onClick={async () => { try { setFriends((await api<{ friends: Friend[] }>("/api/friends")).friends); setInvite(true); } catch (e) { toast(err(e), "err"); } }}>✉️ {t("inviteById")}</button>}
+          </div>
         </>
       )}
-      <div className="mt-4 grid gap-3">
-        {!lb.isPublic && mine && <button className={`btn ${mine.ready ? "btn-ghost" : "btn-green"}`} onClick={() => act({ action: "ready", ready: !mine.ready })}>{mine.ready ? t("notReady") : t("ready")}</button>}
-        {lb.isHost && !lb.searchUntil && <button className="btn btn-gold" disabled={!allReady} onClick={() => act({ action: "start" })}>{lb.members.length === 4 ? t("startMatch") : `${t("startMatch")} (${t("fillAI")})`}</button>}
-        {!lb.isPublic && <button className="btn btn-ghost" onClick={async () => { try { setFriends((await api<{ friends: Friend[] }>("/api/friends")).friends); setInvite(true); } catch (e) { toast(err(e), "err"); } }}>✉️ {t("inviteById")}</button>}
-      </div>
       {invite && (
         <Modal title={t("inviteById")} onClose={() => setInvite(false)}>
           {friends.length === 0 && <div className="text-sm text-white/60">{t("noFriends")}</div>}
@@ -110,12 +113,12 @@ export function Lobby() {
 }
 
 /** Quick-search loader: the trump ace flips to the player's cardback and back every 1.6s (mirrors the Flutter _SearchingCardFlip). Shows a static cardback when the OS asks for reduced motion (see globals.css). */
-function SearchingCardFlip({ back }: { back: string }) {
+function SearchingCardFlip({ back, w = 168 }: { back: string; w?: number }) {
   return (
-    <div className="search-flip-scene" aria-hidden="true">
+    <div className="search-flip-scene" style={{ width: w, height: Math.round(w * 1.42) }} aria-hidden="true">
       <div className="search-flip">
-        <div className="search-flip-face"><PlayingCard card={{ s: "S", r: 14 }} w={112} legal /></div>
-        <div className="search-flip-face search-flip-back"><CardBack w={112} back={back} /></div>
+        <div className="search-flip-face"><PlayingCard card={{ s: "S", r: 14 }} w={w} legal /></div>
+        <div className="search-flip-face search-flip-back"><CardBack w={w} back={back} /></div>
       </div>
     </div>
   );

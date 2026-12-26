@@ -63,7 +63,7 @@ input, textarea, select { font-family: inherit; user-select: text; }
 .legalglow { box-shadow: 0 0 0 2px var(--gold), 0 0 16px rgba(232,199,103,.7), 0 6px 10px rgba(0,0,0,.5); }
 
 /* quick-search loader: trump-ace <-> cardback flip (mirrors Flutter _SearchingCardFlip; flips every 1.6s with holds between) */
-.search-flip-scene { width: 112px; height: 159px; perspective: 900px; }
+.search-flip-scene { perspective: 900px; }
 .search-flip { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; animation: searchFlip 3.2s ease-in-out infinite; }
 .search-flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .search-flip-back { transform: rotateY(180deg); }
