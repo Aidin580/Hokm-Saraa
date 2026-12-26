@@ -267,7 +267,13 @@ class _HomeScreenState extends State<HomeScreen>
       cfg: widget.cfg,
       onProfile: _openProfile,
       onRewarded: _refreshMe,
-    ));
+    )).then((_) {
+      // Returning from a match (finished, left, or errored out
+      // of a dead one) must re-sync the profile so a cleared
+      // activeMatchId drops the resume banner immediately
+      // instead of looping error -> home -> banner forever.
+      if (mounted && widget.online) _refreshMe();
+    });
   }
 
   @override

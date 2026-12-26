@@ -6,7 +6,7 @@ import { FREE_ITEMS, ITEM_MAP, SERVER_BOT_NAMES } from "@/lib/catalog";
 import { AppConfig, getConfig } from "./config";
 import { Tx, adjustCoins, withLockTimeout } from "./economy";
 import { SeatMeta, newMatchData, computeWake, Beats } from "./match";
-import { effectiveStatus, type User } from "./auth";
+import { effectiveStatus, liveActiveMatchId, type User } from "./auth";
 import { notify } from "./notify";
 import { HttpError, rateLimit } from "./util";
 
@@ -22,7 +22,19 @@ async function lockLobby(tx: Tx, id: number) {
 async function assertCanEnter(tx: Tx, userId: number, fee: number) {
   const [u] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
   if (!u) throw new HttpError(404, "no_user");
-  if (u.activeMatchId) throw new HttpError(409, "in_match", { matchId: u.activeMatchId });
+  if (u.activeMatchId) {
+    // A pointer to a finished/missing match (settle seat rolled
+    // back) must not block entry forever: reconcile in-tx first.
+    const [m] = await tx
+      .select({ status: matches.status })
+      .from(matches)
+      .where(eq(matches.id, u.activeMatchId))
+      .limit(1);
+    if (m?.status === "running") {
+      throw new HttpError(409, "in_match", { matchId: u.activeMatchId });
+    }
+    await tx.update(users).set({ activeMatchId: null }).where(eq(users.id, userId));
+  }
   const m = await tx.select().from(lobbyMembers).where(eq(lobbyMembers.userId, userId)).limit(1);
   if (m.length) {
     // Stale membership (lobby already started/closed, or gone):
@@ -133,8 +145,13 @@ async function maybeAutoStart(tx: Tx, lobbyId: number, cfg: AppConfig) {
 export async function lobbyState(user: User) {
   const [mem] = await db.select().from(lobbyMembers).where(eq(lobbyMembers.userId, user.id)).limit(1);
   await db.update(users).set({ lastSeenAt: new Date() }).where(eq(users.id, user.id));
-  const [fresh] = await db.select({ a: users.activeMatchId }).from(users).where(eq(users.id, user.id));
-  if (!mem) return { lobby: null, activeMatchId: fresh?.a ?? null };
+  // Reconciled read: a pointer to a finished match reports null
+  // (and is cleared) instead of trapping the player in_match.
+  const readActive = async () => {
+    const [f] = await db.select({ a: users.activeMatchId }).from(users).where(eq(users.id, user.id));
+    return liveActiveMatchId(user.id, f?.a ?? null);
+  };
+  if (!mem) return { lobby: null, activeMatchId: await readActive() };
   const [lb] = await db.select().from(lobbies).where(eq(lobbies.id, mem.lobbyId));
   const cfg = await getConfig();
   if (lb && lb.status === "open" && lb.isPublic && lb.searchUntil && lb.searchUntil <= Date.now()) {
@@ -147,13 +164,13 @@ export async function lobbyState(user: User) {
     await db
       .transaction((tx) => startLobby(tx, lb.id, cfg))
       .catch((e) => console.error("lazy lobby start failed", (e as Error).message));
-    const [fresh2] = await db.select({ a: users.activeMatchId }).from(users).where(eq(users.id, user.id));
-    if (fresh2?.a) return { activeMatchId: fresh2.a, lobby: null };
+    const started2 = await readActive();
+    if (started2) return { activeMatchId: started2, lobby: null };
   } else if (lb && lb.status !== "open") {
     // Started (by a concurrent poll/cron) between our member read
     // and now: surface the match instead of an empty lobby frame.
-    const [fresh3] = await db.select({ a: users.activeMatchId }).from(users).where(eq(users.id, user.id));
-    if (fresh3?.a) return { activeMatchId: fresh3.a, lobby: null };
+    const started3 = await readActive();
+    if (started3) return { activeMatchId: started3, lobby: null };
   }
   const rows = await db
     .select({ m: lobbyMembers, u: users })
@@ -163,7 +180,7 @@ export async function lobbyState(user: User) {
     .orderBy(lobbyMembers.seat);
   const host = rows.find((r) => r.u.id === lb.hostId);
   return {
-    activeMatchId: fresh?.a ?? null,
+    activeMatchId: await readActive(),
     lobby: {
       id: lb.id, length: lb.length, isPublic: lb.isPublic, isHost: lb.hostId === user.id, fee: cfg.entryFee[String(lb.length)],
       hostPublicId: host?.u.publicId ?? null, searchUntil: lb.searchUntil, serverNow: Date.now(), mySeat: mem.seat,

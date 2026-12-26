@@ -527,6 +527,20 @@ async function settle(tx: Tx, row: Row, m: MatchData, cfg: AppConfig) {
     });
   }
   const result = { winnerTeam: win, handsWon: g.handsWon, length: row.length, players };
+  // Sweep: a seat whose payment block rolled back above (per-seat
+  // savepoint) still points activeMatchId at this finished match.
+  // Clear every human seat unconditionally (same tx) so nobody is
+  // stranded in_match — stuck resume banner, blocked lobby entry —
+  // by one seat's settlement failure.
+  for (let seat = 0; seat < 4; seat++) {
+    const uid = m.seats[seat]?.userId;
+    if (uid) {
+      await tx
+        .update(users)
+        .set({ activeMatchId: null })
+        .where(and(eq(users.id, uid), eq(users.activeMatchId, row.id)));
+    }
+  }
   await tx.update(matches).set({ status: "finished", settled: true, result: result as never, finishedAt: new Date() }).where(eq(matches.id, row.id));
   row.settled = true;
 }
