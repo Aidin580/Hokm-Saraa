@@ -91,6 +91,13 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
   int _actSeq = -1; // server seq when the current action was sent
   int _actSentMs = 0; // wall-clock of the send (lock fallback)
   Timer? _actLockTimer; // hard fallback release for the lock
+  // Tek-family actions (declare/pass/give) bypass the play lock
+  // and get one automatic resend if their send vanishes into a
+  // half-open socket (see _resendPendingTek).
+  Map<String, dynamic>? _pendingTek;
+  String? _pendingTekType;
+  int _pendingTekSeq = -1;
+  bool _pendingTekResent = false;
   // Realtime socket (preferred transport; HTTP polling remains
   // the fallback whenever the socket is down).
   WebSocketChannel? _ws;
@@ -489,6 +496,13 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
         _acting = false;
         _actLockTimer?.cancel();
       }
+      // A tek action is settled once the view advances past its
+      // send (confirmed, or superseded by the stage moving on).
+      if (_pendingTek != null && seq != null && seq > _pendingTekSeq) {
+        _pendingTek = null;
+        _pendingTekType = null;
+        _pendingTekResent = false;
+      }
     }
     _view = r;
     _game = gameMap == null ? null : _parseView(gameMap);
@@ -563,23 +577,44 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     // acting on it could send stale moves — drop silently (the
     // confirming poll lands within one 2s tick).
     if (!_hasLiveView) return;
+    final type = body['type'] as String? ?? '';
+    final isTek = type == 'tek' || type == 'tek_pass' || type == 'tek_give';
     // One play in flight at a time: a second tap while the POST
     // is still landing would submit a duplicate play with a fresh
     // actionId and waste the seconds the first one needs.
-    if (_acting) return;
-    _acting = true;
-    // The lock spans until the confirming view lands (released
-    // in _applyView / the 304 path / the fallback timers below).
-    // Releasing it at socket-send let rapid extra taps inside the
-    // flight window fire duplicate plays; their optimistic hand
-    // removals + error-frame resyncs splashed ghost cards across
-    // the felt. Anchors: the seq at send time + send wall-clock.
-    _actSeq = _lastSeq;
-    _actSentMs = DateTime.now().millisecondsSinceEpoch;
-    _actLockTimer?.cancel();
-    _actLockTimer = Timer(const Duration(seconds: 5), () {
-      if (mounted) setState(() => _acting = false);
-    });
+    // Tek-family actions BYPASS this lock: they are stage-gated
+    // and safe to repeat server-side, while the lock can be held
+    // for seconds by a crawling play POST on a bad network —
+    // long enough to silently eat a whole 10s tek window (the
+    // declare/give taps dropped, then the timer expired).
+    if (_acting && !isTek) return;
+    if (!isTek) {
+      _acting = true;
+      // The lock spans until the confirming view lands (released
+      // in _applyView / the 304 path / the fallback timers below).
+      // Releasing it at socket-send let rapid extra taps inside
+      // the flight window fire duplicate plays; their optimistic
+      // hand removals + error-frame resyncs splashed ghost cards
+      // across the felt. Anchors: seq at send time + wall-clock.
+      _actSeq = _lastSeq;
+      _actSentMs = DateTime.now().millisecondsSinceEpoch;
+      _actLockTimer?.cancel();
+      _actLockTimer = Timer(const Duration(seconds: 5), () {
+        if (mounted) setState(() => _acting = false);
+      });
+    } else {
+      // Track for the half-open-socket resend; a same-type re-tap
+      // reuses the actionId so the server dedupes the duplicate.
+      final reuse = _pendingTek != null && _pendingTekType == type;
+      if (!reuse) _pendingTekResent = false;
+      final aid = reuse
+          ? ((_pendingTek!['actionId'] as String?) ?? _actionId())
+          : _actionId();
+      body = {...body, 'actionId': aid};
+      _pendingTek = body;
+      _pendingTekType = type;
+      _pendingTekSeq = _lastSeq;
+    }
     // Optimistic hand: a played card leaves the fan immediately,
     // even while its POST crawls on a bad network; the next poll
     // reconciles (and restores the card if the server rejected
@@ -595,7 +630,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     // never lands, a safety timer resyncs over HTTP.
     if (_wsLive && _ws != null) {
       try {
-        final aid = _actionId();
+        final aid = (body['actionId'] as String?) ?? _actionId();
         _ws!.sink.add(jsonEncode({
           'type': 'action',
           'actionId': aid,
@@ -606,14 +641,19 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
         // the frame; that gap is exactly the duplicate-play window.
         _actSafetyTimer?.cancel();
         final sentAtLiveness = _lastOkMs;
-        _actSafetyTimer = Timer(const Duration(seconds: 4), () {
+        _actSafetyTimer = Timer(const Duration(seconds: 4), () async {
           // Silence since the send = half-open socket (mobile NAT
           // ate the connection; no close event will ever come).
           // Drop it, reconnect, and resync over HTTP so the card
           // truthfully returns to the fan instead of vanishing.
+          // A tek action sent into the dead socket gets one
+          // automatic resend after the resync if its stage is
+          // still actionable (see _resendPendingTek).
           if (!mounted || _lastOkMs > sentAtLiveness) return;
           if (_wsLive) _wsGone();
-          unawaited(_load());
+          await _load();
+          if (!mounted) return;
+          _resendPendingTek();
         });
         return;
       } catch (_) {
@@ -624,7 +664,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     try {
       await widget.api.matchAction(widget.matchId, {
         ...body,
-        'actionId': _actionId(),
+        'actionId': (body['actionId'] as String?) ?? _actionId(),
       });
     } on ApiException catch (e) {
       if (!e.isNetwork) GameAudio.error();
@@ -635,6 +675,38 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     // the server truth (or the fallback timers fire) — not here,
     // where only our own send completing is known.
     await _load();
+  }
+
+  /// One automatic resend for a tek-family action whose send
+  /// vanished into a half-open socket (the safety timer above
+  /// fires only on total silence, then resyncs). The resynced
+  /// view is the arbiter: if the first send actually landed,
+  /// the stage checks below already read as done (decided /
+  /// exchanged), so nothing is re-sent. Same actionId reuse in
+  /// _act dedupes the borderline case server-side.
+  void _resendPendingTek() {
+    final body = _pendingTek;
+    final type = _pendingTekType;
+    if (body == null || type == null || _pendingTekResent) return;
+    final g = _game;
+    var actionable = false;
+    if (g != null && g.phase == Phase.play) {
+      if (type == 'tek' || type == 'tek_pass') {
+        actionable = g.tekStage == 'decide' && g.canTek;
+      } else if (type == 'tek_give') {
+        final p = g.pendingExchange;
+        actionable = g.tekStage == 'exchange' &&
+            p != null &&
+            (p.from + 2) % 4 == _you;
+      }
+    }
+    _pendingTekResent = true; // one resend per pending action
+    if (!actionable) {
+      _pendingTek = null;
+      _pendingTekType = null;
+      return;
+    }
+    unawaited(_act(body));
   }
 
   Future<void> _menu() async {
