@@ -238,21 +238,18 @@ Future<void> showRulesDialog(BuildContext context) {
     context,
     title: s('rulesTitle'),
     wide: true,
-    child: SingleChildScrollView(
-      // shrinkWrap: the modal wrapper scrolls (see showGameModal);
-      // this sizes to content instead of demanding bounded height.
-      shrinkWrap: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final p in paragraphs) ...[
-            Text(p,
-                style: TextStyle(
-                    fontSize: 14, height: 2.0, color: Color(0xD9FFFFFF))),
-            SizedBox(height: 10),
-          ],
+    // No inner scroll view: showGameModal wraps the child in a
+    // shrinkWrap list that scrolls when the panel cap binds.
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final p in paragraphs) ...[
+          Text(p,
+              style: TextStyle(
+                  fontSize: 14, height: 2.0, color: Color(0xD9FFFFFF))),
+          SizedBox(height: 10),
         ],
-      ),
+      ],
     ),
   );
 }

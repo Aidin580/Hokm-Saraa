@@ -728,6 +728,9 @@ class _MatchHistory extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    // Local copy: final fields don't type-promote, locals do —
+    // the null guard below must promote `items` for the list uses.
+    final items = this.items;
     if (err) {
       return Text(s('errors'),
           style: TextStyle(fontSize: 12, color: Color(0x80FFFFFF)));
