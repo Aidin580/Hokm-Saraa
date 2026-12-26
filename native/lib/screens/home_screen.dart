@@ -286,6 +286,10 @@ class _HomeScreenState extends State<HomeScreen>
     final ann = widget.cfg?.announcements.isNotEmpty == true
         ? widget.cfg!.announcements.first
         : null;
+    // Short windows (small phones / Android freeform popup): tighten
+    // the scroll-area gaps so more of the column fits without
+    // scrolling. Widths are handled per-widget (logo, buttons).
+    final compact = MediaQuery.of(context).size.height < 640;
 
     return PopScope(
       canPop: false,
@@ -321,13 +325,16 @@ class _HomeScreenState extends State<HomeScreen>
                               children: [
                                 _floatingLogo(),
                                 if (_me.activeMatchId != null) ...[
-                                  SizedBox(height: 16),
+                                  SizedBox(height: compact ? 8 : 16),
                                   _activeMatchBanner(_me.activeMatchId!),
                                 ],
-                                SizedBox(height: 16),
-                                SizedBox(
-                                  width: 258,
-                                  child: Column(
+                                SizedBox(height: compact ? 8 : 16),
+                                ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 258),
+                                  child: SizedBox(
+                                    width: double.infinity,
+                                    child: Column(
                                     children: [
                                       PlayButton(
                                         title: s('playOnline'),
@@ -390,10 +397,11 @@ class _HomeScreenState extends State<HomeScreen>
                                         },
                                       ),
                                     ],
+                                    ),
                                   ),
                                 ),
                                 if (ann != null) ...[
-                                  SizedBox(height: 16),
+                                  SizedBox(height: compact ? 8 : 16),
                                   Container(
                                     width: double.infinity,
                                     padding: EdgeInsets.symmetric(
@@ -453,6 +461,14 @@ class _HomeScreenState extends State<HomeScreen>
 
   Widget _floatingLogo() {
     final dpr = MediaQuery.of(context).devicePixelRatio;
+    // Responsive logo width: cap by window width (narrow/freeform
+    // windows) and by window height (short windows) instead of a
+    // fixed 270dp that overflowed small popup windows.
+    final mq = MediaQuery.sizeOf(context);
+    var logoW = mq.width * 0.72;
+    if (logoW > 270) logoW = 270;
+    final hCap = mq.height * 0.45;
+    if (logoW > hCap) logoW = hCap;
     return AnimatedBuilder(
       animation: _floatCtrl,
       builder: (context, child) {
@@ -474,8 +490,8 @@ class _HomeScreenState extends State<HomeScreen>
       child: RepaintBoundary(
         child: Image.asset(
           'assets/art/logo.webp',
-          width: 270,
-          cacheWidth: (270 * dpr).round(),
+          width: logoW,
+          cacheWidth: (logoW * dpr).round(),
           gaplessPlayback: true,
           filterQuality: FilterQuality.medium,
           errorBuilder: (_, __, ___) => SizedBox.shrink(),
@@ -489,6 +505,7 @@ class _HomeScreenState extends State<HomeScreen>
         ? ((_me.levelProgress.into / _me.levelProgress.need) * 100)
             .clamp(0, 100)
         : 100.0;
+    final narrow = MediaQuery.sizeOf(context).width < 340;
     return Column(
       children: [
         Row(
@@ -502,10 +519,12 @@ class _HomeScreenState extends State<HomeScreen>
               child: Padding(
                 padding: EdgeInsets.only(top: 8),
                 child: AvatarWidget(
-                    avatar: _me.avatar, frame: _me.frame, size: 80),
+                    avatar: _me.avatar,
+                    frame: _me.frame,
+                    size: narrow ? 56 : 80),
               ),
             ),
-            SizedBox(width: 22),
+            SizedBox(width: narrow ? 12 : 22),
             Expanded(
               child: Padding(
                 // texts nudged left (wider gap above) and up 3px
