@@ -701,9 +701,10 @@ class _StudioSplashMarkState extends State<_StudioSplashMark> {
     if (_ready) return;
     // The emblem and the studio name must appear together, never
     // the text first: hold the fade at 0 until the emblem variant
-    // actually displayed has decoded. The 700ms fallback only
-    // guarantees the splash proceeds on a pathologically slow
-    // first frame.
+    // actually displayed has decoded (normally a few frames). The
+    // 400ms fallback only guarantees the splash proceeds on a
+    // pathologically slow first frame; the studio phase window
+    // itself is unchanged, so total splash time never grows.
     final w = MediaQuery.sizeOf(context).width;
     final emblemW = w * 0.52 > 230 ? 230.0 : w * 0.52;
     final cacheW =
@@ -715,7 +716,7 @@ class _StudioSplashMarkState extends State<_StudioSplashMark> {
     ).whenComplete(() {
       if (mounted) setState(() => _ready = true);
     });
-    Future<void>.delayed(const Duration(milliseconds: 700), () {
+    Future<void>.delayed(const Duration(milliseconds: 400), () {
       if (mounted) setState(() => _ready = true);
     });
   }

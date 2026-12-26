@@ -105,9 +105,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  /// Silent refetch of the public profile after an equip: updates
+  /// the modal header (avatar/frame/badges) in the same session.
+  /// Unlike _load, a failure keeps the displayed profile instead
+  /// of dismissing the modal.
+  Future<void> _refreshProfile() async {
+    try {
+      final r = await widget.api.profileOf(widget.publicId);
+      if (!mounted) return;
+      setState(() {
+        _profile = _PublicProfile.fromJson(
+            Map<String, dynamic>.from(r['profile'] as Map));
+        _relation = '${r['relation'] ?? 'none'}';
+      });
+    } catch (_) {}
+  }
+
   Future<void> _openInventory() async {
     final me = _latestMe ?? widget.me;
     if (me == null) return;
+    final before = _latestMe;
     // Forward every equip refresh live: Home's header (and any
     // re-open of this modal) must see the current loadout at once,
     // not the stale snapshot captured when the profile was opened.
@@ -115,6 +132,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _latestMe = m;
       widget.onMeChanged?.call(m);
     });
+    // The modal header renders the public profile fetched when
+    // this modal opened; refresh it so an equip made in the
+    // collection is visible here immediately on return.
+    if (!identical(before, _latestMe)) await _refreshProfile();
   }
 
   @override
