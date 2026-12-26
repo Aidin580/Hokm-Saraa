@@ -161,7 +161,11 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
           var acted = false;
           for (final seat in [1, 2, 3]) {
             if (canTek(s, seat)) {
-              tekDecide(s, seat, aiTekWants(widget.level));
+              int? rank;
+              for (final c in s.hands[seat]) {
+                if (c.s == s.trump) rank = c.r;
+              }
+              tekDecide(s, seat, aiTekWants(widget.level, rank));
               _pauseUntil = now.add(Duration(milliseconds: _aiPause(900)));
               acted = true;
               break;
