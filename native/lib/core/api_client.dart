@@ -38,14 +38,17 @@ class MeResult {
 class ApiClient {
   final String baseUrl;
   final SharedPreferences prefs;
-  final List<http.Client> _clients;
+  List<http.Client> _clients;
+  final bool _ownsClients;
+  int _stackFailStreak = 0;
 
   ApiClient({required this.prefs, String? baseUrl, http.Client? httpClient})
       : baseUrl = _trimSlash(
             baseUrl ?? String.fromEnvironment('API_URL',
                 defaultValue: 'https://hokm-saraa.vercel.app')),
         _clients =
-            httpClient != null ? [httpClient] : _createClients();
+            httpClient != null ? [httpClient] : _createClients(),
+        _ownsClients = httpClient == null;
 
   /// Realtime WebSocket endpoint for live matches.
   /// `--dart-define=WS_URL=wss://...` wins; otherwise derive
@@ -85,7 +88,9 @@ class ApiClient {
         enableQuic: false,
         enableHttp2: true,
       );
-      clients.add(CronetClient.fromCronetEngine(engine, closeEngine: false));
+      // closeEngine: true so a rebuilt stack's engine is released
+      // with its client (see _noteStackFailure self-heal).
+      clients.add(CronetClient.fromCronetEngine(engine, closeEngine: true));
     } catch (e) {
       ErrorStore.report('cronet init failed, io only: $e');
     }
@@ -117,11 +122,12 @@ class ApiClient {
       var failures = 0;
       for (final client in _clients) {
         op(client).timeout(perTry).then((res) {
+          _noteStackSuccess();
           if (!completer.isCompleted) completer.complete(res);
         }).catchError((Object e) {
           failures++;
           if (failures == _clients.length && !completer.isCompleted) {
-            ErrorStore.report('$label failed on all stacks: $e');
+            _noteStackFailure('$label failed on all stacks', e);
             completer.completeError(
                 ApiException(0, 'network', {'detail': '$e'}));
           }
@@ -137,14 +143,38 @@ class ApiClient {
           ? const Duration(seconds: 3)
           : perTry;
       try {
-        return await op(_clients[i]).timeout(budget);
+        final res = await op(_clients[i]).timeout(budget);
+        _noteStackSuccess();
+        return res;
       } catch (e) {
         lastError = e;
       }
     }
-    ErrorStore.report('$label failed: $lastError');
+    _noteStackFailure(label, lastError);
     throw ApiException(0, 'network', {'detail': '$lastError'});
   }
+
+  /// Records a total (all-stacks) failure. Three in a row rebuilds
+  /// the HTTP stacks from scratch: a wedged Cronet engine (seen
+  /// after NAT/link drops) otherwise fails every request for the
+  /// rest of the process lifetime, and with the io stack blocked
+  /// too that is a permanent "retrying… with full bars" freeze.
+  /// Injected clients are never rebuilt.
+  void _noteStackFailure(String label, Object? error) {
+    ErrorStore.report('$label failed: $error');
+    if (!_ownsClients) return;
+    _stackFailStreak++;
+    if (_stackFailStreak >= 3) {
+      _stackFailStreak = 0;
+      final old = _clients;
+      _clients = _createClients();
+      for (final c in old) {
+        c.close().ignore();
+      }
+    }
+  }
+
+  void _noteStackSuccess() => _stackFailStreak = 0;
 
   static String _trimSlash(String url) {
     var u = url.trim();
