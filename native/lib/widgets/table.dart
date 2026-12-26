@@ -2503,7 +2503,10 @@ class _HakemReveal extends StatefulWidget {
   final VoidCallback onDone;
 
   const _HakemReveal(
-      {required this.mv, required this.reduceFx, required this.onDone});
+      {super.key,
+      required this.mv,
+      required this.reduceFx,
+      required this.onDone});
 
   @override
   State<_HakemReveal> createState() => _HakemRevealState();
