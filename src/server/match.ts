@@ -22,7 +22,11 @@ import type { User } from "./auth";
 // HOKM_TEST_SPEED only exists so automated tests can run whole matches quickly. Production = 1.
 const SPEED = Math.max(1, Number(process.env.HOKM_TEST_SPEED) || 1);
 const T = (ms: number) => Math.round(ms / SPEED);
-export const TURN_MS = T(15000);
+// 20s turn cap (was 15s): on flaky mobile networks a play POST
+// routinely lands seconds after the tap; combined with the
+// playerFirst race guard in mutate(), the tap wins instead of
+// the timeout AI. The 20s DISCONNECT grace below is unchanged.
+export const TURN_MS = T(20000);
 // Grace for a vanished heartbeat before the AI takes the seat
 // over: 20s, so brief mobile-network dips (Wi-Fi↔4G switch,
 // elevator, tunnel) don't hand the player's cards to a bot.
@@ -338,7 +342,15 @@ function restoreControl(m: MatchData, beats: Beats) {
 // ---------------------------------------------------------------------------
 async function mutate<T>(
   matchId: number,
-  fn: (ctx: { m: MatchData; row: Row; beats: Beats; now: number; tx: Tx; cfg: AppConfig; ev: Ev[] }) => Promise<T> | T
+  fn: (ctx: { m: MatchData; row: Row; beats: Beats; now: number; tx: Tx; cfg: AppConfig; ev: Ev[] }) => Promise<T> | T,
+  opts?: {
+    // Player-action race guard: when true for the loaded state,
+    // fn runs BEFORE the timeout advance, so the current actor's
+    // own play — delivered seconds late by a slow network — is
+    // honored instead of this same transaction first letting the
+    // timeout AI move for them.
+    playerFirst?: (ctx: { m: MatchData; row: Row; beats: Beats; now: number }) => boolean;
+  }
 ): Promise<T> {
   const cfg = await getConfig();
   const pending = await db.transaction(async (tx) => {
@@ -353,7 +365,8 @@ async function mutate<T>(
     if (row.status === "running") {
       const now = Date.now();
       const level = cfg.botLevel as Level;
-      advance(m, beats, now, level, ev);
+      const playerFirst = opts?.playerFirst?.({ m, row, beats, now }) ?? false;
+      if (!playerFirst) advance(m, beats, now, level, ev);
       restoreControl(m, beats);
       out = await fn({ m, row, beats, now, tx, cfg, ev });
       advance(m, beats, now, level, ev);
@@ -727,7 +740,19 @@ export async function matchAction(matchId: number, user: User, body: Record<stri
       default:
         throw new HttpError(400, "bad_action");
     }
-  });
+  }, (type === "play" || type === "trump") ? {
+    playerFirst: ({ m, row, beats, now }) => {
+      const g = m.game;
+      if (g.phase !== "play" && g.phase !== "trump") return false;
+      if (g.tekStage) return false;
+      const seat = seatOf(row, user.id);
+      if (actor(g) !== seat) return false;
+      if (controlled(m.seats[seat])) return false;
+      // The actor's own move, delivered up to 5s past the deadline
+      // (slow network), beats the timeout AI inside this tx.
+      return now <= deadlineFor(m, beats, seat, now) + 5000;
+    },
+  } : undefined);
 }
 
 export type { DbOrTx };
