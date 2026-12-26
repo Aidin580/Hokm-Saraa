@@ -7,7 +7,6 @@ import '../core/game_audio.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/avatar_widget.dart';
-import '../widgets/game_background.dart';
 import '../widgets/rewarded_ad.dart';
 import '../widgets/ui_kit.dart';
 import '../core/strings.dart';
@@ -87,9 +86,15 @@ class MatchResultData {
   }
 }
 
-/// Result screen (web ResultScreen): trophy, confetti on win, score
-/// panel, player rows, practice note offline, rewarded ad + home btn.
-class ResultScreen extends StatefulWidget {
+/// Match-end popup, overlaid on the match screen (formerly the
+/// full-screen ResultScreen). A modal barrier dims the table and
+/// swallows every tap — the finished table behind can never be
+/// clicked — while the popup itself springs in with a glowing
+/// medallion, sun rays, count-up score, staggered player rows and
+/// (on a win) a canvas-drawn confetti rain. Confetti/rays are a
+/// single CustomPainter repaint per frame instead of a stack of
+/// animated widgets, and everything freezes under reduced motion.
+class ResultPopup extends StatefulWidget {
   final MatchResultData result;
   final bool offline;
   final int you;
@@ -98,7 +103,7 @@ class ResultScreen extends StatefulWidget {
   final VoidCallback onBackHome;
   final VoidCallback? onRewarded;
 
-  ResultScreen({
+  ResultPopup({
     super.key,
     required this.result,
     required this.offline,
@@ -110,17 +115,20 @@ class ResultScreen extends StatefulWidget {
   });
 
   @override
-  State<ResultScreen> createState() => _ResultScreenState();
+  State<ResultPopup> createState() => _ResultPopupState();
 }
 
-class _ResultScreenState extends State<ResultScreen>
+class _ResultPopupState extends State<ResultPopup>
     with TickerProviderStateMixin {
   late final AnimationController _float = AnimationController(
       vsync: this, duration: Duration(milliseconds: 2500))
     ..repeat(reverse: true);
-  late final AnimationController _confetti = AnimationController(
+  late final AnimationController _spin = AnimationController(
       vsync: this, duration: Duration(milliseconds: 9000))
     ..repeat();
+
+  bool _reduceMotion = false;
+  bool _motionChecked = false;
 
   bool get _won => widget.result.winnerTeam == widget.you % 2;
 
@@ -135,230 +143,402 @@ class _ResultScreenState extends State<ResultScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_motionChecked) return;
+    _motionChecked = true;
+    _reduceMotion = MediaQuery.of(context).disableAnimations;
+    if (_reduceMotion) {
+      _float.stop();
+      _spin.stop();
+    }
+  }
+
+  @override
   void dispose() {
     _float.dispose();
-    _confetti.dispose();
+    _spin.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    final screenH = MediaQuery.of(context).size.height;
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // Modal barrier: opaque and tap-swallowing, so nothing on
+        // the finished table behind the popup can ever be clicked.
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {},
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xB3000000), Color(0xE6000000)],
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (_won && !_reduceMotion)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: _spin,
+                  builder: (_, __) => CustomPaint(
+                    painter: _ConfettiPainter(_spin.value),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        Positioned.fill(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxWidth: 512, maxHeight: screenH * 0.94),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(begin: 0, end: 1),
+                  duration: _reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 620),
+                  builder: (_, t, child) {
+                    final e =
+                        const Cubic(0.2, 0.9, 0.25, 1.12).transform(t);
+                    return Opacity(
+                      opacity: t.clamp(0, 1),
+                      child: Transform.translate(
+                        offset: Offset(0, 26 * (1 - e)),
+                        child: Transform.scale(
+                            scale: 0.86 + 0.14 * e, child: child),
+                      ),
+                    );
+                  },
+                  child: SingleChildScrollView(child: _panel()),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _panel() {
     final r = widget.result;
     final myTeam = widget.you % 2;
+    final myPts = r.handsWon[myTeam];
+    final theirPts = r.handsWon[1 - myTeam];
+    final diff = (myPts - theirPts).abs();
+    final shutout = _won && theirPts == 0 && myPts > 0;
     final mine = r.players.where((p) => p.seat == widget.you).toList();
     final order = [...r.players]
       ..sort((a, b) {
         final w = (b.won ? 1 : 0) - (a.won ? 1 : 0);
         return w != 0 ? w : a.seat - b.seat;
       });
-    final screenH = MediaQuery.of(context).size.height;
 
-    return BodyGradient(
-      child: FadeIn(
-        child: Stack(
-          children: [
-            if (_won)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: AnimatedBuilder(
-                    animation: _confetti,
-                    builder: (_, __) {
-                      final elapsed = _confetti.value * 9000;
-                      return Stack(
-                        children: [
-                          for (var i = 0; i < 26; i++)
-                            _piece(i, elapsed, screenH),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ),
-            SingleChildScrollView(
-              padding: EdgeInsets.all(20),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: 512),
-                  child: Column(
-                    children: [
-                      SizedBox(height: 24),
-                      AnimatedBuilder(
-                        animation: _float,
-                        builder: (_, child) => Transform.translate(
-                          offset: Offset(0, -6 * Curves.easeInOut.transform(_float.value)),
-                          child: child,
-                        ),
-                        child: Text(_won ? '🏆' : '🎴',
-                            style: TextStyle(fontSize: 60)),
-                      ),
-                      SizedBox(height: 8),
-                      Text(_won ? s('victory') : s('defeat'),
-                          style: TextStyle(
-                              fontSize: 36,
-                              fontWeight: FontWeight.w900,
-                              color: _won
-                                  ? GameColors.gold
-                                  : Color(0xCCFFFFFF))),
-                      SizedBox(height: 20),
-                      SlideUpIn(
-                        child: Container(
-                          width: double.infinity,
-                          padding: EdgeInsets.all(16),
-                          decoration: panelDecoration(),
-                          child: Column(
-                            children: [
-                              Text(s('finalScore'),
-                                  style: TextStyle(
-                                      fontSize: 12, color: Color(0x99FFFFFF))),
-                              SizedBox(height: 12),
-                              Directionality(
-                                textDirection: TextDirection.ltr,
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Column(
-                                      children: [
-                                        Text(s('us'),
-                                            style: TextStyle(
-                                                fontSize: 12,
-                                                color: Color(0x99FFFFFF))),
-                                        Text(faNum(r.handsWon[myTeam]),
-                                            style: TextStyle(
-                                                fontSize: 48,
-                                                fontWeight: FontWeight.w900,
-                                                color: GameColors.gold,
-                                                height: 1.1)),
-                                      ],
-                                    ),
-                                    Padding(
-                                      padding:
-                                          EdgeInsets.symmetric(horizontal: 24),
-                                      child: Text('–',
-                                          style: TextStyle(
-                                              fontSize: 24,
-                                              color: Color(0x66FFFFFF))),
-                                    ),
-                                    Column(
-                                      children: [
-                                        Text(s('them'),
-                                            style: TextStyle(
-                                                fontSize: 12,
-                                                color: Color(0x99FFFFFF))),
-                                        Text(faNum(r.handsWon[1 - myTeam]),
-                                            style: TextStyle(
-                                                fontSize: 48,
-                                                fontWeight: FontWeight.w900,
-                                                height: 1.1)),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              SizedBox(height: 16),
-                              for (final p in order) ...[
-                                _playerRow(p),
-                                if (p != order.last) SizedBox(height: 8),
-                              ],
-                              if (widget.offline) ...[
-                                SizedBox(height: 12),
-                                Text(
-                                    s('practiceNote'),
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                        fontSize: 12, color: Color(0x8CFFFFFF))),
-                              ],
-                              if (!widget.offline &&
-                                  mine.isNotEmpty &&
-                                  mine.first.levelAfter >
-                                      mine.first.levelBefore) ...[
-                                SizedBox(height: 12),
-                                PopIn(
-                                  child: Text(
-                                      sf('level_up', [faNum(mine.first.levelAfter)]),
-                                      style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w900,
-                                          color: Color(0xFF7BE0A8))),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: 20),
-                      if (widget.api != null)
-                        RewardedAdButton(
-                          api: widget.api!,
-                          placement: 'result',
-                          cfg: widget.cfg,
-                          onRewarded: widget.onRewarded,
-                        ),
-                      SizedBox(height: 12),
-                      GameButton.gold(
-                        expand: true,
-                        minHeight: 56,
-                        fontSize: 18,
-                        onPressed: () {
-                          GameAudio.click();
-                          widget.onBackHome();
-                        },
-                        child: Text(s('backHome')),
-                      ),
-                      SizedBox(height: 16),
-                    ],
-                  ),
-                ),
-              ),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: _won
+              ? const [
+                  Color(0xFF3D2A10),
+                  Color(0xFF241708),
+                  Color(0xFF150D04)
+                ]
+              : const [
+                  Color(0xFF26303F),
+                  Color(0xFF171D28),
+                  Color(0xFF10131A)
+                ],
+        ),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(
+          color: _won ? GameColors.gold.withAlpha(150) : Colors.white24,
+          width: 1.5,
+        ),
+        boxShadow: [
+          const BoxShadow(
+              color: Color(0x80000000),
+              blurRadius: 32,
+              offset: Offset(0, 18)),
+          if (_won)
+            BoxShadow(
+                color: GameColors.gold.withAlpha(40),
+                blurRadius: 42,
+                offset: Offset.zero),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _medallion(),
+          const SizedBox(height: 12),
+          Text(_won ? s('victory') : s('defeat'),
+              style: TextStyle(
+                  fontSize: 36,
+                  fontWeight: FontWeight.w900,
+                  color: _won ? GameColors.gold : const Color(0xCCFFFFFF),
+                  shadows: [
+                    Shadow(
+                        color: _won
+                            ? GameColors.gold.withAlpha(90)
+                            : Colors.transparent,
+                        blurRadius: 18),
+                  ])),
+          const SizedBox(height: 4),
+          Text(
+              shutout
+                  ? s('shutout_win')
+                  : (_won ? s('win_subtitle') : s('lose_subtitle')),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 13, color: Color(0xB3FFFFFF))),
+          const SizedBox(height: 16),
+          _scorePanel(myPts, theirPts, diff),
+          const SizedBox(height: 14),
+          for (var i = 0; i < order.length; i++) ...[
+            PopIn(
+                delay: Duration(milliseconds: 220 + i * 80),
+                child: _playerRow(order[i])),
+            if (i < order.length - 1) const SizedBox(height: 8),
+          ],
+          if (widget.offline) ...[
+            const SizedBox(height: 12),
+            Text(s('practiceNote'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 12, color: Color(0x8CFFFFFF))),
+          ],
+          if (!widget.offline &&
+              mine.isNotEmpty &&
+              mine.first.levelAfter > mine.first.levelBefore) ...[
+            const SizedBox(height: 12),
+            PopIn(
+              delay: const Duration(milliseconds: 560),
+              child: Text(sf('level_up', [faNum(mine.first.levelAfter)]),
+                  style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF7BE0A8))),
             ),
           ],
-        ),
+          const SizedBox(height: 18),
+          PopIn(
+            delay: const Duration(milliseconds: 480),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.api != null) ...[
+                  RewardedAdButton(
+                    api: widget.api!,
+                    placement: 'result',
+                    cfg: widget.cfg,
+                    onRewarded: widget.onRewarded,
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                GameButton.gold(
+                  expand: true,
+                  minHeight: 56,
+                  fontSize: 18,
+                  onPressed: () {
+                    GameAudio.click();
+                    widget.onBackHome();
+                  },
+                  child: Text(s('backHome')),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _piece(int i, double elapsedMs, double screenH) {
-    const colors = [
-      Color(0xFFE8C767),
-      Color(0xFF5FE39B),
-      Color(0xFFFF6A6A),
-      Color(0xFF7CC4FF),
-    ];
-    final dur = (3 + (i % 3)) * 1000.0;
-    final delay = (i % 9) * 250.0;
-    var t = (elapsedMs - delay) % dur;
-    if (t < 0) t += dur;
-    final p = t / dur;
-    final leftPct = ((i * 37) % 100) / 100;
-    final size = 6.0 + (i % 4) * 3;
-    final y = -20 + p * (screenH + 40);
-    return Positioned(
-      left: leftPct * MediaQuery.of(context).size.width,
-      top: y,
-      child: Opacity(
-        opacity: 1 - 0.1 * p,
-        child: Transform.rotate(
-          angle: p * 720 * math.pi / 180,
-          child: Container(
-            width: size,
-            height: size * 1.6,
-            decoration: BoxDecoration(
-              color: colors[i % 4],
-              borderRadius: BorderRadius.circular(2),
+  Widget _medallion() {
+    final glow = _won ? GameColors.gold : const Color(0xFF8FA3BF);
+    return SizedBox(
+      width: 176,
+      height: 132,
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          if (!_reduceMotion)
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: _spin,
+                builder: (_, __) => CustomPaint(
+                  painter: _RaysPainter(
+                      _spin.value * math.pi * 2,
+                      _won
+                          ? const Color(0xFFE8C767)
+                          : const Color(0xFF8FA3BF)),
+                ),
+              ),
+            ),
+          AnimatedBuilder(
+            animation: _float,
+            builder: (_, child) => Transform.translate(
+              offset: Offset(0, _reduceMotion ? 0 : -5 * _float.value),
+              child: child,
+            ),
+            child: Container(
+              width: 104,
+              height: 104,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  center: const Alignment(-0.35, -0.4),
+                  radius: 1.15,
+                  colors: _won
+                      ? const [
+                          Color(0xFFFFE9A8),
+                          Color(0xFFE8B93C),
+                          Color(0xFF9A6B12)
+                        ]
+                      : const [
+                          Color(0xFF5A6B84),
+                          Color(0xFF33405A),
+                          Color(0xFF1C2434)
+                        ],
+                ),
+                border: Border.all(
+                    color: Colors.white.withAlpha(_won ? 200 : 90),
+                    width: 2),
+                boxShadow: [
+                  BoxShadow(
+                      color: glow.withAlpha(_won ? 110 : 60),
+                      blurRadius: 26,
+                      offset: const Offset(0, 6)),
+                ],
+              ),
+              child: Text(_won ? '🏆' : '🎴',
+                  style: const TextStyle(fontSize: 54)),
             ),
           ),
-        ),
+        ],
       ),
+    );
+  }
+
+  Widget _scorePanel(int myPts, int theirPts, int diff) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: const Color(0x55000000),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withAlpha(26)),
+      ),
+      child: Column(
+        children: [
+          Text(s('finalScore'),
+              style:
+                  const TextStyle(fontSize: 12, color: Color(0x99FFFFFF))),
+          const SizedBox(height: 10),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _scoreCol(s('us'), myPts, _won),
+                Container(
+                  width: 40,
+                  height: 40,
+                  margin: const EdgeInsets.symmetric(horizontal: 20),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0x40000000),
+                    border: Border.all(color: Colors.white24),
+                  ),
+                  child: const Text('VS',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xB3FFFFFF))),
+                ),
+                _scoreCol(s('them'), theirPts, !_won),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (_, c) {
+              final total = myPts + theirPts;
+              final myShare = total == 0 ? 0.5 : myPts / total;
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: Row(
+                  children: [
+                    Container(
+                        height: 8,
+                        width: c.maxWidth * myShare,
+                        color: GameColors.gold),
+                    Container(
+                        height: 8,
+                        width: c.maxWidth * (1 - myShare),
+                        color: const Color(0x33FFFFFF)),
+                  ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 8),
+          Text(sf('margin_diff', [faNum(diff)]),
+              style:
+                  const TextStyle(fontSize: 11, color: Color(0x99FFFFFF))),
+        ],
+      ),
+    );
+  }
+
+  Widget _scoreCol(String label, int pts, bool lead) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label,
+            style:
+                const TextStyle(fontSize: 12, color: Color(0x99FFFFFF))),
+        TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0, end: pts.toDouble()),
+          duration: _reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 750),
+          builder: (_, v, __) => Text(faNum(v.round()),
+              style: TextStyle(
+                  fontSize: 44,
+                  fontWeight: FontWeight.w900,
+                  height: 1.1,
+                  color: lead ? GameColors.gold : Colors.white)),
+        ),
+      ],
     );
   }
 
   Widget _playerRow(ResultPlayer p) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: p.won
             ? GameColors.gold.withAlpha(38) // gold/15
-            : Color(0x40000000), // black/25
+            : const Color(0x40000000), // black/25
         borderRadius: BorderRadius.circular(16),
         border: p.won
             ? Border.all(color: GameColors.gold.withAlpha(128))
@@ -366,8 +546,11 @@ class _ResultScreenState extends State<ResultScreen>
       ),
       child: Row(
         children: [
-          AvatarWidget(avatar: p.avatar, frame: p.frame, size: 42),
-          SizedBox(width: 12),
+          Opacity(
+            opacity: p.won ? 1 : 0.75,
+            child: AvatarWidget(avatar: p.avatar, frame: p.frame, size: 42),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -378,19 +561,19 @@ class _ResultScreenState extends State<ResultScreen>
                       child: Text(p.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
+                          style: const TextStyle(
                               fontSize: 14, fontWeight: FontWeight.bold)),
                     ),
                     if (p.bot) ...[
-                      SizedBox(width: 6),
+                      const SizedBox(width: 6),
                       Container(
-                        padding: EdgeInsets.symmetric(
+                        padding: const EdgeInsets.symmetric(
                             horizontal: 4, vertical: 0),
                         decoration: BoxDecoration(
                           color: GameColors.aiBg,
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: Text('AI',
+                        child: const Text('AI',
                             style: TextStyle(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w800,
@@ -398,21 +581,21 @@ class _ResultScreenState extends State<ResultScreen>
                       ),
                     ],
                     if (p.seat == widget.you) ...[
-                      SizedBox(width: 4),
+                      const SizedBox(width: 4),
                       Text(s('you_paren'),
-                          style: TextStyle(
+                          style: const TextStyle(
                               fontSize: 12, color: GameColors.gold)),
                     ],
                   ],
                 ),
                 Text(
                   sf('level_n', [faNum(p.levelAfter)]) +
-                  '${p.levelAfter > p.levelBefore ? '  ⬆ ارتقای سطح!' : ''}',
+                      '${p.levelAfter > p.levelBefore ? '  ⬆ ارتقای سطح!' : ''}',
                   style: TextStyle(
                     fontSize: 11,
                     color: p.levelAfter > p.levelBefore
-                        ? Color(0xFF7BE0A8)
-                        : Color(0x8CFFFFFF),
+                        ? const Color(0xFF7BE0A8)
+                        : const Color(0x8CFFFFFF),
                     fontWeight: p.levelAfter > p.levelBefore
                         ? FontWeight.bold
                         : FontWeight.normal,
@@ -430,30 +613,131 @@ class _ResultScreenState extends State<ResultScreen>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text('+${faNum(p.coins)}',
-                          style: TextStyle(
+                          style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w900,
                               color: GameColors.gold)),
-                      SizedBox(width: 4),
+                      const SizedBox(width: 4),
                       Coin(size: 14),
                     ],
                   ),
                   Text(sf('xp_gain', [faNum(p.xp)]),
-                      style: TextStyle(
+                      style: const TextStyle(
                           fontSize: 12, color: Color(0xFF7BE0A8))),
                 ] else
-                  Text('—',
+                  const Text('—',
                       style: TextStyle(
                           fontSize: 12, color: Color(0x66FFFFFF))),
               ],
             ),
           if (p.won)
             Padding(
-              padding: EdgeInsetsDirectional.only(start: 8),
-              child: Text('👑', style: TextStyle(fontSize: 18)),
+              padding: const EdgeInsetsDirectional.only(start: 8),
+              child: Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const RadialGradient(
+                    colors: [Color(0xFFFFE9A8), Color(0xFFD9A62E)],
+                  ),
+                  border: Border.all(color: const Color(0x99FFFFFF)),
+                ),
+                child: const Text('👑', style: TextStyle(fontSize: 14)),
+              ),
             ),
         ],
       ),
     );
   }
+}
+
+/// Falling-confetti rain drawn on canvas: one repaint per frame for
+/// the whole field instead of rebuilding a stack of widgets.
+class _ConfettiPainter extends CustomPainter {
+  final double t; // 0..1 loop position
+  const _ConfettiPainter(this.t);
+
+  static const _colors = [
+    Color(0xFFE8C767),
+    Color(0xFF5FE39B),
+    Color(0xFFFF6A6A),
+    Color(0xFF7CC4FF),
+    Color(0xFFFFF1A8),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final elapsed = t * 9000;
+    for (var i = 0; i < 38; i++) {
+      final dur = (3000 + (i % 3) * 1000).toDouble();
+      final delay = (i % 9) * 250.0;
+      var lt = (elapsed - delay) % dur;
+      if (lt < 0) lt += dur;
+      final p = lt / dur;
+      final xFrac = ((i * 37) % 100) / 100;
+      final drift = math.sin(p * 5 + i * 1.7) * 12;
+      final x = xFrac * size.width + drift;
+      final y = -24 + p * (size.height + 48);
+      final s = 6.0 + (i % 4) * 2.5;
+      final fade = p > 0.82 ? (1 - p) / 0.18 : 1.0;
+      final paint = Paint()
+        ..color = _colors[i % _colors.length]
+            .withAlpha((fade.clamp(0.0, 1.0) * 255).round());
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(p * (2 + (i % 3)) * 0.9 + i);
+      if (i % 5 == 0) {
+        canvas.drawCircle(Offset.zero, s * 0.45, paint);
+      } else {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+              Rect.fromLTWH(-s / 2, -s * 0.8, s, s * 1.6),
+              const Radius.circular(2)),
+          paint,
+        );
+      }
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ConfettiPainter old) => old.t != t;
+}
+
+/// Slowly rotating sun rays behind the medallion.
+class _RaysPainter extends CustomPainter {
+  final double angle;
+  final Color color;
+  const _RaysPainter(this.angle, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final center = Offset(size.width / 2, size.height / 2);
+    final r = math.min(size.width, size.height) / 2;
+    final paint = Paint()..style = PaintingStyle.fill;
+    for (var i = 0; i < 12; i++) {
+      final long = i.isEven;
+      final len = r * (long ? 1.0 : 0.72);
+      final half = r * (long ? 0.10 : 0.07);
+      paint.color = color.withAlpha(long ? 36 : 18);
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      canvas.rotate(angle + i * math.pi / 6);
+      final path = Path()
+        ..moveTo(0, 0)
+        ..lineTo(len, -half)
+        ..lineTo(len, half)
+        ..close();
+      canvas.drawPath(path, paint);
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RaysPainter old) =>
+      old.angle != angle || old.color != color;
 }

@@ -858,15 +858,23 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
   @override
   Widget build(BuildContext context) {
     final result = _result;
-    if (result != null) {
-      return ResultScreen(
-        result: result,
-        offline: false,
-        you: _you,
-        api: widget.api,
-        cfg: widget.cfg,
-        onRewarded: widget.onRewarded,
-        onBackHome: _goHome,
+    // Match finished but the table view is gone (rare resync race):
+    // show the result popup full-bleed instead of the table.
+    if (result != null && (_game == null || _seats.length != 4)) {
+      return BodyGradient(
+        child: Stack(
+          children: [
+            ResultPopup(
+              result: result,
+              offline: false,
+              you: _you,
+              api: widget.api,
+              cfg: widget.cfg,
+              onRewarded: widget.onRewarded,
+              onBackHome: _goHome,
+            ),
+          ],
+        ),
       );
     }
     final game = _game;
@@ -902,7 +910,9 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
             constraints: const BoxConstraints(maxWidth: 512),
             child: Stack(
               children: [
-                TableView(
+                AbsorbPointer(
+                  absorbing: result != null,
+                  child: TableView(
                   you: _you,
                   game: game,
                   seats: _seats,
@@ -933,6 +943,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
                   onMenu: _menu,
                   onChat: (code) => _act({'type': 'chat', 'code': code}),
                   onResume: () => _act({'type': 'resume'}),
+                ),
                 ),
                 if (stale)
                   PositionedDirectional(
@@ -1017,6 +1028,18 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
                               )
                             : const GameSpinner(size: 20),
                       ),
+                    ),
+                  ),
+                if (result != null)
+                  Positioned.fill(
+                    child: ResultPopup(
+                      result: result,
+                      offline: false,
+                      you: _you,
+                      api: widget.api,
+                      cfg: widget.cfg,
+                      onRewarded: widget.onRewarded,
+                      onBackHome: _goHome,
                     ),
                   ),
               ],
