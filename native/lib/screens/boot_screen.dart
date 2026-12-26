@@ -114,9 +114,21 @@ class _BootScreenState extends State<BootScreen> {
     // their first display (image-decode + shader-compile jank).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // Studio emblem FIRST and at its display resize: the splash
+      // mark gates on this exact cache entry, so its decode must
+      // not queue behind the card-face decodes below (that queue
+      // is what made the logo land ~1s after the studio name on
+      // slower devices). Replaces the old full-size precache.
+      final mw = MediaQuery.sizeOf(context).width;
+      final emblemW = mw * 0.52 > 230 ? 230.0 : mw * 0.52;
+      precacheImage(
+        ResizeImage(const AssetImage('assets/art/studio_ajdara.png'),
+            width: (emblemW * MediaQuery.of(context).devicePixelRatio)
+                .round()),
+        context,
+      );
       const assets = [
         'assets/art/logo.webp',
-        'assets/art/studio_ajdara.png',
         'assets/cardbacks/cb_classic.webp',
         'assets/cardfronts/cb_classic.webp',
       ];
@@ -702,9 +714,13 @@ class _StudioSplashMarkState extends State<_StudioSplashMark> {
     // The emblem and the studio name must appear together, never
     // the text first: hold the fade at 0 until the emblem variant
     // actually displayed has decoded (normally a few frames). The
-    // 400ms fallback only guarantees the splash proceeds on a
-    // pathologically slow first frame; the studio phase window
-    // itself is unchanged, so total splash time never grows.
+    // fallback is sized to the studio window (the parent cross-
+    // fades out at 1900ms + 600ms): it only fires on a patho-
+    // logically slow decode, by when the emblem is long ready.
+    // The old 400ms fallback fired mid-decode on slower devices,
+    // fading the text in while the logo was still not decoded.
+    // The studio phase window itself is unchanged, so total
+    // splash time never grows.
     final w = MediaQuery.sizeOf(context).width;
     final emblemW = w * 0.52 > 230 ? 230.0 : w * 0.52;
     final cacheW =
@@ -716,7 +732,7 @@ class _StudioSplashMarkState extends State<_StudioSplashMark> {
     ).whenComplete(() {
       if (mounted) setState(() => _ready = true);
     });
-    Future<void>.delayed(const Duration(milliseconds: 400), () {
+    Future<void>.delayed(const Duration(milliseconds: 800), () {
       if (mounted) setState(() => _ready = true);
     });
   }
@@ -731,7 +747,7 @@ class _StudioSplashMarkState extends State<_StudioSplashMark> {
     final emblemH = emblemW * 648 / 659;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: _ready ? 1 : 0),
-      duration: Duration(milliseconds: 900),
+      duration: Duration(milliseconds: 600),
       curve: Curves.easeOut,
       builder: (_, t, child) {
         final k = t.clamp(0.0, 1.0);

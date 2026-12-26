@@ -491,43 +491,52 @@ class _LobbyScreenState extends State<LobbyScreen> {
   }
 
   Widget _invitePanel() {
-    return Container(
-      padding: EdgeInsets.all(20),
-      decoration: panelDecoration(),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(s('inviteById'),
-                    style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: GameColors.gold)),
-              ),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _closeInvite,
-                child: Container(
-                  width: 32,
-                  height: 32,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: Color(0x1AFFFFFF),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text('✕',
-                      style:
-                          TextStyle(fontSize: 14, color: Colors.white70)),
+    // Fixed standard height: the loading spinner and the loaded
+    // list occupy the SAME box (longer lists scroll inside it),
+    // so the panel never resizes when friends arrive. (Before:
+    // the loading Center expanded to the 0.78 cap and the panel
+    // visibly shrank once loaded.)
+    final sh = MediaQuery.of(context).size.height;
+    final h = sh * 0.72 > 560 ? 560.0 : sh * 0.72;
+    return SizedBox(
+      height: h,
+      child: Container(
+        padding: EdgeInsets.all(20),
+        decoration: panelDecoration(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(s('inviteById'),
+                      style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: GameColors.gold)),
                 ),
-              ),
-            ],
-          ),
-          SizedBox(height: 12),
-          Flexible(child: _inviteContent()),
-        ],
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _closeInvite,
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Color(0x1AFFFFFF),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text('✕',
+                        style:
+                            TextStyle(fontSize: 14, color: Colors.white70)),
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 12),
+            Expanded(child: _inviteContent()),
+          ],
+        ),
       ),
     );
   }
