@@ -353,22 +353,12 @@ class _LobbyScreenState extends State<LobbyScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(s('activeSeatsHint'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Color(0x99FFFFFF))),
-              SizedBox(height: 12),
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 1.05,
-                children: [
-                  for (var seat = 0; seat < 4; seat++) _seatCard(seat),
-                ],
-              ),
               if (secs != null) ...[
+                // Quick-game search: the seat grid is pointless
+                // here (a match lands within seconds and bots fill
+                // any gap), so show an animated filler with
+                // rotating tips while the finding pill counts down.
+                _SearchingFiller(),
                 SizedBox(height: 16),
                 Container(
                   padding: EdgeInsets.symmetric(vertical: 12),
@@ -388,6 +378,22 @@ class _LobbyScreenState extends State<LobbyScreen> {
                               color: GameColors.gold)),
                     ],
                   ),
+                ),
+              ] else ...[
+                Text(s('activeSeatsHint'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: Color(0x99FFFFFF))),
+                SizedBox(height: 12),
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 1.05,
+                  children: [
+                    for (var seat = 0; seat < 4; seat++) _seatCard(seat),
+                  ],
                 ),
               ],
               SizedBox(height: 16),
@@ -703,6 +709,154 @@ class _LobbyScreenState extends State<LobbyScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Filler shown while a quick game is being found (~seconds):
+/// three gently bobbing card backs and a carousel of Hokm tips,
+/// so the wait never feels like an empty screen. Static when
+/// the OS disables animations.
+class _SearchingFiller extends StatefulWidget {
+  const _SearchingFiller();
+
+  @override
+  State<_SearchingFiller> createState() => _SearchingFillerState();
+}
+
+class _SearchingFillerState extends State<_SearchingFiller>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  Timer? _tipTimer;
+  int _tip = 0;
+  bool _started = false;
+
+  static const _tipKeys = [
+    'search_tip_1',
+    'search_tip_2',
+    'search_tip_3',
+    'search_tip_4',
+    'search_tip_5',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1600));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (!MediaQuery.of(context).disableAnimations) {
+      _ctrl.repeat(reverse: true);
+      _tipTimer = Timer.periodic(const Duration(milliseconds: 3000), (_) {
+        if (mounted) {
+          setState(() => _tip = (_tip + 1) % _tipKeys.length);
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _tipTimer?.cancel();
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Widget _miniBack(String glyph, Color glyphColor) {
+    return Container(
+      width: 46,
+      height: 66,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF7B2231), Color(0xFF45101D)],
+        ),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: GameColors.gold, width: 1.4),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x80000000), blurRadius: 10, offset: Offset(0, 4)),
+        ],
+      ),
+      child: Text(glyph,
+          style: TextStyle(
+              fontSize: 24, fontWeight: FontWeight.bold, color: glyphColor)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        SizedBox(height: 8),
+        AnimatedBuilder(
+          animation: _ctrl,
+          builder: (_, __) {
+            final dy = -8 * _ctrl.value;
+            Widget fanCard(double angle, double dx, double baseDy, Widget c) {
+              return Transform.translate(
+                offset: Offset(dx, baseDy + dy),
+                child: Transform.rotate(angle: angle, child: c),
+              );
+            }
+
+            return SizedBox(
+              height: 104,
+              child: Stack(
+                alignment: Alignment.center,
+                clipBehavior: Clip.none,
+                children: [
+                  fanCard(-0.16, -42, 8, _miniBack('♥', Color(0xFFE8B4B8))),
+                  fanCard(0.16, 42, 8, _miniBack('♦', Color(0xFFE8B4B8))),
+                  fanCard(0, 0, 0, _miniBack('♠', GameColors.gold)),
+                ],
+              ),
+            );
+          },
+        ),
+        SizedBox(height: 18),
+        Text(s('search_tip_title'),
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: GameColors.gold,
+                letterSpacing: 0.5)),
+        SizedBox(height: 8),
+        Container(
+          height: 72,
+          padding: EdgeInsets.symmetric(horizontal: 28),
+          alignment: Alignment.topCenter,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 420),
+            transitionBuilder: (child, anim) => FadeTransition(
+              opacity: anim,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                        begin: const Offset(0, 0.18), end: Offset.zero)
+                    .animate(anim),
+                child: child,
+              ),
+            ),
+            child: Text(
+              s(_tipKeys[_tip]),
+              key: ValueKey(_tip),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 13.5,
+                  height: 1.55,
+                  color: const Color(0xE6FFFFFF)),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

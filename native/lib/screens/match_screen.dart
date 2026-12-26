@@ -290,7 +290,13 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
   void _tekGive(Card c) {
     final s = _st;
     try {
-      respondTek(s, 2, c);
+      // The giver is always US (seat 0): the prompt only shows
+      // when our partner declared and partnerOf(declarer) == 0.
+      // respondTek validates exactly that, so passing any other
+      // seat throws 'not_exchange_partner' and the give silently
+      // never happens (vc104 device report: chosen card stayed
+      // in hand, only the 10s auto-give weakest went through).
+      respondTek(s, 0, c);
     } catch (_) {
       return;
     }
