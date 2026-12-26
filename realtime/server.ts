@@ -47,6 +47,8 @@ const ACTION_TYPES = new Set([
   "redeal",
   "tek",
   "tek_pass",
+  "tek_give",
+  "resume",
   "leave",
   "chat",
 ]);

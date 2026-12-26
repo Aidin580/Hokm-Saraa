@@ -111,11 +111,15 @@ class HandResult {
   final int winnerTeam;
   final List<int> tricks; // [team0, team1]
   final bool hakemTeamWon;
+  final int points; // points the winner scored this hand: 1, or 2/3 on a kot
+  final int kot; // 0 = no kot, 2 = kot, 3 = hakem kot (hakem's team shut out)
   const HandResult({
     required this.handNo,
     required this.winnerTeam,
     required this.tricks,
     required this.hakemTeamWon,
+    this.points = 1,
+    this.kot = 0,
   });
 }
 
@@ -144,7 +148,8 @@ class GameState {
   int leader;
   int turn; // -1 when nobody can act
   List<int> tricksWon; // [team0, team1]
-  List<int> handsWon;
+  List<int> handsWon; // match points (kot-weighted)
+  List<int> handsTaken = [0, 0]; // raw hands won (offline tiebreak)
   int handNo;
   List<HistoryEntry> history;
   LastTrick? lastTrick;
@@ -529,19 +534,31 @@ void resolveTrick(GameState st) {
   st.seq++;
   if (st.tricksWon[0] >= 7 || st.tricksWon[1] >= 7) {
     final winner = st.tricksWon[0] >= 7 ? 0 : 1;
-    st.handsWon[winner]++;
+    // Kot scoring. Offline plays the full length (no target race,
+    // hence no overshoot bounce): a 7-0 shutout pays 2 points, or
+    // 3 when the shut-out team holds the hakem.
+    final loserTeam = 1 - winner;
+    final shutout = st.tricksWon[loserTeam] == 0;
+    final pts = shutout ? (loserTeam == teamOf(st.hakem) ? 3 : 2) : 1;
+    st.handsWon[winner] += pts;
+    st.handsTaken[winner]++;
     st.handResult = HandResult(
       handNo: st.handNo,
       winnerTeam: winner,
       tricks: [st.tricksWon[0], st.tricksWon[1]],
       hakemTeamWon: winner == teamOf(st.hakem),
+      points: pts,
+      kot: shutout ? pts : 0,
     );
     st.turn = -1;
     // Always play the full length: reaching the target early no
-    // longer ends the match; winner is whoever took more hands.
+    // longer ends the match; winner is whoever took more points,
+    // ties broken by raw hands taken (kot weighting can tie pts).
     if (st.handNo >= st.handsLength) {
       st.phase = Phase.matchDone;
-      st.winnerTeam = st.handsWon[0] > st.handsWon[1] ? 0 : 1;
+      st.winnerTeam = st.handsWon[0] != st.handsWon[1]
+          ? (st.handsWon[0] > st.handsWon[1] ? 0 : 1)
+          : (st.handsTaken[0] >= st.handsTaken[1] ? 0 : 1);
     } else {
       st.phase = Phase.handDone;
     }
