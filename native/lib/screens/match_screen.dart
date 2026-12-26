@@ -341,14 +341,6 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
-    if (_finished) {
-      return ResultScreen(
-        result: _result(),
-        offline: true,
-        you: 0,
-        onBackHome: () => safePop(context),
-      );
-    }
     final now = DateTime.now();
     final startsIn = _pauseUntil.difference(now).inMilliseconds;
     final feltItem = shopItemById[widget.me.tableSkin];
@@ -367,8 +359,12 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
         child: Center(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: 512),
-            child: TableView(
-              you: 0,
+            child: Stack(
+              children: [
+                AbsorbPointer(
+                  absorbing: _finished,
+                  child: TableView(
+                    you: 0,
               game: viewFor(_st, 0),
               seats: _seats,
               felt2: felt,
@@ -385,9 +381,21 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
               onTekPass: _tekPass,
               onExchangeGive: _tekGive,
               onProfile: (seat) {
-                if (seat == 0) widget.onProfileSelf?.call();
-              },
-              onMenu: _menu,
+                    if (seat == 0) widget.onProfileSelf?.call();
+                  },
+                  onMenu: _menu,
+                ),
+                ),
+                if (_finished)
+                  Positioned.fill(
+                    child: ResultPopup(
+                      result: _result(),
+                      offline: true,
+                      you: 0,
+                      onBackHome: () => safePop(context),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
