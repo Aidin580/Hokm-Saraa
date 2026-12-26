@@ -61,7 +61,7 @@ export function Lobby() {
       {secs !== null ? (
         <div className="flex h-full flex-col items-center justify-center gap-6">
           <SearchingCardFlip back={me?.cardBack ?? "cb_classic"} w={168} />
-          <div className="flex items-center justify-center gap-3 rounded-2xl bg-black/30 px-5 py-3 text-base font-bold text-[var(--gold)]">{t("searching")} {n(secs)}s</div>
+          <div className="flex items-center justify-center gap-3 rounded-2xl bg-black/30 px-7 py-4 text-2xl font-extrabold text-[var(--gold)]">{t("searching")} {n(secs)}s</div>
         </div>
       ) : (
         <>
