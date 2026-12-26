@@ -197,7 +197,7 @@ function advanceTek(m: MatchData, now: number, level: Level, ev: Ev[]): "continu
       if (!canTek(g, seat) || !controlled(m.seats[seat])) continue;
       if (now < m.actAt) return "break";
       const lvl = (m.seats[seat].bot ? level : "medium") as Level;
-      const declare = aiTekWants(lvl);
+      const declare = aiTekWants(lvl, g.hands[seat].find((c) => c.s === g.trump)?.r);
       tekDecide(g, seat, declare);
       ev.push({ seq: g.seq, type: declare ? "tek_request" : "tek_pass", data: { seat, ai: true } });
       if (g.tekStage === "decide") m.actAt = now + jit(STEP_MS);
