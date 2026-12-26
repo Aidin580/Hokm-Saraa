@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { db } from "@/db";
-import { inventory, notifications, sessions, storeItems, users } from "@/db/schema";
+import { inventory, matches, notifications, sessions, storeItems, users } from "@/db/schema";
 import { and, eq, gt } from "drizzle-orm";
 import { CATALOG, FREE_ITEMS } from "@/lib/catalog";
 import { cmpVersion, getConfig } from "./config";
@@ -104,6 +104,31 @@ export function verifyPassword(pw: string, stored: string) {
   return crypto.timingSafeEqual(x, Buffer.from(h, "hex"));
 }
 
+/** Self-healing activeMatchId: the stored pointer can outlive its
+ *  match when a settle seat rolls back (per-seat savepoint), which
+ *  strands the player in_match forever — resume banner stuck and
+ *  lobby entry blocked long after the match finished in DB.
+ *  Validate against the matches table on read: a missing or
+ *  non-running pointer is cleared and reported as null. */
+export async function liveActiveMatchId(
+  userId: number,
+  activeMatchId: number | null,
+): Promise<number | null> {
+  if (activeMatchId == null) return null;
+  const [m] = await db
+    .select({ status: matches.status })
+    .from(matches)
+    .where(eq(matches.id, activeMatchId))
+    .limit(1);
+  if (m && m.status === "running") return activeMatchId;
+  await db
+    .update(users)
+    .set({ activeMatchId: null })
+    .where(eq(users.id, userId))
+    .catch(() => {});
+  return null;
+}
+
 export async function meJson(u: User) {
   const cfg = await getConfig();
   const lv = levelFromXp(u.xp);
@@ -131,7 +156,7 @@ export async function meJson(u: User) {
     role: u.role,
     lang: u.lang,
     notifPrefs: u.notifPrefs,
-    activeMatchId: u.activeMatchId,
+    activeMatchId: await liveActiveMatchId(u.id, u.activeMatchId),
     onlineBanUntil: u.onlineBanUntil && u.onlineBanUntil.getTime() > now ? u.onlineBanUntil.toISOString() : null,
     restrictedUntil: u.restrictedUntil && u.restrictedUntil.getTime() > now ? u.restrictedUntil.toISOString() : null,
     linked: !!u.email,
