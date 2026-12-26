@@ -158,16 +158,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           child: GestureDetector(
             onTap: () {},
-            child: Container(
-              padding: EdgeInsets.all(20),
-              decoration: panelDecoration(),
-              child: SingleChildScrollView(
+            child: glassPanel(
+              child: Container(
+                padding: EdgeInsets.all(20),
+                child: SingleChildScrollView(
                 child: p == null
                     ? Padding(
                         padding: EdgeInsets.symmetric(vertical: 24),
                         child: Center(child: GameSpinner()),
                       )
                     : _body(p),
+                ),
               ),
             ),
           ),
