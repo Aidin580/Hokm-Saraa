@@ -1,0 +1,19 @@
+{
+  "name": "hokm-saraa-realtime",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Hokm Saraa realtime match transport (WebSocket shell over the authoritative engine in ../src)",
+  "scripts": {
+    "start": "tsx server.ts"
+  },
+  "dependencies": {
+    "drizzle-orm": "0.45.2",
+    "pg": "8.20.0",
+    "tsx": "^4.23.16",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.5.12"
+  }
+}
