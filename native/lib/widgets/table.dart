@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
@@ -2343,7 +2344,12 @@ class _TrumpPickerOverlay extends StatelessWidget {
 
     return Stack(
       children: [
-        const Positioned.fill(child: ColoredBox(color: Color(0xA6000000))),
+        Positioned.fill(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+            child: const ColoredBox(color: Color(0x73000000)),
+          ),
+        ),
         Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,

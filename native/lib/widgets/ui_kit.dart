@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/services.dart';
@@ -1251,6 +1252,60 @@ bool safePop(BuildContext context, [Object? result]) {
   return true;
 }
 
+/// Frosted-glass panel for popups (result-popup family): backdrop
+/// blur clipped to the panel bounds + warm translucent tint, so
+/// every modal reads as glass over whatever page sits behind it.
+/// The shadow lives on an outer wrapper — ClipRRect would clip
+/// the inner container's own shadow.
+Widget glassPanel({
+  required Widget child,
+  BorderRadius borderRadius = const BorderRadius.all(Radius.circular(18)),
+  bool warm = true,
+}) {
+  return Container(
+    decoration: BoxDecoration(
+      borderRadius: borderRadius,
+      boxShadow: const [
+        BoxShadow(
+            color: Color(0x73000000), blurRadius: 22, offset: Offset(0, 10)),
+      ],
+    ),
+    child: ClipRRect(
+      borderRadius: borderRadius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: warm
+                  ? const [
+                      Color(0x40FFE1A8),
+                      Color(0x14E8C767),
+                      Color(0x08000000),
+                    ]
+                  : const [
+                      Color(0x2EFFFFFF),
+                      Color(0x14FFFFFF),
+                      Color(0x08000000),
+                    ],
+            ),
+            borderRadius: borderRadius,
+            border: Border.all(
+              color: warm
+                  ? GameColors.gold.withAlpha(170)
+                  : Colors.white.withAlpha(70),
+              width: 1.5,
+            ),
+          ),
+          child: child,
+        ),
+      ),
+    ),
+  );
+}
+
 /// Web Modal: centered panel, black/70 barrier, pop-in animation.
 /// [sheet] gives the fixed-height inventory layout (min(736, dvh-32)).
 Future<T?> showGameModal<T>(
@@ -1266,7 +1321,7 @@ Future<T?> showGameModal<T>(
     context: context,
     barrierDismissible: barrierDismissible,
     barrierLabel: 'modal',
-    barrierColor: Color(0xB3000000),
+    barrierColor: Color(0xA6000000), // lighter: the glass panel blurs what's behind
     transitionDuration: Duration(milliseconds: 280),
     transitionBuilder: (ctx, anim, _, child) {
       final curved =
@@ -1327,11 +1382,12 @@ Future<T?> showGameModal<T>(
           ],
         ],
       );
-      Widget panel = Container(
-        width: double.infinity,
-        padding: EdgeInsets.all(sheet ? 16 : 20),
-        decoration: panelDecoration(),
-        child: content,
+      Widget panel = glassPanel(
+        child: Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(sheet ? 16 : 20),
+          child: content,
+        ),
       );
       if (sheet) {
         final h = math.min(736.0, mq.size.height - 32);
