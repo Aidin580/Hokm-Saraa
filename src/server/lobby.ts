@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { friendships, lobbies, lobbyMembers, matchPlayers, matches, notifications, users } from "@/db/schema";
-import { and, eq, inArray, lte, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { createGame, secureInt } from "@/lib/hokm/engine";
 import { FREE_ITEMS, ITEM_MAP, SERVER_BOT_NAMES } from "@/lib/catalog";
 import { AppConfig, getConfig } from "./config";
@@ -269,7 +269,14 @@ export async function lobbyAction(user: User, body: Record<string, unknown>) {
         const fr = await tx.select().from(friendships).where(and(eq(friendships.userLow, lo), eq(friendships.userHigh, hi)));
         if (!fr.length) throw new HttpError(403, "not_friends");
         const [lb] = await tx.select().from(lobbies).where(eq(lobbies.id, mem.lobbyId));
-        await notify(tx, t.id, "invite", { lobbyId: mem.lobbyId, from: user.username, fromPublicId: user.publicId, length: lb.length });
+        // Dedupe: mashing the invite button used to stack identical
+        // notifications. One unread invite per (target, lobby) is
+        // enough; once it's read, a fresh invite notifies again.
+        const pending = await tx.select({ id: notifications.id }).from(notifications).where(
+          and(eq(notifications.userId, t.id), eq(notifications.category, "invite"), isNull(notifications.readAt), sql`${notifications.data}->>'lobbyId' = ${String(mem.lobbyId)}`)
+        ).limit(1);
+        if (!pending.length)
+          await notify(tx, t.id, "invite", { lobbyId: mem.lobbyId, from: user.username, fromPublicId: user.publicId, length: lb.length });
         return { ok: true };
       });
     }

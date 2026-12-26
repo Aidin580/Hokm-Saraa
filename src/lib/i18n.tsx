@@ -113,7 +113,7 @@ const fa: Dict = {
   freeChange: "تغییر رایگان در دسترس است", paidChange: "هزینه: {n} سکه", nextFree: "تغییر رایگان بعدی: {d}", linkAccount: "اتصال حساب ایمیل", email: "ایمیل", password: "گذرواژه (حداقل ۸ نویسه)",
   linked: "حساب متصل شد", logoutNote: "اتصال حساب، در صورت گم‌شدن دستگاه از حساب شما محافظت می‌کند.",
   cat_friend_request: "درخواست دوستی", cat_friend_online: "آنلاین‌شدن دوستان", cat_invite: "دعوت به بازی", cat_result: "نتیجه و جایزه بازی", cat_leaderboard: "جایزه رتبه‌بندی", cat_announcement: "اطلاعیه‌ها",
-  n_friend_request: "{username} برای شما درخواست دوستی فرستاد", n_friend_online: "{username} آنلاین شد", n_invite: "{from} شما را به میز {length} دستی دعوت کرد", n_result: "بازی تمام شد: {res}",
+  n_friend_request: "{username} برای شما درخواست دوستی فرستاد", n_friend_online: "{username} آنلاین شد", n_invite: "{from} گفت: «بیا یه بازی {length} امتیازی بزنیم!»", n_result: "بازی تمام شد: {res}",
   n_leaderboard: "جایزه رتبه‌بندی ({period}): رتبه {rank}", n_system: "پیام ناظران", n_announcement: "اطلاعیه", won: "بردید", lost: "باختید", noNotifs: "اعلانی وجود ندارد",
   markAll: "علامت‌گذاری همه", join: "پیوستن",
   dailyTitle: "جایزه روزانه", dailyDay: "روز {n}", claim: "دریافت", claimed: "دریافت شد!", dayItem: "+ قاب ویژه",
