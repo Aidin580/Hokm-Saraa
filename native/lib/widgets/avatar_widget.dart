@@ -59,7 +59,9 @@ class AvatarPortrait extends StatelessWidget {
           width: size,
           height: size,
           fit: BoxFit.cover,
-          filterQuality: FilterQuality.high,
+          cacheWidth: (size * MediaQuery.of(context).devicePixelRatio).round(),
+          gaplessPlayback: true,
+          filterQuality: FilterQuality.medium,
           key: ValueKey(file),
           errorBuilder: (_, __, ___) => const Icon(Icons.person,
               color: Color(0xFFECBF62)),
@@ -110,7 +112,9 @@ class _FrameImage extends StatelessWidget {
         width: w,
         height: w,
         fit: BoxFit.contain,
-        filterQuality: FilterQuality.high,
+        cacheWidth: (w * MediaQuery.of(context).devicePixelRatio).round(),
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.medium,
         errorBuilder: (_, __, ___) => Container(
           width: size * 1.08,
           height: size * 1.08,
@@ -146,10 +150,11 @@ class AvatarWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Stack(
+    return RepaintBoundary(
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
@@ -157,6 +162,7 @@ class AvatarWidget extends StatelessWidget {
           if (overlay != null) ClipOval(child: overlay!),
           if (frame != null) _FrameImage(frame: frame!, size: size),
         ],
+      ),
       ),
     );
   }

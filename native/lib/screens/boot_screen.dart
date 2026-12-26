@@ -628,11 +628,15 @@ class _LogoIn extends StatelessWidget {
           ),
         );
       },
-      child: Image.asset(
-        'assets/art/logo.webp',
-        width: 300,
-        filterQuality: FilterQuality.high,
-        errorBuilder: (_, __, ___) => SizedBox.shrink(),
+      child: RepaintBoundary(
+        child: Image.asset(
+          'assets/art/logo.webp',
+          width: 300,
+          cacheWidth: (300 * MediaQuery.of(context).devicePixelRatio).round(),
+          gaplessPlayback: true,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => SizedBox.shrink(),
+        ),
       ),
     );
   }
@@ -662,12 +666,15 @@ class _StudioSplashMark extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Image.asset(
-            'assets/art/studio_ajdara.png',
-            width: emblemW,
-            filterQuality: FilterQuality.high,
-            gaplessPlayback: true,
-            errorBuilder: (_, __, ___) => SizedBox.shrink(),
+          RepaintBoundary(
+            child: Image.asset(
+              'assets/art/studio_ajdara.png',
+              width: emblemW,
+              cacheWidth: (emblemW * MediaQuery.of(context).devicePixelRatio).round(),
+              filterQuality: FilterQuality.medium,
+              gaplessPlayback: true,
+              errorBuilder: (_, __, ___) => SizedBox.shrink(),
+            ),
           ),
           SizedBox(height: 18),
           Text(

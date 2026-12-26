@@ -55,6 +55,8 @@ class _SuitShape extends StatelessWidget {
           width: size,
           height: size,
           fit: BoxFit.contain,
+          cacheWidth: (size * MediaQuery.of(context).devicePixelRatio).round(),
+          gaplessPlayback: true,
           filterQuality: FilterQuality.medium,
           errorBuilder: (_, __, ___) =>
               CustomPaint(painter: _SuitPainter(suit, color)),
@@ -209,6 +211,9 @@ class CardBack extends StatelessWidget {
                 width: w,
                 height: h,
                 fit: BoxFit.cover,
+                cacheWidth: (w * MediaQuery.of(context).devicePixelRatio).round(),
+                gaplessPlayback: true,
+                filterQuality: FilterQuality.medium,
                 errorBuilder: (_, __, ___) => _vectorBack(acc),
               ),
       ),
@@ -597,6 +602,8 @@ class CardFace extends StatelessWidget {
           child: Image.asset(
             'assets/cards/shah_courts/$court.webp',
             fit: BoxFit.contain,
+            cacheWidth: (w * MediaQuery.of(context).devicePixelRatio).round(),
+            gaplessPlayback: true,
             filterQuality: FilterQuality.medium,
             errorBuilder: (_, __, ___) => const SizedBox.shrink(),
           ),
@@ -680,6 +687,9 @@ class CardFace extends StatelessWidget {
                 child: Image.asset(
                   'assets/cardfronts/$themeId.webp',
                   fit: BoxFit.cover,
+                  cacheWidth: (w * MediaQuery.of(context).devicePixelRatio).round(),
+                  gaplessPlayback: true,
+                  filterQuality: FilterQuality.medium,
                   errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                 ),
               ),
@@ -694,6 +704,8 @@ class CardFace extends StatelessWidget {
                 child: Image.asset(
                   'assets/cards/$artDir/${card.id}.webp',
                   fit: BoxFit.contain,
+                  cacheWidth: (w * MediaQuery.of(context).devicePixelRatio).round(),
+                  gaplessPlayback: true,
                   filterQuality: FilterQuality.medium,
                   errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                 ),
@@ -817,6 +829,9 @@ class ItemPreview extends StatelessWidget {
               width: size,
               height: size,
               fit: BoxFit.cover,
+              cacheWidth: (size * MediaQuery.of(context).devicePixelRatio).round(),
+              gaplessPlayback: true,
+              filterQuality: FilterQuality.medium,
               errorBuilder: (_, __, ___) => Center(
                 child: Text(item.emoji,
                     style: TextStyle(fontSize: size * 0.55, height: 1)),
