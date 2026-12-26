@@ -182,7 +182,9 @@ class ApiClient {
     final old = _clients;
     _clients = _createClients();
     for (final c in old) {
-      c.close().ignore();
+      try {
+        c.close();
+      } catch (_) {}
     }
   }
 
