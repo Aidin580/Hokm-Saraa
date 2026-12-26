@@ -135,13 +135,31 @@ export async function lobbyState(user: User) {
   const [fresh] = await db.select({ a: users.activeMatchId }).from(users).where(eq(users.id, user.id));
   if (!mem) return { lobby: null, activeMatchId: fresh?.a ?? null };
   const [lb] = await db.select().from(lobbies).where(eq(lobbies.id, mem.lobbyId));
+  const cfg = await getConfig();
+  if (lb && lb.status === "open" && lb.isPublic && lb.searchUntil && lb.searchUntil <= Date.now()) {
+    // Matchmaking window elapsed: bot-fill and start right here on
+    // the poll path instead of depending on the lazy/cron sweep
+    // chain — a throwing match sweep upstream must never starve
+    // lobbies. startLobby row-locks the lobby (FOR UPDATE), so
+    // concurrent polls/cron sweeps racing this are safe: the loser
+    // gets no_lobby or an empty member set and creates nothing.
+    await db
+      .transaction((tx) => startLobby(tx, lb.id, cfg))
+      .catch((e) => console.error("lazy lobby start failed", (e as Error).message));
+    const [fresh2] = await db.select({ a: users.activeMatchId }).from(users).where(eq(users.id, user.id));
+    if (fresh2?.a) return { activeMatchId: fresh2.a, lobby: null };
+  } else if (lb && lb.status !== "open") {
+    // Started (by a concurrent poll/cron) between our member read
+    // and now: surface the match instead of an empty lobby frame.
+    const [fresh3] = await db.select({ a: users.activeMatchId }).from(users).where(eq(users.id, user.id));
+    if (fresh3?.a) return { activeMatchId: fresh3.a, lobby: null };
+  }
   const rows = await db
     .select({ m: lobbyMembers, u: users })
     .from(lobbyMembers)
     .innerJoin(users, eq(users.id, lobbyMembers.userId))
     .where(eq(lobbyMembers.lobbyId, mem.lobbyId))
     .orderBy(lobbyMembers.seat);
-  const cfg = await getConfig();
   const host = rows.find((r) => r.u.id === lb.hostId);
   return {
     activeMatchId: fresh?.a ?? null,
