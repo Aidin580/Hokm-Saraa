@@ -66,6 +66,8 @@ export interface HandResult {
   winnerTeam: 0 | 1;
   tricks: [number, number];
   hakemTeamWon: boolean;
+  points: number; // points the winner scored this hand: 1, or 2/3 on a kot shutout
+  kot: number; // 0 = no kot, 2 = kot, 3 = hakem kot (the hakem's team was shut out)
 }
 
 export interface GameState {
@@ -450,12 +452,23 @@ export function resolveTrick(st: GameState) {
   st.seq++;
   if (st.tricksWon[0] >= 7 || st.tricksWon[1] >= 7) {
     const winnerTeam: 0 | 1 = st.tricksWon[0] >= 7 ? 0 : 1;
-    st.handsWon[winnerTeam]++;
+    // Kot scoring: a 7-0 shutout pays double — 3 points when the
+    // shut-out team holds the hakem, otherwise 2. Points past the
+    // target are subtracted back (bounce), so the match is won
+    // only by landing exactly on the target.
+    const loserTeam = (1 - winnerTeam) as 0 | 1;
+    const shutout = st.tricksWon[loserTeam] === 0;
+    const pts = shutout ? (loserTeam === teamOf(st.hakem) ? 3 : 2) : 1;
+    let total = st.handsWon[winnerTeam] + pts;
+    if (total > st.target) total = 2 * st.target - total;
+    st.handsWon[winnerTeam] = total;
     st.handResult = {
       handNo: st.handNo,
       winnerTeam,
       tricks: [st.tricksWon[0], st.tricksWon[1]],
       hakemTeamWon: winnerTeam === teamOf(st.hakem),
+      points: pts,
+      kot: shutout ? pts : 0,
     };
     st.turn = -1;
     if (st.handsWon[winnerTeam] >= st.target) {

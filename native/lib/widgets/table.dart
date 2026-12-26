@@ -2569,6 +2569,24 @@ class _HandDoneBannerState extends State<_HandDoneBanner>
                   textAlign: TextAlign.center,
                   style: TextStyle(
                       fontSize: 13, color: Colors.white.withAlpha(221))),
+              if (widget.hr.kot > 0) ...[
+                const SizedBox(height: 5),
+                Text(
+                    sf(widget.hr.kot >= 3
+                        ? 'kot_hakem_banner'
+                        : 'kot_banner', [faNum(widget.hr.kot)]),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFFFFE9A8),
+                        shadows: [
+                          Shadow(
+                              color: Color(0x66000000),
+                              blurRadius: 6,
+                              offset: Offset(0, 2)),
+                        ])),
+              ],
             ],
           ),
         ),

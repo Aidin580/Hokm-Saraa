@@ -684,6 +684,8 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
         winnerTeam: (m['winnerTeam'] as num?)?.toInt() ?? 0,
         tricks: [tricks.isNotEmpty ? tricks[0] : 0, tricks.length > 1 ? tricks[1] : 0],
         hakemTeamWon: m['hakemTeamWon'] == true,
+        points: (m['points'] as num?)?.toInt() ?? 1,
+        kot: (m['kot'] as num?)?.toInt() ?? 0,
       );
     }
 
