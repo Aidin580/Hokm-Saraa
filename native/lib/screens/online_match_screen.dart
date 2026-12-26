@@ -98,6 +98,10 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
   int _wsRetryDelayMs = 1000;
   Timer? _wsRetryTimer;
   Timer? _actSafetyTimer;
+  Timer? _wsPing;
+  int _lastPongMs = 0; // last WS frame of any kind (liveness)
+  int _seqDrops = 0; // consecutive seq-guard drops (resync at 5)
+  int _lastRescueMs = 0; // last connection-rescue ladder run
   int _nowMs = DateTime.now().millisecondsSinceEpoch;
   final _rng = Random();
 
@@ -154,9 +158,46 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
         unawaited(_load());
         return;
       }
-      setState(() => _nowMs = DateTime.now().millisecondsSinceEpoch);
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      // Half-open socket: frames stopped but no close arrived.
+      // Declare it dead so HTTP resync + reconnect take over.
+      if (_wsLive && _lastPongMs > 0 && nowMs - _lastPongMs > 12000) {
+        _wsGone();
+        unawaited(_load());
+      }
+      // Connection rescue ladder: NOTHING has landed for 20s
+      // (socket silent AND polls failing — the wedged-stacks
+      // freeze). Rebuild the HTTP stacks, drop/reconnect the
+      // socket, resync immediately. Repeats every 20s until
+      // something lands; a healthy table never triggers it.
+      if (_lastOkMs > 0 &&
+          nowMs - _lastOkMs > 20000 &&
+          nowMs - _lastRescueMs > 20000) {
+        _lastRescueMs = nowMs;
+        _wsRetryDelayMs = 1000;
+        widget.api.rebuildStacks();
+        if (_wsLive) {
+          _wsGone();
+        } else {
+          _wsConnect();
+        }
+        unawaited(_load());
+      }
+      setState(() => _nowMs = nowMs);
     });
     _wsConnect();
+    // App-level WS ping every 5s: the server answers pong, so a
+    // half-open socket (NAT drop with no FIN) is detected within
+    // ~12s by the watchdog in _nowTimer — even between actions,
+    // where the post-action safety timer never runs.
+    _wsPing = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!mounted || !_wsLive) return;
+      try {
+        _ws?.sink.add('{"type":"ping"}');
+      } catch (_) {
+        _wsGone();
+      }
+    });
   }
 
   @override
@@ -176,6 +217,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     _wsWant = false;
     _wsRetryTimer?.cancel();
     _actSafetyTimer?.cancel();
+    _wsPing?.cancel();
     _wsSub?.cancel();
     _ws?.sink.close();
     _poll?.cancel();
@@ -249,6 +291,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
 
   void _onWsData(dynamic raw) {
     if (!mounted || raw is! String) return;
+    _lastPongMs = DateTime.now().millisecondsSinceEpoch;
     Map<String, dynamic> m;
     try {
       m = Map<String, dynamic>.from(jsonDecode(raw) as Map);
@@ -264,6 +307,10 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
       if (view is Map) {
         final now = DateTime.now().millisecondsSinceEpoch;
         final vm = Map<String, dynamic>.from(view);
+        // Any pushed view proves the path is alive, even if the
+        // seq guard drops it below.
+        _lastOkMs = now;
+        _pollFails = 0;
         try {
           setState(() => _applyView(vm, now, now));
           _etag = (m['etag'] as String?) ?? _etag;
@@ -285,6 +332,8 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
       unawaited(_load());
     } else if (type == 'closing') {
       _wsGone();
+    } else if (type == 'pong') {
+      // Ping watchdog answered — liveness already stamped above.
     } else if (type == 'ack') {
       // Any server frame proves the socket is alive end-to-end;
       // stamp liveness so the _act safety timer (which watches
@@ -392,7 +441,16 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     // Ignore out-of-order poll responses: a slow request can land
     // after a newer one and would otherwise rewind the table
     // (trump badge re-pops, sounds repeat, animations replay).
-    if (seq != null && _game != null && seq < _lastSeq) return;
+    if (seq != null && _game != null && seq < _lastSeq) {
+      // Drop out-of-order views — but if the server stays behind
+      // our guard five times running, the guard itself is wedged
+      // (its seq ran ahead somehow) and would freeze the table
+      // forever. Trust the server and resync.
+      if (++_seqDrops < 5) return;
+      _seqDrops = 0;
+    } else {
+      _seqDrops = 0;
+    }
     if (seq != null) _lastSeq = seq;
     final seats = <TableSeatInfo>[
       for (final e in (r['seats'] as List? ?? const []))
