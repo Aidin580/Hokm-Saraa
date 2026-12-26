@@ -506,6 +506,7 @@ class _HomeScreenState extends State<HomeScreen>
             .clamp(0, 100)
         : 100.0;
     final narrow = MediaQuery.sizeOf(context).width < 340;
+    final shortH = MediaQuery.sizeOf(context).height < 520;
     return Column(
       children: [
         Row(
@@ -521,10 +522,10 @@ class _HomeScreenState extends State<HomeScreen>
                 child: AvatarWidget(
                     avatar: _me.avatar,
                     frame: _me.frame,
-                    size: narrow ? 56 : 80),
+                    size: (narrow || shortH) ? 56 : 80),
               ),
             ),
-            SizedBox(width: narrow ? 12 : 22),
+            SizedBox(width: (narrow || shortH) ? 12 : 22),
             Expanded(
               child: Padding(
                 // texts nudged left (wider gap above) and up 3px
@@ -761,8 +762,11 @@ class _HomeScreenState extends State<HomeScreen>
     ];
     // Height includes the floating ? button's band: placed outside the
     // Stack's bounds it would paint (Clip.none) but never receive taps.
+    // Short windows (freeform popups) get a compressed band so the
+    // fixed header + nav never starve the scroll area to zero.
+    final navH = MediaQuery.sizeOf(context).height < 520 ? 118.0 : 168.0;
     return SizedBox(
-      height: 168,
+      height: navH,
       child: Stack(
         alignment: Alignment.bottomCenter,
         clipBehavior: Clip.none,
@@ -786,7 +790,7 @@ class _HomeScreenState extends State<HomeScreen>
           ),
         ),
         PositionedDirectional(
-          bottom: 112,
+          bottom: navH - 56,
           end: 0,
           child: GestureDetector(
             onTap: () {

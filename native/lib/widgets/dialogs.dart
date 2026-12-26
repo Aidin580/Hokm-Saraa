@@ -239,6 +239,9 @@ Future<void> showRulesDialog(BuildContext context) {
     title: s('rulesTitle'),
     wide: true,
     child: SingleChildScrollView(
+      // shrinkWrap: the modal wrapper scrolls (see showGameModal);
+      // this sizes to content instead of demanding bounded height.
+      shrinkWrap: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

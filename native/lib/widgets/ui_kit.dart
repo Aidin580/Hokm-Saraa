@@ -1386,7 +1386,16 @@ Future<T?> showGameModal<T>(
             // leave-game): Flexible-loose instead of Expanded, which
             // stretched the panel to the full 0.88-screen cap.
             if (title != null || showClose) SizedBox(height: 12),
-            Flexible(child: child),
+            // Scroll safety: a tall dialog column (large font
+            // scale / short freeform window) must scroll inside
+            // the 0.88-screen cap instead of overflowing it.
+            // shrinkWrap keeps short dialogs hugging content.
+            Flexible(
+              child: SingleChildScrollView(
+                shrinkWrap: true,
+                child: child,
+              ),
+            ),
           ],
         ],
       );

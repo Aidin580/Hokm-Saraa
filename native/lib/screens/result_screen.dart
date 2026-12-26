@@ -391,9 +391,12 @@ class _ResultPopupState extends State<ResultPopup>
 
   Widget _medallion() {
     final glow = _won ? GameColors.gold : const Color(0xFF8FA3BF);
+    // Cap by window width so the medallion fits narrow freeform
+    // windows too (the rays paint past it harmlessly).
+    final mw = math.min(176.0, MediaQuery.sizeOf(context).width - 64);
     return SizedBox(
-      width: 176,
-      height: 132,
+      width: mw,
+      height: mw * 0.75,
       child: Stack(
         alignment: Alignment.center,
         clipBehavior: Clip.none,

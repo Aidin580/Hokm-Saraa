@@ -390,16 +390,34 @@ class _LobbyScreenState extends State<LobbyScreen> {
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: Color(0x99FFFFFF))),
                 SizedBox(height: 12),
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: NeverScrollableScrollPhysics(),
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 1.05,
-                  children: [
-                    for (var seat = 0; seat < 4; seat++) _seatCard(seat),
-                  ],
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    // Cell height = the old aspect height, but never
+                    // below the seat content's minimum scaled by the
+                    // effective font scale — narrow freeform windows
+                    // would otherwise squash the cards under it.
+                    final tsF = MediaQuery.textScalerOf(context)
+                        .scale(1)
+                        .clamp(1.0, 1.8)
+                        .toDouble();
+                    final cellW = (constraints.maxWidth - 12) / 2;
+                    final byAspect = cellW / 1.05;
+                    final minExt = 136 * tsF;
+                    return GridView.builder(
+                      shrinkWrap: true,
+                      physics: NeverScrollableScrollPhysics(),
+                      gridDelegate:
+                          SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        mainAxisExtent:
+                            byAspect > minExt ? byAspect : minExt,
+                      ),
+                      itemCount: 4,
+                      itemBuilder: (context, i) => _seatCard(i),
+                    );
+                  },
                 ),
               ],
               SizedBox(height: 16),
