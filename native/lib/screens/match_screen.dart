@@ -61,6 +61,10 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
   String? _tekStageKey;
   bool _finished = false;
   bool _leaving = false;
+  // Unique per game (regenerated in _newGame): TableView latches the
+  // hakem reveal per matchKey, so a constant key would suppress the
+  // ceremony on every replay after the first.
+  String _matchKey = 'offline';
 
   List<TableSeatInfo> _makeSeats() {
     final pool = List<(String, String)>.from(_botPool)
@@ -92,6 +96,7 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
   }
 
   void _newGame() {
+    _matchKey = 'offline-${DateTime.now().microsecondsSinceEpoch}';
     _st = createGame(widget.handsLength);
     _seats = _makeSeats();
     _finished = false;
@@ -361,7 +366,7 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
               myBack: widget.me.cardBack.isEmpty
                   ? 'cb_classic'
                   : widget.me.cardBack,
-              matchKey: 'offline',
+              matchKey: _matchKey,
               startsInMs: startsIn,
               onPlay: _playCard,
               onTrump: _chooseTrump,
