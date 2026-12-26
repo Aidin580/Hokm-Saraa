@@ -201,6 +201,7 @@ class _TableViewState extends State<TableView> {
       _revealKey = widget.matchKey;
       _revealDone = false;
       _revealShown = false;
+      _handCenters.clear();
     }
     final g = widget.game;
     // Trump landing effects (table shake + burst): EVERY trump
@@ -217,6 +218,9 @@ class _TableViewState extends State<TableView> {
       _trumpFxHand = g.handNo;
       _trumpFxFired.clear();
       _trumpFxKey = null;
+      // Flight origins are per-hand: a stale center from a previous
+      // hand would launch an opponent's same-id card from MY hand.
+      _handCenters.clear();
     }
     _fxFreshKeys.clear();
     if (g.trump != null) {
@@ -1266,6 +1270,7 @@ class _TableViewState extends State<TableView> {
                                 _fxFreshKeys.contains('${g.handNo}-${p.card.id}'),
                             flyDx: flyDx,
                             flyDy: flyDy,
+                            fxKey: '${widget.matchKey}|${g.handNo}|${p.card.id}',
                             reduceFx: reduceFx,
                           ),
                         );
@@ -1943,6 +1948,9 @@ class _TrickCard extends StatefulWidget {
   // Flight start offset (slot-relative), measured from the hand.
   final double flyDx;
   final double flyDy;
+  // Stable landing identity (match|hand|card) for the process-level
+  // already-landed guard in _TrickCardState.
+  final String fxKey;
 
   const _TrickCard({
     super.key,
@@ -1960,6 +1968,7 @@ class _TrickCard extends StatefulWidget {
     this.animateEnter = true,
     this.flyDx = 0,
     this.flyDy = 0,
+    this.fxKey = '',
   });
 
   @override
@@ -1975,9 +1984,23 @@ class _TrickCardState extends State<_TrickCard>
       vsync: this,
       duration: Duration(milliseconds: widget.reduceFx ? 200 : 500));
 
+  // Process-level landed registry: a settled card's enter must
+  // never replay, whatever remounts it (parent rebuilds at trump
+  // landings used to restart siblings' landing animations).
+  static final Set<String> _landedFx = {};
+
   @override
   void initState() {
     super.initState();
+    final key = widget.fxKey;
+    if (key.isNotEmpty && _landedFx.contains(key)) {
+      _enter.value = 1;
+      return;
+    }
+    if (key.isNotEmpty) {
+      if (_landedFx.length > 4096) _landedFx.clear();
+      _landedFx.add(key);
+    }
     // Only a card that just landed animates in; a settled card
     // remounted by a parent rebuild starts at rest (no burst replay).
     if (widget.animateEnter) {

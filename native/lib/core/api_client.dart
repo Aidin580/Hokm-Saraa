@@ -56,12 +56,16 @@ class ApiClient {
   /// the realtime server shares the API host). Connection failure
   /// is harmless: the match screen falls back to HTTP polling.
   String get wsUrl {
-    final env = String.fromEnvironment('WS_URL');
+    // The Render endpoint is the default (not just a CI define):
+    // a vc103 device log proved the define can go missing, which
+    // silently fell through to deriving a Vercel URL that can
+    // never upgrade — every match then ran on HTTP polling.
+    final env = String.fromEnvironment('WS_URL',
+        defaultValue: 'wss://hokm-realtime.onrender.com/ws');
     if (env.isNotEmpty) return env;
     final u = Uri.parse(baseUrl);
     final scheme = u.scheme == 'https' ? 'wss' : 'ws';
-    final port = u.hasPort ? ':${u.port}' : '';
-    return '$scheme://${u.host}$port${u.path}/ws';
+    return u.replace(scheme: scheme, path: '${u.path}/ws').toString();
   }
 
   /// Two independent network stacks, tried in order per request:
