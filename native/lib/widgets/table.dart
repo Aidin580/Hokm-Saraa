@@ -127,6 +127,7 @@ class _Bubble {
 class _TableViewState extends State<TableView> {
   String? _selCardId; // tap-selected hand card (tap again / drag up = play)
   bool _revealDone = false;
+  bool _revealShown = false; // latch: reveal stays mounted once shown
   String? _revealKey;
   // Trump landing effects: EVERY trump played in the hand fires
   // (see didUpdateWidget); keys are '${handNo}-${card.id}'.
@@ -185,6 +186,7 @@ class _TableViewState extends State<TableView> {
     if (widget.matchKey != _revealKey) {
       _revealKey = widget.matchKey;
       _revealDone = false;
+      _revealShown = false;
     }
     final g = widget.game;
     // Trump landing effects (table shake + burst): EVERY trump
@@ -321,11 +323,22 @@ class _TableViewState extends State<TableView> {
     final g = widget.game;
     final you = widget.you;
     final myTeam = teamOf(you);
+    // Latch once shown: startsInMs derives from per-view clock skew
+    // and jitters around the 1500ms boundary on every push/poll,
+    // which used to unmount/remount _HakemReveal and replay the
+    // whole reveal animation. The latch keeps it mounted till onDone.
+    if (!_revealShown &&
+        g.hakemReveal != null &&
+        g.handNo == 1 &&
+        g.phase == Phase.trump &&
+        widget.startsInMs > 1500) {
+      _revealShown = true;
+    }
     final showReveal = g.hakemReveal != null &&
         g.handNo == 1 &&
         g.phase == Phase.trump &&
         !_revealDone &&
-        widget.startsInMs > 1500;
+        _revealShown;
     final myTurn = !showReveal &&
         g.phase == Phase.play &&
         g.tekStage == null &&
@@ -1125,6 +1138,7 @@ class _TableViewState extends State<TableView> {
           if (showReveal)
             Positioned.fill(
               child: _HakemReveal(
+                key: const ValueKey('hakem-reveal'),
                 mv: widget,
                 reduceFx: reduceFx,
                 onDone: () {

@@ -90,6 +90,23 @@ function normalizeGame(m: MatchData) {
   m.exchangeAt ??= 0;
   m.tekAt ??= 0;
 }
+/** View-only padding for malformed persisted state: guarantees the
+ * collections buildView/viewFor dereference exist, so a damaged
+ * match row degrades to a sparse view instead of throwing. */
+function sanitizeForView(m: MatchData) {
+  const g = m.game as unknown as { hands?: unknown; trick?: unknown; history?: unknown };
+  if (!Array.isArray(g.hands)) g.hands = [[], [], [], []];
+  while ((g.hands as unknown[]).length < 4) (g.hands as unknown[]).push([]);
+  if (!Array.isArray(g.trick)) g.trick = [];
+  if (!Array.isArray(g.history)) g.history = [];
+  if (!Array.isArray(m.seats)) m.seats = [];
+  while (m.seats.length < 4)
+    m.seats.push({
+      userId: null, bot: true, name: "?", avatar: "av_cyrus", frame: "fr_basic",
+      cardBack: "cb_classic", level: 1, publicId: null, aiReason: null, timeouts: 0,
+    });
+}
+
 interface Ev { seq: number; type: string; data: unknown }
 
 export function newMatchData(game: GameState, seats: SeatMeta[], now: number): MatchData {
@@ -538,7 +555,7 @@ function buildView(row: Row, seat: number, now: number): MatchViewOut {
   const { history: _h, ...pv } = viewFor(g, seat);
   void _h;
   const a = actor(g);
-  const human = (g.phase === "play" || g.phase === "trump") && !controlled(m.seats[a]);
+  const human = (g.phase === "play" || g.phase === "trump") && m.seats[a] !== undefined && !controlled(m.seats[a]);
   return {
     id: row.id,
     status: row.status,
@@ -596,11 +613,29 @@ export async function getMatchView(matchId: number, user: User): Promise<{ out: 
     );
     const meta = (row.state as unknown as MatchData).seats[seat];
     if (now >= row.nextWake || (meta.aiReason === "disconnect" && nb.stable >= STABLE_BEATS)) {
-      await sweepMatch(matchId);
-      [row] = await db.select().from(matches).where(eq(matches.id, matchId)).limit(1);
+      try {
+        await sweepMatch(matchId);
+        [row] = await db.select().from(matches).where(eq(matches.id, matchId)).limit(1);
+      } catch (e) {
+        // A failing sweep must not take the view down with it: log
+        // and serve the current (pre-sweep) state. The transaction
+        // rolled back, so `row` is still coherent.
+        console.error("getMatchView sweep failed match", matchId, e);
+      }
     }
   }
-  const out = buildView(row, seat, now);
+  let out: MatchViewOut;
+  try {
+    out = buildView(row, seat, now);
+  } catch (e) {
+    // A view-build failure must never freeze a player out of a live
+    // match: advance() keeps working, so without this the match
+    // plays on behind a wall of 500s / silent socket. Log loudly,
+    // pad malformed collections, retry once.
+    console.error("buildView failed match", matchId, "user", user.id, e);
+    sanitizeForView(row.state as unknown as MatchData);
+    out = buildView(row, seat, now);
+  }
   const stableOk = ((row.beats as Beats)[String(seat)]?.stable ?? 0) >= 3;
   return { out, etag: viewEtag(matchId, row, out.deadline, stableOk) };
 }

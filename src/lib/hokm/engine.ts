@@ -217,7 +217,7 @@ export function canRedeal(st: GameState, seat: number): boolean {
   return (
     st.phase === "trump" &&
     seat === st.hakem &&
-    st.hands[seat].length === 5 &&
+    st.hands?.[seat]?.length === 5 &&
     allUnderTen(st.hands[seat])
   );
 }
@@ -395,7 +395,7 @@ export function chooseTrump(st: GameState, seat: number, suit: Suit) {
 }
 
 export function legalCards(st: GameState, seat: number): Card[] {
-  const hand = st.hands[seat];
+  const hand = st.hands?.[seat] ?? [];
   if (st.tekStage) return [];
   if (st.phase !== "play" || st.turn !== seat) return [];
   if (st.trick.length === 0) return hand.slice();
@@ -524,8 +524,8 @@ export function viewFor(st: GameState, seat: number): PlayerView {
     phase: st.phase,
     hakem: st.hakem,
     trump: st.trump,
-    hand: st.hands[seat].slice(),
-    handCounts: st.hands.map((h) => h.length),
+    hand: (st.hands?.[seat] ?? []).slice(),
+    handCounts: (st.hands ?? []).map((h) => h.length),
     legal: legalCards(st, seat),
     trick: st.trick.slice(),
     turn: st.turn,

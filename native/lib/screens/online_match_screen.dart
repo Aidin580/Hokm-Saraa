@@ -7,6 +7,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:flutter/material.dart' hide Card;
 
 import '../core/api_client.dart';
+import '../core/error_store.dart';
 import '../core/game_audio.dart';
 import '../core/models.dart';
 import '../core/shop_catalog.dart';
@@ -263,10 +264,17 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
       if (view is Map) {
         final now = DateTime.now().millisecondsSinceEpoch;
         final vm = Map<String, dynamic>.from(view);
-        setState(() => _applyView(vm, now, now));
-        _etag = (m['etag'] as String?) ?? _etag;
-        _hasLiveView = true;
-        _saveSnapshot(vm);
+        try {
+          setState(() => _applyView(vm, now, now));
+          _etag = (m['etag'] as String?) ?? _etag;
+          _hasLiveView = true;
+          _saveSnapshot(vm);
+        } catch (e) {
+          // A view that fails to apply must not silently freeze the
+          // table: report it and resync over the HTTP path.
+          ErrorStore.report('ws applyView: $e');
+          unawaited(_load());
+        }
       }
     } else if (type == 'error') {
       // Action-level rejection (wrong turn, bad card, rate limit):

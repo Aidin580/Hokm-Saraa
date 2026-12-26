@@ -66,6 +66,7 @@ const rooms = new Map<number, Set<Conn>>();
 const allConns = new Set<Conn>();
 const lastFp = new Map<number, string>();
 const processing = new Set<number>();
+const failRetryAt = new Map<number, number>();
 
 function log(...args: unknown[]) {
   console.log(new Date().toISOString(), ...args);
@@ -114,6 +115,7 @@ function unregister(conn: Conn) {
     if (set.size === 0) {
       rooms.delete(conn.matchId);
       lastFp.delete(conn.matchId);
+      failRetryAt.delete(conn.matchId);
     }
   }
 }
@@ -148,6 +150,11 @@ async function processMatch(matchId: number): Promise<void> {
   if (!set || set.size === 0) return;
   processing.add(matchId);
   try {
+    // After a failure, don't hammer a poisoned match every tick:
+    // retry at most every 3s. Other matches are unaffected.
+    const retryAt = failRetryAt.get(matchId);
+    if (retryAt && retryAt > Date.now()) return;
+    failRetryAt.delete(matchId);
     const [row] = await db
       .select({
         state: matches.state,
@@ -192,6 +199,7 @@ async function processMatch(matchId: number): Promise<void> {
     }
   } catch (e) {
     console.error("ws processMatch failed match", matchId, e);
+    failRetryAt.set(matchId, Date.now() + 3000);
   } finally {
     processing.delete(matchId);
   }
@@ -370,7 +378,13 @@ server.on("upgrade", (req, socket, head) => {
       // heartbeat that getMatchView performs).
       void (async () => {
         try {
-          await sweepMatch(matchId);
+          // Sweep failure must not kill the connection: the client
+          // still needs its snapshot to render the table.
+          try {
+            await sweepMatch(matchId);
+          } catch (e) {
+            console.error("ws connect sweep failed match", matchId, e);
+          }
           await processMatch(matchId);
           await pushView(conn, true);
         } catch (e) {
