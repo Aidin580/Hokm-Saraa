@@ -333,6 +333,12 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
         return;
       }
       _etag = res.etag ?? _etag;
+      // Connectivity clocks reset on ANY successful response —
+      // even if _applyView drops this view via its seq guard. A
+      // stuck _pollFails would otherwise banner "retrying"
+      // forever while healthy 200s stream in.
+      _lastOkMs = t1;
+      _pollFails = 0;
       setState(() => _applyView(r, t0, t1));
       _hasLiveView = true;
       _saveSnapshot(r);
@@ -347,12 +353,15 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
         // network/server errors: keep the last view, mark the poll
         // failed (shows the reconnect banner) and retry quickly
         // instead of waiting for the next 2s tick.
+        ErrorStore.report(
+            'poll matchView failed: ApiException(${e.status}, ${e.code})');
         _pollFails++;
         _scheduleRetry();
       }
-    } catch (_) {
+    } catch (e) {
       // status-0 network errors: same watchdog path as above.
       if (mounted) {
+        ErrorStore.report('poll matchView failed: $e');
         _pollFails++;
         _scheduleRetry();
       }
