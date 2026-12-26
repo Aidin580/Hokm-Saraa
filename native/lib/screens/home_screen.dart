@@ -446,6 +446,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Widget _floatingLogo() {
+    final dpr = MediaQuery.of(context).devicePixelRatio;
     return AnimatedBuilder(
       animation: _floatCtrl,
       builder: (context, child) {
@@ -453,15 +454,26 @@ class _HomeScreenState extends State<HomeScreen>
         // Snap the float offset to whole physical pixels: fractional
         // offsets resampled the detailed logo every frame, which
         // read as grainy shimmer while it drifted up/down.
-        final dpr = MediaQuery.of(context).devicePixelRatio;
         final dy = (-6 * t * dpr).round() / dpr;
         return Transform.translate(offset: Offset(0, dy), child: child);
       },
-      child: Image.asset(
-        'assets/art/logo.webp',
-        width: 270,
-        filterQuality: FilterQuality.high,
-        errorBuilder: (_, __, ___) => SizedBox.shrink(),
+      // RepaintBoundary isolates the floated layer's raster cache.
+      // cacheWidth decodes once at display size instead of the 900px
+      // master: a match churns ~50 card textures through the image
+      // cache and evicts the logo, and re-decoding + high-quality
+      // filtering of the full-res texture under the per-frame float
+      // transform painted as a burst of grain/noise on return home.
+      // gaplessPlayback keeps the old texture on screen while any
+      // re-decode runs, so worst case is a kept frame, never garbage.
+      child: RepaintBoundary(
+        child: Image.asset(
+          'assets/art/logo.webp',
+          width: 270,
+          cacheWidth: (270 * dpr).round(),
+          gaplessPlayback: true,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => SizedBox.shrink(),
+        ),
       ),
     );
   }
