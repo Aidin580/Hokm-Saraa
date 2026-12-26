@@ -1,0 +1,6 @@
+node_modules
+.next
+.git
+native
+realtime/node_modules
+*.log

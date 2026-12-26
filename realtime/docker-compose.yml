@@ -1,0 +1,12 @@
+services:
+  realtime:
+    build:
+      context: ..
+      dockerfile: realtime/Dockerfile
+    environment:
+      # Same Neon/Postgres connection string the web app uses.
+      - DATABASE_URL=${DATABASE_URL:?set DATABASE_URL in the environment or a .env file}
+      - PORT=8080
+    ports:
+      - "8080:8080"
+    restart: unless-stopped

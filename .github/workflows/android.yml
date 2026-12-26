@@ -12,6 +12,11 @@ on:
         required: true
         default: "https://hokm-saraa.vercel.app"
         type: string
+      ws_url:
+        description: "Realtime WebSocket URL for the native flavor, e.g. wss://hokm-saraa-realtime.fly.dev/ws — empty derives wss from api_url (only valid if the realtime server shares the API host)"
+        required: false
+        default: ""
+        type: string
       version_code:
         description: "Version code (integer, must increase on every store upload)"
         required: true
@@ -275,8 +280,8 @@ jobs:
           set -o pipefail
           flutter pub get
           # Splash video enabled (no-VPN entry on Vercel confirmed in v0.3.42).
-          flutter build apk --release --dart-define=API_URL=${{ inputs.api_url }} 2>&1 | tee /tmp/apk-build.log
-          flutter build appbundle --release --dart-define=API_URL=${{ inputs.api_url }} 2>&1 | tee /tmp/aab-build.log
+          flutter build apk --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=WS_URL=${{ inputs.ws_url }} 2>&1 | tee /tmp/apk-build.log
+          flutter build appbundle --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=WS_URL=${{ inputs.ws_url }} 2>&1 | tee /tmp/aab-build.log
 
       - name: Inspect built APK (ABI / schemes / alignment)
         run: |

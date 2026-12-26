@@ -1,0 +1,19 @@
+# Copy to the repository root as fly.toml, then: fly launch --no-deploy
+# and: fly secrets set DATABASE_URL=<same Neon connection string as Vercel>
+#      fly deploy
+# Always-on is what makes WebSocket feel instant: keep at least one machine.
+app = "hokm-saraa-realtime"
+primary_region = "fra"
+
+[build]
+  dockerfile = "realtime/Dockerfile"
+
+[env]
+  PORT = "8080"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  processes = ["app"]
+  min_machines_running = 1
+  auto_stop_machines = false
