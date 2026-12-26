@@ -133,8 +133,10 @@ Card _lead(PlayerView v, AiLevel level) {
         .toList();
     final safe = bySuit.where((a) => !oppVoid(a[0].s)).toList();
     if (safe.isNotEmpty) {
-      safe.sort((x, y) =>
-          y.length.compareTo(x.length) || _honorSum(y).compareTo(_honorSum(x)));
+      safe.sort((x, y) {
+        final byLen = y.length.compareTo(x.length);
+        return byLen != 0 ? byLen : _honorSum(y).compareTo(_honorSum(x));
+      });
       return _lowest(safe[0]);
     }
     // Every non-trump suit is void in an opponent — cheapest concession.
