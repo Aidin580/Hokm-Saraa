@@ -128,8 +128,10 @@ class _TableViewState extends State<TableView> {
   String? _selCardId; // tap-selected hand card (tap again / drag up = play)
   bool _revealDone = false;
   String? _revealKey;
-  // Trump landing effects fire once per hand (see didUpdateWidget).
+  // Trump landing effects: EVERY trump played in the hand fires
+  // (see didUpdateWidget); keys are '${handNo}-${card.id}'.
   int _trumpFxHand = -1;
+  final Set<String> _trumpFxFired = {};
   String? _trumpFxKey;
   bool _collecting = false;
   Timer? _collectTimer;
@@ -158,10 +160,17 @@ class _TableViewState extends State<TableView> {
   void initState() {
     super.initState();
     _revealKey = widget.matchKey;
-    // Trump landing effects already fired before this mount stay fired.
+    // Trump landings already on the table at mount count as fired
+    // (no shake replay on rejoin; the shake key moves only when a
+    // NEW trump lands).
     final g0 = widget.game;
-    if (g0.trump != null && g0.trick.any((p) => p.card.s == g0.trump)) {
-      _trumpFxHand = g0.handNo;
+    _trumpFxHand = g0.handNo;
+    if (g0.trump != null) {
+      for (final p in g0.trick) {
+        if (p.card.s == g0.trump) {
+          _trumpFxFired.add('${g0.handNo}-${p.card.id}');
+        }
+      }
     }
     if (widget.deadlineMs != null) {
       _tickTimer = Timer.periodic(Duration(milliseconds: 100), (_) {
@@ -178,23 +187,30 @@ class _TableViewState extends State<TableView> {
       _revealDone = false;
     }
     final g = widget.game;
-    // Trump landing effects (table shake + burst): only for the
-    // FIRST trump played in each hand — not again on every trick
-    // someone trumps in.
-    String? firstTrumpKey;
+    // Trump landing effects (table shake + burst): EVERY trump
+    // played in the hand fires them, whoever plays it and in
+    // whichever trick. The fired set updates here — before build —
+    // so a trump card mounts with isTrump already true and its
+    // burst/pop rides the enter animation (previously the effect
+    // depended on a poll landing inside the 320ms enter window,
+    // which made it fire only sometimes). The shake key moves to
+    // the newest trump landing; if one poll carries several new
+    // trumps, the shake fires once for the latest landing while
+    // every newly-fired card still bursts.
+    if (g.handNo != _trumpFxHand) {
+      _trumpFxHand = g.handNo;
+      _trumpFxFired.clear();
+      _trumpFxKey = null;
+    }
     if (g.trump != null) {
+      String? newest;
       for (final p in g.trick) {
         if (p.card.s == g.trump) {
-          firstTrumpKey = '${g.handNo}-${p.card.id}';
-          break;
+          final k = '${g.handNo}-${p.card.id}';
+          if (_trumpFxFired.add(k)) newest = k;
         }
       }
-    }
-    if (firstTrumpKey != null && _trumpFxHand != g.handNo) {
-      _trumpFxHand = g.handNo;
-      _trumpFxKey = firstTrumpKey;
-    } else if (firstTrumpKey != _trumpFxKey) {
-      _trumpFxKey = null;
+      if (newest != null) _trumpFxKey = newest;
     }
     // trick collection + sound cues (web useEffect)
     if (g.phase == Phase.trickDone && _pPhase != Phase.trickDone) {
@@ -1010,8 +1026,9 @@ class _TableViewState extends State<TableView> {
     final winnerRel = g.trickWinner == null ? null : _rel(g.trickWinner!, you);
     final hasArt = widget.tableArt != null;
 
-    // First-trump-of-the-hand trigger identity (tracked in
-    // didUpdateWidget): later trump-ins stay plain card landings.
+    // Latest trump landing this hand (tracked in
+    // didUpdateWidget); every new trump landing moves it and
+    // re-fires the table shake.
     final trumpShakeKey = _trumpFxKey;
 
     return LayoutBuilder(builder: (context, c) {
@@ -1182,8 +1199,8 @@ class _TableViewState extends State<TableView> {
                             cx: cdx * 220,
                             cy: cdy * 220,
                             themeId: widget.seats[p.seat].cardBack,
-                            // Burst/pulse only on the trick's first trump.
-                            isTrump: trumpShakeKey == '${g.handNo}-${p.card.id}',
+                            // Burst/pulse on every trump played in the hand.
+                            isTrump: _trumpFxFired.contains('${g.handNo}-${p.card.id}'),
                             reduceFx: reduceFx,
                           ),
                         );
