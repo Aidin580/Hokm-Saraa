@@ -521,16 +521,11 @@ class _LatticePainter extends CustomPainter {
       ..strokeWidth = 1;
     final dot = Paint()..color = Color(0xFFECBF62).withAlpha(56); // .22
     const cell = 28.0;
-    // Anchor the tile grid at the BUTTON's top-left corner, like
-    // the web SVG background (origin at the border box). This
-    // painter's own origin sits 12/14px OUTSIDE the button (the
-    // full-bleed stack cancels the container padding — keep the
-    // two offsets in sync); without the shift the grid sliced
-    // diamonds through their centers along the top edge and near
-    // their centers at the left, leaving faint half-fragments at
-    // the edges instead of the web's complete edge diamonds.
+    // Tile phase kept from the vc105/vc111 look (device-approved):
+    // the grid is offset by half the old container padding so the
+    // diamonds land where they did before the edge-coverage fix.
     canvas.save();
-    canvas.translate(12, 14);
+    canvas.translate(-12, -14);
     for (var x = -cell; x < size.width + cell; x += cell) {
       for (var y = -cell; y < size.height + cell; y += cell) {
         final cx = x + cell / 2, cy = y + cell / 2;
@@ -674,8 +669,12 @@ class _PlayButtonState extends State<PlayButton> {
       // sliced by the ClipRRect (device report: play-offline text
       // clipped mid-glyph on a phone with big fonts).
       constraints: const BoxConstraints(minHeight: 84),
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-      alignment: Alignment.center,
+      // NO padding on this decorated container: padding shrinks
+      // the ClipRRect/Stack to the content box, so the lattice
+      // background stopped at the padding edge and plain bands
+      // remained inside the border (device report). The label
+      // carries the padding instead (below), letting the
+      // decoration fill the whole border box edge-to-edge.
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: Color(0xFFE8C767), width: 1.5),
@@ -702,18 +701,12 @@ class _PlayButtonState extends State<PlayButton> {
           children: [
             // Full-bleed decoration (vc105 / web .btn-play look):
             // sheen + lattice + inset rings span the WHOLE button
-            // edge-to-edge. The negative insets cancel the
-            // container padding (12h/14v) so this inner stack
-            // covers the button bounds, not just the content
-            // box — confining them to the content box (vc108)
-            // left clean bands at the edges and pushed the
-            // rings inward. The label below remains the outer
-            // Stack's only sizing child (deterministic height).
-            Positioned(
-              left: -12,
-              top: -14,
-              right: -12,
-              bottom: -14,
+            // edge-to-edge. The container carries no padding now
+            // (the label below carries it), so this stack fills
+            // the border box — earlier negative insets could not
+            // escape the ClipRRect, which was sized to the padded
+            // content box and clipped the decoration there.
+            Positioned.fill(
               child: Stack(
                 children: [
                   Positioned.fill(
@@ -759,9 +752,13 @@ class _PlayButtonState extends State<PlayButton> {
                 ],
               ),
             ),
-            SizedBox(
-                width: double.infinity,
-                child: PlayLabel(title: widget.title, sub: widget.sub)),
+            Padding(
+              padding:
+                  const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+              child: SizedBox(
+                  width: double.infinity,
+                  child: PlayLabel(title: widget.title, sub: widget.sub)),
+            ),
           ],
         ),
       ),
