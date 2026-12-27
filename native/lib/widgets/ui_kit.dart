@@ -521,6 +521,16 @@ class _LatticePainter extends CustomPainter {
       ..strokeWidth = 1;
     final dot = Paint()..color = Color(0xFFECBF62).withAlpha(56); // .22
     const cell = 28.0;
+    // Anchor the tile grid at the BUTTON's top-left corner, like
+    // the web SVG background (origin at the border box). This
+    // painter's own origin sits 12/14px OUTSIDE the button (the
+    // full-bleed stack cancels the container padding — keep the
+    // two offsets in sync); without the shift the grid sliced
+    // diamonds through their centers along the top edge and near
+    // their centers at the left, leaving faint half-fragments at
+    // the edges instead of the web's complete edge diamonds.
+    canvas.save();
+    canvas.translate(12, 14);
     for (var x = -cell; x < size.width + cell; x += cell) {
       for (var y = -cell; y < size.height + cell; y += cell) {
         final cx = x + cell / 2, cy = y + cell / 2;
@@ -534,6 +544,7 @@ class _LatticePainter extends CustomPainter {
         canvas.drawCircle(Offset(cx, cy), 1.6, dot);
       }
     }
+    canvas.restore();
   }
 
   @override
