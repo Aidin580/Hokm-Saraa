@@ -807,9 +807,10 @@ class _MatchHistory extends StatelessWidget {
           else ...[
             Row(
               children: [
-                _tile(s('bestStreak'), faNum(bestStreak)),
+                _tile(context, s('bestStreak'), faNum(bestStreak)),
                 SizedBox(width: 8),
                 _tile(
+                  context,
                   s('netCoins'),
                   faSigned(netCoins),
                   ltr: true,
@@ -886,9 +887,10 @@ class _MatchHistory extends StatelessWidget {
     );
   }
 
-  Widget _tile(String label, String value, {bool ltr = false}) {
+  Widget _tile(BuildContext ctx, String label, String value,
+      {bool ltr = false}) {
     // Continuous fonts tied to the sheet width (380px baseline).
-    final w = MediaQuery.sizeOf(context).width;
+    final w = MediaQuery.sizeOf(ctx).width;
     final labF = (w * 0.026).clamp(9.0, 10.0);
     final valF = (w * 0.037).clamp(12.0, 14.0);
     return Expanded(

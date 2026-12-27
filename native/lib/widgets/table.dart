@@ -2433,7 +2433,7 @@ class _TrumpPickerOverlay extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(s('chooseTrump'),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: (MediaQuery.sizeOf(context).width * 0.062)
                           .clamp(19.0, 24.0),
                       fontWeight: FontWeight.w900,
@@ -3003,8 +3003,9 @@ class _HakemRevealState extends State<_HakemReveal> {
               child: Text(
                 done ? sf('became_hakem', [hk.name]) : s('dealing'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                    fontSize: (fw * 0.064).clamp(13.0, 17.0),
+                style: TextStyle(
+                    fontSize: (MediaQuery.sizeOf(context).width * 0.064)
+                        .clamp(13.0, 17.0),
                     fontWeight: FontWeight.w900,
                     color: GameColors.gold,
                     shadows: [
