@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -283,15 +284,10 @@ class _HomeScreenState extends State<HomeScreen>
         ? ((_me.levelProgress.into / _me.levelProgress.need) * 100)
             .clamp(0, 100)
         : 100.0;
-    final ann = widget.cfg?.announcements.isNotEmpty == true
-        ? widget.cfg!.announcements.first
-        : null;
     // Short windows (small phones / Android freeform popup): tighten
     // the scroll-area gaps so more of the column fits without
     // scrolling. Widths are handled per-widget (logo, buttons).
     final compact = MediaQuery.of(context).size.height < 640;
-    final btnCompact =
-        compact || MediaQuery.of(context).size.width < 340;
 
     return PopScope(
       canPop: false,
@@ -319,122 +315,34 @@ class _HomeScreenState extends State<HomeScreen>
                     children: [
                       _header(),
                       Expanded(
-                        child: SingleChildScrollView(
-                          padding: EdgeInsets.only(top: 0),
-                          // No paint-time translate on scroll
-                          // content: it shifted painting 12dp away
-                          // from layout, so buttons clipped early
-                          // at the viewport edges while scrolling.
-                          child: Column(
-                              children: [
-                                _floatingLogo(),
-                                if (_me.activeMatchId != null) ...[
-                                  SizedBox(height: compact ? 8 : 16),
-                                  _activeMatchBanner(_me.activeMatchId!),
-                                ],
-                                SizedBox(height: compact ? 8 : 16),
-                                ConstrainedBox(
-                                  constraints:
-                                      const BoxConstraints(maxWidth: 258),
-                                  child: SizedBox(
-                                    width: double.infinity,
-                                    child: Column(
-                                    children: [
-                                      PlayButton(
-                                        title: s('playOnline'),
-                                        sub: s('playOnlineSub'),
-                                        onlineVariant: true,
-                                        compact: btnCompact,
-                                        onPressed: widget.online
-                                            ? () {
-                                                GameAudio.click();
-                                                _open(OnlineSetupScreen(
-                                                  api: widget.api,
-                                                  me: _me,
-                                                  cfg: widget.cfg,
-                                                  onMeChanged: (m) {
-                                                    if (mounted) {
-                                                      setState(() => _me = m);
-                                                    }
-                                                  },
-                                                  onJoinMatch: _openOnlineMatch,
-                                                  onOpenLobby: () => _open(
-                                                      LobbyScreen(
-                                                          api: widget.api,
-                                                          me: _me,
-                                                          cfg: widget.cfg,
-                                                          onJoinMatch:
-                                                              _openOnlineMatch,
-                                                          onOpenProfile:
-                                                              _openProfile)),
-                                                ));
-                                              }
-                                            : null,
-                                      ),
-                                      SizedBox(height: compact ? 10 : 14),
-                                      PlayButton(
-                                        title: s('playOffline'),
-                                        sub: s('playOfflineSub'),
-                                        onlineVariant: false,
-                                        compact: btnCompact,
-                                        onPressed: () {
-                                          GameAudio.click();
-                                          _open(OfflineSetupScreen(
-                                            api: widget.api,
-                                            me: _me,
-                                            cfg: widget.cfg,
-                                            online: widget.online,
-                                            onCoinsChanged: (c) {
-                                              if (mounted) {
-                                                setState(() =>
-                                                    _me = _me.copyWith(coins: c));
-                                              }
-                                            },
-                                            onStartMatch: (me, len, level) {
-                                              Navigator.of(context).push(
-                                                MaterialPageRoute(
-                                                  builder: (_) =>
-                                                      _offlineMatchRoute(
-                                                          me, len, level),
-                                                ),
-                                              ).then((_) => _refreshMe());
-                                            },
-                                          ));
-                                        },
-                                      ),
-                                    ],
-                                    ),
-                                  ),
-                                ),
-                                if (ann != null) ...[
-                                  SizedBox(height: compact ? 8 : 16),
-                                  Container(
-                                    width: double.infinity,
-                                    padding: EdgeInsets.symmetric(
-                                        horizontal: 16, vertical: 8),
-                                    decoration: BoxDecoration(
-                                      color: Color(0x4D000000),
-                                      borderRadius: BorderRadius.circular(16),
-                                    ),
-                                    child: Text.rich(
-                                      TextSpan(children: [
-                                        TextSpan(
-                                          text: ann.titleFa,
-                                          style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              color: GameColors.gold),
-                                        ),
-                                        TextSpan(
-                                            text: ' — ${ann.bodyFa}',
-                                            style: TextStyle(
-                                                color: Color(0xCCFFFFFF))),
-                                      ]),
-                                      style: TextStyle(fontSize: 12),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            // Scale-to-fit hero block: logo + both
+                            // play buttons shrink PROPORTIONALLY
+                            // with the window height instead of
+                            // overflowing into a scroll (device
+                            // report: in freeform popups the three
+                            // elements never shrank, so they were
+                            // cut mid-scroll). Below a 0.6 floor
+                            // scaling would make them unreadable —
+                            // fall back to natural size + scroll.
+                            final naturalH = _homeContentHeight();
+                            final availH = constraints.maxHeight;
+                            if (naturalH > availH &&
+                                availH / naturalH < 0.6) {
+                              return SingleChildScrollView(
+                                child: _scrollContent(),
+                              );
+                            }
+                            return FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.topCenter,
+                              child: SizedBox(
+                                width: constraints.maxWidth,
+                                child: _scrollContent(),
+                              ),
+                            );
+                          },
                         ),
                       ),
                       _bottomNav(),
@@ -464,16 +372,154 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  /// Natural (unscaled) logo width for the home hero block.
+  /// Shared by _floatingLogo and the scale-to-fit height math so
+  /// the two can never drift apart.
+  double _logoWidth() {
+    final mq = MediaQuery.sizeOf(context);
+    var w = mq.width * 0.72;
+    if (w > 270) w = 270;
+    final hCap = mq.height * 0.45;
+    if (w > hCap) w = hCap;
+    return w;
+  }
+
+  /// Natural (unscaled) height of the hero block: logo + both
+  /// play buttons (+ optional banners). Buttons are the vc105/
+  /// vc106 design (minHeight 84; label grows them at large font
+  /// scales). The build wrapper divides the available viewport
+  /// height by this to scale the block proportionally.
+  double _homeContentHeight() {
+    final ts = MediaQuery.textScalerOf(context).scale(1);
+    // PlayLabel at scale 1: title 27.2*1.25 + gap 6 + sub ~16.
+    final btnH = math.max(84.0, (34.0 + 6.0 + 16.0) * ts + 28.0);
+    // logo.webp is 900x607 (h/w = 0.6744).
+    var h = _logoWidth() * 0.6744 + 16 + btnH + 14 + btnH;
+    if (_me.activeMatchId != null) h += 16 + 60;
+    if (widget.cfg?.announcements.isNotEmpty == true) h += 16 + 52;
+    return h;
+  }
+
+  /// Home hero block at natural sizes. Kept at the vc105/vc106
+  /// design; short windows scale it via the build wrapper.
+  Widget _scrollContent() {
+    final ann = widget.cfg?.announcements.isNotEmpty == true
+        ? widget.cfg!.announcements.first
+        : null;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _floatingLogo(),
+        if (_me.activeMatchId != null) ...[
+          SizedBox(height: 16),
+          _activeMatchBanner(_me.activeMatchId!),
+        ],
+        SizedBox(height: 16),
+        ConstrainedBox(
+          constraints:
+              const BoxConstraints(maxWidth: 258),
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+            children: [
+              PlayButton(
+                title: s('playOnline'),
+                sub: s('playOnlineSub'),
+                onlineVariant: true,
+                onPressed: widget.online
+                    ? () {
+                        GameAudio.click();
+                        _open(OnlineSetupScreen(
+                          api: widget.api,
+                          me: _me,
+                          cfg: widget.cfg,
+                          onMeChanged: (m) {
+                            if (mounted) {
+                              setState(() => _me = m);
+                            }
+                          },
+                          onJoinMatch: _openOnlineMatch,
+                          onOpenLobby: () => _open(
+                              LobbyScreen(
+                                  api: widget.api,
+                                  me: _me,
+                                  cfg: widget.cfg,
+                                  onJoinMatch:
+                                      _openOnlineMatch,
+                                  onOpenProfile:
+                                      _openProfile)),
+                        ));
+                      }
+                    : null,
+              ),
+              SizedBox(height: 14),
+              PlayButton(
+                title: s('playOffline'),
+                sub: s('playOfflineSub'),
+                onlineVariant: false,
+                onPressed: () {
+                  GameAudio.click();
+                  _open(OfflineSetupScreen(
+                    api: widget.api,
+                    me: _me,
+                    cfg: widget.cfg,
+                    online: widget.online,
+                    onCoinsChanged: (c) {
+                      if (mounted) {
+                        setState(() =>
+                            _me = _me.copyWith(coins: c));
+                      }
+                    },
+                    onStartMatch: (me, len, level) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              _offlineMatchRoute(
+                                  me, len, level),
+                        ),
+                      ).then((_) => _refreshMe());
+                    },
+                  ));
+                },
+              ),
+            ],
+            ),
+          ),
+        ),
+        if (ann != null) ...[
+          SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.symmetric(
+                horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: Color(0x4D000000),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Text.rich(
+              TextSpan(children: [
+                TextSpan(
+                  text: ann.titleFa,
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: GameColors.gold),
+                ),
+                TextSpan(
+                    text: ' — ${ann.bodyFa}',
+                    style: TextStyle(
+                        color: Color(0xCCFFFFFF))),
+              ]),
+              style: TextStyle(fontSize: 12),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _floatingLogo() {
     final dpr = MediaQuery.of(context).devicePixelRatio;
-    // Responsive logo width: cap by window width (narrow/freeform
-    // windows) and by window height (short windows) instead of a
-    // fixed 270dp that overflowed small popup windows.
-    final mq = MediaQuery.sizeOf(context);
-    var logoW = mq.width * 0.72;
-    if (logoW > 270) logoW = 270;
-    final hCap = mq.height < 640 ? mq.height * 0.26 : mq.height * 0.45;
-    if (logoW > hCap) logoW = hCap;
+    final logoW = _logoWidth();
     return AnimatedBuilder(
       animation: _floatCtrl,
       builder: (context, child) {
