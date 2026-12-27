@@ -761,8 +761,15 @@ class _SearchingCardFlipState extends State<_SearchingCardFlip> {
   Timer? _timer;
   bool _started = false;
 
-  static const _w = 112.0;
-  static const _h = 160.0;
+  // Scales down on short windows instead of staying full-size
+  // and forcing the page to scroll (height-proportional sizing,
+  // same rule as the home hero block).
+  double get _w {
+    final wByH = MediaQuery.sizeOf(context).height * 0.16;
+    return wByH < 112.0 ? wByH : 112.0;
+  }
+
+  double get _h => _w * (160.0 / 112.0);
 
   Widget _back() {
     return SizedBox(

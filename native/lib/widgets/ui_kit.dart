@@ -549,13 +549,8 @@ class GradientGoldText extends StatelessWidget {
 class PlayLabel extends StatelessWidget {
   final String title;
   final String sub;
-  final double titleSize;
 
-  PlayLabel(
-      {super.key,
-      required this.title,
-      required this.sub,
-      this.titleSize = 27.2});
+  PlayLabel({super.key, required this.title, required this.sub});
 
   Widget _diamond() => Transform.rotate(
         angle: math.pi / 4,
@@ -578,7 +573,7 @@ class PlayLabel extends StatelessWidget {
             SizedBox(width: 10),
             _diamond(),
             SizedBox(width: 10),
-            GradientGoldText(title, fontSize: titleSize),
+            GradientGoldText(title, fontSize: 27.2),
             SizedBox(width: 10),
             _diamond(),
             SizedBox(width: 10),
@@ -606,9 +601,6 @@ class PlayButton extends StatefulWidget {
   final String sub;
   final bool onlineVariant;
   final VoidCallback? onPressed;
-  // Short/narrow windows: shorter button with a smaller title so
-  // logo + both buttons fit the home scroll viewport.
-  final bool compact;
 
   PlayButton({
     super.key,
@@ -616,7 +608,6 @@ class PlayButton extends StatefulWidget {
     required this.sub,
     required this.onlineVariant,
     required this.onPressed,
-    this.compact = false,
   });
 
   @override
@@ -641,9 +632,8 @@ class _PlayButtonState extends State<PlayButton> {
       // scales the label must GROW the button instead of being
       // sliced by the ClipRRect (device report: play-offline text
       // clipped mid-glyph on a phone with big fonts).
-      constraints: BoxConstraints(minHeight: widget.compact ? 64 : 84),
-      padding: EdgeInsets.symmetric(
-          vertical: widget.compact ? 10 : 14, horizontal: 12),
+      constraints: const BoxConstraints(minHeight: 84),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
@@ -700,10 +690,7 @@ class _PlayButtonState extends State<PlayButton> {
             ),
             SizedBox(
                 width: double.infinity,
-                child: PlayLabel(
-                    title: widget.title,
-                    sub: widget.sub,
-                    titleSize: widget.compact ? 21 : 27.2)),
+                child: PlayLabel(title: widget.title, sub: widget.sub)),
           ],
         ),
       ),
