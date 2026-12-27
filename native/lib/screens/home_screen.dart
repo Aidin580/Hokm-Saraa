@@ -290,6 +290,8 @@ class _HomeScreenState extends State<HomeScreen>
     // the scroll-area gaps so more of the column fits without
     // scrolling. Widths are handled per-widget (logo, buttons).
     final compact = MediaQuery.of(context).size.height < 640;
+    final btnCompact =
+        compact || MediaQuery.of(context).size.width < 340;
 
     return PopScope(
       canPop: false,
@@ -312,7 +314,7 @@ class _HomeScreenState extends State<HomeScreen>
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: 512),
                 child: Padding(
-                  padding: EdgeInsets.all(16),
+                  padding: EdgeInsets.all(compact ? 10 : 16),
                   child: Column(
                     children: [
                       _header(),
@@ -342,6 +344,7 @@ class _HomeScreenState extends State<HomeScreen>
                                         title: s('playOnline'),
                                         sub: s('playOnlineSub'),
                                         onlineVariant: true,
+                                        compact: btnCompact,
                                         onPressed: widget.online
                                             ? () {
                                                 GameAudio.click();
@@ -368,11 +371,12 @@ class _HomeScreenState extends State<HomeScreen>
                                               }
                                             : null,
                                       ),
-                                      SizedBox(height: 14),
+                                      SizedBox(height: compact ? 10 : 14),
                                       PlayButton(
                                         title: s('playOffline'),
                                         sub: s('playOfflineSub'),
                                         onlineVariant: false,
+                                        compact: btnCompact,
                                         onPressed: () {
                                           GameAudio.click();
                                           _open(OfflineSetupScreen(
@@ -468,7 +472,7 @@ class _HomeScreenState extends State<HomeScreen>
     final mq = MediaQuery.sizeOf(context);
     var logoW = mq.width * 0.72;
     if (logoW > 270) logoW = 270;
-    final hCap = mq.height * 0.45;
+    final hCap = mq.height < 640 ? mq.height * 0.26 : mq.height * 0.45;
     if (logoW > hCap) logoW = hCap;
     return AnimatedBuilder(
       animation: _floatCtrl,
@@ -507,7 +511,42 @@ class _HomeScreenState extends State<HomeScreen>
             .clamp(0, 100)
         : 100.0;
     final narrow = MediaQuery.sizeOf(context).width < 340;
-    final shortH = MediaQuery.sizeOf(context).height < 520;
+    final shortH = MediaQuery.sizeOf(context).height < 640;
+    // Icon buttons as locals so _header can lay them out as two
+    // columns (tall windows) or one row (short windows).
+    final giftBtn = CircleIconButton(
+      onPressed: widget.online ? _openDaily : null,
+      ping: _dailyAvail,
+      child: Text('🎁', style: TextStyle(fontSize: 20, height: 1)),
+    );
+    final adBtn = RewardedAdButton(
+      api: widget.api,
+      placement: 'home',
+      cfg: widget.cfg,
+      compact: true,
+      onRewarded: _refreshMe,
+    );
+    final bellBtn = CircleIconButton(
+      onPressed: () => _open(NotificationsScreen(
+        api: widget.api,
+        onJoinLobby: _joinLobbyById,
+        onOpenProfile: _openProfile,
+      )),
+      badge: _unread,
+      child: Text('🔔', style: TextStyle(fontSize: 20, height: 1)),
+    );
+    final gearBtn = CircleIconButton(
+      onPressed: () => _open(SettingsScreen(
+        api: widget.api,
+        me: _me,
+        online: widget.online,
+        onMeChanged: (m) {
+          if (mounted) setState(() => _me = m);
+        },
+        onLoggedOut: _handleLoggedOut,
+      )),
+      child: Text('⚙️', style: TextStyle(fontSize: 20, height: 1)),
+    );
     return Column(
       children: [
         Row(
@@ -639,62 +678,47 @@ class _HomeScreenState extends State<HomeScreen>
             ),
           ],
         ),
-        SizedBox(height: 12),
-        Row(
-          children: [
-            // gift + ad column (under avatar side): same 44px
-            // CircleIconButton size as the bell/gear column (no fixed
-            // width forcing them into wide pills).
-            Column(
-              children: [
-                CircleIconButton(
-                  onPressed: widget.online ? _openDaily : null,
-                  ping: _dailyAvail,
-                  child: Text('🎁',
-                      style: TextStyle(fontSize: 20, height: 1)),
-                ),
-                SizedBox(height: 8),
-                RewardedAdButton(
-                  api: widget.api,
-                  placement: 'home',
-                  cfg: widget.cfg,
-                  compact: true,
-                  onRewarded: _refreshMe,
-                ),
-              ],
-            ),
-            Spacer(),
-            // bell + gear column (end side)
-            Column(
-              children: [
-                CircleIconButton(
-                  onPressed: () => _open(NotificationsScreen(
-                    api: widget.api,
-                    onJoinLobby: _joinLobbyById,
-                    onOpenProfile: _openProfile,
-                  )),
-                  badge: _unread,
-                  child: Text('🔔',
-                      style: TextStyle(fontSize: 20, height: 1)),
-                ),
-                SizedBox(height: 8),
-                CircleIconButton(
-                  onPressed: () => _open(SettingsScreen(
-                    api: widget.api,
-                    me: _me,
-                    online: widget.online,
-                    onMeChanged: (m) {
-                      if (mounted) setState(() => _me = m);
-                    },
-                    onLoggedOut: _handleLoggedOut,
-                  )),
-                  child: Text('⚙️',
-                      style: TextStyle(fontSize: 20, height: 1)),
-                ),
-              ],
-            ),
-          ],
-        ),
+        SizedBox(height: shortH ? 8 : 12),
+        if (shortH)
+          // Short windows: one row of icon buttons instead of two
+          // stacked columns — saves ~52dp of fixed header height
+          // so the scroll viewport keeps usable room (device
+          // report: in freeform popups nothing shrank and the
+          // play buttons were cut mid-scroll).
+          Row(
+            children: [
+              giftBtn,
+              SizedBox(width: 8),
+              adBtn,
+              Spacer(),
+              bellBtn,
+              SizedBox(width: 8),
+              gearBtn,
+            ],
+          )
+        else
+          Row(
+            children: [
+              // gift + ad column (under avatar side): same 44px
+              // CircleIconButton size as the bell/gear column.
+              Column(
+                children: [
+                  giftBtn,
+                  SizedBox(height: 8),
+                  adBtn,
+                ],
+              ),
+              Spacer(),
+              // bell + gear column (end side)
+              Column(
+                children: [
+                  bellBtn,
+                  SizedBox(height: 8),
+                  gearBtn,
+                ],
+              ),
+            ],
+          ),
       ],
     );
   }
@@ -765,7 +789,7 @@ class _HomeScreenState extends State<HomeScreen>
     // Stack's bounds it would paint (Clip.none) but never receive taps.
     // Short windows (freeform popups) get a compressed band so the
     // fixed header + nav never starve the scroll area to zero.
-    final navH = MediaQuery.sizeOf(context).height < 520 ? 118.0 : 168.0;
+    final navH = MediaQuery.sizeOf(context).height < 640 ? 118.0 : 168.0;
     return SizedBox(
       height: navH,
       child: Stack(

@@ -510,36 +510,6 @@ class _GameButtonState extends State<GameButton> {
 // Home play buttons (web .btn-play + .play-title + PlayLabel)
 // ---------------------------------------------------------------------------
 
-class _LatticePainter extends CustomPainter {
-  const _LatticePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stroke = Paint()
-      ..color = Color(0xFFECBF62).withAlpha(43) // .17
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final dot = Paint()..color = Color(0xFFECBF62).withAlpha(56); // .22
-    const cell = 28.0;
-    for (var x = -cell; x < size.width + cell; x += cell) {
-      for (var y = -cell; y < size.height + cell; y += cell) {
-        final cx = x + cell / 2, cy = y + cell / 2;
-        final path = Path()
-          ..moveTo(cx, y + 2)
-          ..lineTo(x + cell - 2, cy)
-          ..lineTo(cx, y + cell - 2)
-          ..lineTo(x + 2, cy)
-          ..close();
-        canvas.drawPath(path, stroke);
-        canvas.drawCircle(Offset(cx, cy), 1.6, dot);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter old) => false;
-}
-
 class GradientGoldText extends StatelessWidget {
   final String text;
   final double fontSize;
@@ -579,8 +549,13 @@ class GradientGoldText extends StatelessWidget {
 class PlayLabel extends StatelessWidget {
   final String title;
   final String sub;
+  final double titleSize;
 
-  PlayLabel({super.key, required this.title, required this.sub});
+  PlayLabel(
+      {super.key,
+      required this.title,
+      required this.sub,
+      this.titleSize = 27.2});
 
   Widget _diamond() => Transform.rotate(
         angle: math.pi / 4,
@@ -603,7 +578,7 @@ class PlayLabel extends StatelessWidget {
             SizedBox(width: 10),
             _diamond(),
             SizedBox(width: 10),
-            GradientGoldText(title, fontSize: 27.2),
+            GradientGoldText(title, fontSize: titleSize),
             SizedBox(width: 10),
             _diamond(),
             SizedBox(width: 10),
@@ -631,6 +606,9 @@ class PlayButton extends StatefulWidget {
   final String sub;
   final bool onlineVariant;
   final VoidCallback? onPressed;
+  // Short/narrow windows: shorter button with a smaller title so
+  // logo + both buttons fit the home scroll viewport.
+  final bool compact;
 
   PlayButton({
     super.key,
@@ -638,6 +616,7 @@ class PlayButton extends StatefulWidget {
     required this.sub,
     required this.onlineVariant,
     required this.onPressed,
+    this.compact = false,
   });
 
   @override
@@ -662,8 +641,9 @@ class _PlayButtonState extends State<PlayButton> {
       // scales the label must GROW the button instead of being
       // sliced by the ClipRRect (device report: play-offline text
       // clipped mid-glyph on a phone with big fonts).
-      constraints: const BoxConstraints(minHeight: 84),
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+      constraints: BoxConstraints(minHeight: widget.compact ? 64 : 84),
+      padding: EdgeInsets.symmetric(
+          vertical: widget.compact ? 10 : 14, horizontal: 12),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
@@ -689,27 +669,10 @@ class _PlayButtonState extends State<PlayButton> {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            // Decoration layers are Positioned.fill, NOT sizing
-            // children: as plain Stack children their size under
-            // the scroll view's unbounded height constraints was
-            // unreliable (freeform popup: button collapsed to a
-            // sliver with its gold rings misplaced — device report).
-            // The label below is now the Stack's only sizer.
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment(0, -1.35),
-                    radius: 1.5,
-                    colors: [Color(0x4DFFD68C), Color(0x00FFD68C)],
-                    stops: [0, 0.58],
-                  ),
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: CustomPaint(painter: _LatticePainter()),
-            ),
+            // No sheen/lattice layers: invisible in vc106,
+            // they read as a noisy diamond pattern when painted
+            // full-size (device report on vc108). Rings + label
+            // only, exactly the vc106 look.
             // inset rings: 0 0 0 4px rgba(0,0,0,.2), 0 0 0 5px rgba(236,191,98,.38)
             Positioned.fill(
               child: Padding(
@@ -737,7 +700,10 @@ class _PlayButtonState extends State<PlayButton> {
             ),
             SizedBox(
                 width: double.infinity,
-                child: PlayLabel(title: widget.title, sub: widget.sub)),
+                child: PlayLabel(
+                    title: widget.title,
+                    sub: widget.sub,
+                    titleSize: widget.compact ? 21 : 27.2)),
           ],
         ),
       ),
