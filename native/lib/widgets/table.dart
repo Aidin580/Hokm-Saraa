@@ -303,16 +303,35 @@ class _TableViewState extends State<TableView> {
       final fresh = ch.where((c) => c.id > _lastChatId!).toList();
       if (fresh.isNotEmpty) {
         _lastChatId = fresh.last.id;
-        final add = fresh
-            .where((c) => !_bubbles.any((b) =>
-                b.seat == c.seat &&
-                b.text == (quickChatText(c.code) ?? '')))
-            .map((c) => _Bubble(
-                c.id,
-                c.seat,
-                quickChatText(c.code) ?? ''))
+        // The server copy REPLACES a matching optimistic echo
+        // (negative id, same seat+text): the echo gave instant
+        // feedback, the server bubble carries the real timer.
+        // A fresh copy is skipped only when a real (positive-id)
+        // bubble with the same seat+text is already showing
+        // (the same phrase sent twice in a row).
+        final kept = _bubbles
+            .where((b) =>
+                b.id >= 0 ||
+                !fresh.any((c) =>
+                    c.seat == b.seat &&
+                    b.text == quickChatText(c.code)))
             .toList();
-        setState(() => _bubbles = [..._bubbles, ...add]);
+        final add = <_Bubble>[];
+        for (final c in fresh) {
+          final text = quickChatText(c.code);
+          // Same seat+text already showing (kept bubble or an
+          // earlier fresh copy in this batch — e.g. a transport
+          // duplicate after an HTTP timeout): show it once.
+          if (kept.any((b) =>
+              b.id > 0 && b.seat == c.seat && b.text == text)) {
+            continue;
+          }
+          if (add.any((b) => b.seat == c.seat && b.text == text)) {
+            continue;
+          }
+          add.add(_Bubble(c.id, c.seat, text));
+        }
+        setState(() => _bubbles = [...kept, ...add]);
         final ids = add.map((a) => a.id).toSet();
         Timer(Duration(milliseconds: 3300), () {
           if (mounted) {
@@ -834,10 +853,15 @@ class _TableViewState extends State<TableView> {
                           // didUpdateWidget by seat+text) follows.
                           final echoId =
                               -DateTime.now().millisecondsSinceEpoch;
+                          final echoText = quickChatText(q.$1);
                           setState(() => _bubbles = [
-                                ..._bubbles,
-                                _Bubble(echoId, widget.you,
-                                    quickChatText(q.$1))
+                                // Re-sending the same phrase replaces
+                                // its earlier echo instead of stacking.
+                                ..._bubbles.where((b) => !(
+                                    b.id < 0 &&
+                                    b.seat == widget.you &&
+                                    b.text == echoText)),
+                                _Bubble(echoId, widget.you, echoText)
                               ]);
                           Timer(Duration(milliseconds: 3300), () {
                             if (mounted) {
