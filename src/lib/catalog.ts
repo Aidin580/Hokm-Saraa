@@ -110,7 +110,7 @@ export const QUICK_CHAT = [
   { id: "q1", fa: "آفرین! 👏", en: "Well played! 👏" },
   { id: "q2", fa: "بازی خوبی بود", en: "Good game" },
   { id: "q3", fa: "عجله نکن 😅", en: "Take your time 😅" },
-  { id: "q4", fa: "حکم رو خوب انتخاب کردی", en: "Nice trump choice" },
+  { id: "q4", fa: "حکم خوبی بود", en: "Nice trump choice" },
   { id: "q5", fa: "شانس آوردی 😎", en: "Lucky one 😎" },
   { id: "q6", fa: "ببخشید 🙏", en: "Sorry 🙏" },
   { id: "q7", fa: "😂", en: "😂" },
