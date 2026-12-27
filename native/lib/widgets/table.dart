@@ -306,33 +306,20 @@ class _TableViewState extends State<TableView> {
       final fresh = ch.where((c) => c.id > _lastChatId!).toList();
       if (fresh.isNotEmpty) {
         _lastChatId = fresh.last.id;
-        // The server copy REPLACES a matching optimistic echo
-        // (negative id, same seat+text): the echo gave instant
-        // feedback, the server bubble carries the real timer.
-        // A fresh copy is skipped only when a real (positive-id)
-        // bubble with the same seat+text is already showing
-        // (the same phrase sent twice in a row).
+        // One bubble per seat: a fresh server message REPLACES
+        // whatever that seat currently shows (our optimistic echo
+        // or an older phrase). The pill is keyed by text in
+        // _SeatView, so re-sending the SAME phrase refreshes the
+        // bubble without replaying its enter animation (device
+        // report: repeated taps double-fired the animation).
         final kept = _bubbles
-            .where((b) =>
-                b.id >= 0 ||
-                !fresh.any((c) =>
-                    c.seat == b.seat &&
-                    b.text == quickChatText(c.code)))
+            .where((b) => !fresh.any((c) => c.seat == b.seat))
             .toList();
         final add = <_Bubble>[];
         for (final c in fresh) {
-          final text = quickChatText(c.code);
-          // Same seat+text already showing (kept bubble or an
-          // earlier fresh copy in this batch — e.g. a transport
-          // duplicate after an HTTP timeout): show it once.
-          if (kept.any((b) =>
-              b.id > 0 && b.seat == c.seat && b.text == text)) {
-            continue;
-          }
-          if (add.any((b) => b.seat == c.seat && b.text == text)) {
-            continue;
-          }
-          add.add(_Bubble(c.id, c.seat, text));
+          // Last message per seat in this batch wins.
+          add.removeWhere((b) => b.seat == c.seat);
+          add.add(_Bubble(c.id, c.seat, quickChatText(c.code)));
         }
         setState(() => _bubbles = [...kept, ...add]);
         final ids = add.map((a) => a.id).toSet();
@@ -871,15 +858,15 @@ class _TableViewState extends State<TableView> {
                   final echoId =
                       -DateTime.now().millisecondsSinceEpoch;
                   final echoText = quickChatText(q.$1);
-                  setState(() => _bubbles = [
-                        // Re-sending the same phrase replaces
-                        // its earlier echo instead of stacking.
-                        ..._bubbles.where((b) => !(
-                            b.id < 0 &&
-                            b.seat == widget.you &&
-                            b.text == echoText)),
-                        _Bubble(echoId, widget.you, echoText)
-                      ]);
+                          setState(() => _bubbles = [
+                                // One bubble per seat: our new phrase
+                                // replaces our previous bubble (echo
+                                // or older server copy) instead of
+                                // stacking a second animation.
+                                ..._bubbles
+                                    .where((b) => b.seat != widget.you),
+                                _Bubble(echoId, widget.you, echoText)
+                              ]);
                   Timer(Duration(milliseconds: 3300), () {
                     if (mounted) {
                       setState(() => _bubbles = _bubbles
@@ -1126,6 +1113,9 @@ class _TableViewState extends State<TableView> {
       final oppPileMaxH = math.max(48.0, (fh - 96) - oppPileTop);
       return Stack(
         key: _feltKey,
+        // Bubbles/crowns overflow the felt edges by design (the top
+        // seat's bubble sits above the felt) — never clip them.
+        clipBehavior: Clip.none,
         children: [
           // felt surface + wooden rim
           Positioned.fill(
@@ -1584,14 +1574,18 @@ class _SeatView extends StatelessWidget {
             children: [
               avatarBtn,
               if (bubble != null)
+                // Wide centered band (wider than the avatar): the
+                // pill sizes to its text and stays centered on the
+                // avatar's center line, above the profile. Keyed by
+                // text so a same-phrase refresh doesn't replay the
+                // enter animation.
                 PositionedDirectional(
-                  top: -36,
-                  start: 0,
-                  end: 0,
+                  top: -size * 0.78,
+                  start: -size * 1.3,
+                  end: -size * 1.3,
                   child: Center(
                         child: _BubblePill(
-                            key: ValueKey(bubbleId ?? 0),
-                            text: bubble!)),
+                            key: ValueKey(bubble), text: bubble!)),
                 ),
               if (isHakem)
                 PositionedDirectional(
@@ -1708,6 +1702,7 @@ class _BubblePill extends StatelessWidget {
         );
       },
       child: Container(
+        constraints: const BoxConstraints(maxWidth: 300),
         padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -1716,7 +1711,11 @@ class _BubblePill extends StatelessWidget {
             BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 4)),
           ],
         ),
+        // Single line: the pill grows with its text (up to the
+        // centered band in _SeatView) instead of wrapping narrow.
         child: Text(text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
                 fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1B2B22))),
       ),
