@@ -677,6 +677,42 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     await _load();
   }
 
+  /// Quick chat gets its OWN send path and never shares the play
+  /// lock: routing it through [_act] silently dropped every chat
+  /// tap inside the post-play lock window (up to 5s), and a chat
+  /// sent into a half-open socket vanished with no retry (only
+  /// tek actions resend). HTTP-first rides the provably-live
+  /// transport (the 1s poll uses it); the socket is the fallback.
+  /// The server rate-limits chat to one per 1.5s per seat, so a
+  /// single send can never double-deliver.
+  Future<void> _sendChat(String code) async {
+    if (_dead || _leaving) return;
+    try {
+      await widget.api.matchAction(widget.matchId, {
+        'type': 'chat',
+        'code': code,
+        'actionId': _actionId(),
+      });
+      // Pull the fresh view now so the server bubble lands (and
+      // replaces the optimistic echo) without waiting a poll tick.
+      if (mounted) unawaited(_load());
+    } catch (_) {
+      // HTTP unreachable: fall back to the realtime socket.
+      if (_wsLive && _ws != null) {
+        try {
+          final aid = _actionId();
+          _ws!.sink.add(jsonEncode({
+            'type': 'action',
+            'actionId': aid,
+            'body': {'type': 'chat', 'code': code, 'actionId': aid},
+          }));
+        } catch (_) {
+          _wsGone();
+        }
+      }
+    }
+  }
+
   /// One automatic resend for a tek-family action whose send
   /// vanished into a half-open socket (the safety timer above
   /// fires only on total silence, then resyncs). The resynced
@@ -941,7 +977,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
                     if (pid != null) widget.onProfile?.call(pid);
                   },
                   onMenu: _menu,
-                  onChat: (code) => _act({'type': 'chat', 'code': code}),
+                  onChat: (code) => _sendChat(code),
                   onResume: () => _act({'type': 'resume'}),
                 ),
                 ),
