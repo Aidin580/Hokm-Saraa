@@ -152,11 +152,14 @@ class _SuitPainter extends CustomPainter {
 }
 
 /// Trump tile icon in the top bar (SuitIcon 26; '?' when none).
-Widget trumpTileIcon(Suit? trump) {
+Widget trumpTileIcon(Suit? trump, [BuildContext? context]) {
   if (trump == null) {
     return Text(s('ui_qmark'),
         style: TextStyle(
-            fontSize: 22,
+            fontSize: context == null
+                ? 22
+                : (MediaQuery.sizeOf(context).width * 0.056)
+                    .clamp(18.0, 22.0),
             fontWeight: FontWeight.w800,
             color: Color(0xFF111111)));
   }

@@ -485,7 +485,9 @@ class _HomeScreenState extends State<HomeScreen>
                     style: TextStyle(
                         color: Color(0xCCFFFFFF))),
               ]),
-              style: TextStyle(fontSize: 12),
+              style: TextStyle(
+                  fontSize: (MediaQuery.sizeOf(context).width * 0.031)
+                      .clamp(10.5, 12.0)),
             ),
           ),
         ],
@@ -616,7 +618,8 @@ class _HomeScreenState extends State<HomeScreen>
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                    fontSize: 14,
+                                    fontSize: (mq.width * 0.036)
+                                        .clamp(12.0, 14.0),
                                     fontWeight: FontWeight.w800,
                                     color: GameColors.textMain)),
                           ),
@@ -650,7 +653,8 @@ class _HomeScreenState extends State<HomeScreen>
                           SizedBox(width: 6),
                           Text(sf('players_online', [faNum(_onlineCount!)]),
                               style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: (mq.width * 0.028)
+                                      .clamp(9.5, 11.0),
                                   fontWeight: FontWeight.w500,
                                   color: Color(0x8CFFFFFF))),
                         ],
@@ -669,7 +673,8 @@ class _HomeScreenState extends State<HomeScreen>
                           ),
                           child: Text(sf('level_n', [faNum(_me.level)]),
                               style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: (mq.width * 0.031)
+                                      .clamp(10.5, 12.0),
                                   fontWeight: FontWeight.bold,
                                   color: GameColors.gold)),
                         ),
@@ -734,6 +739,10 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Widget _activeMatchBanner(int matchId) {
+    // Continuous sizes tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final dotS = (sheetW * 0.026).clamp(8.0, 10.0);
+    final labF = (sheetW * 0.036).clamp(12.0, 14.0);
     return GestureDetector(
       onTap: () => _openOnlineMatch(matchId),
       child: Container(
@@ -743,8 +752,8 @@ class _HomeScreenState extends State<HomeScreen>
         child: Row(
           children: [
             Container(
-              width: 10,
-              height: 10,
+              width: dotS,
+              height: dotS,
               decoration: BoxDecoration(
                 color: Color(0xFF5FE39B),
                 shape: BoxShape.circle,
@@ -753,13 +762,14 @@ class _HomeScreenState extends State<HomeScreen>
             SizedBox(width: 8),
             Expanded(
               child: Text(s('activeMatch'),
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                  style: TextStyle(
+                      fontSize: labF, fontWeight: FontWeight.bold)),
             ),
             GameButton.gold(
               onPressed: () => _openOnlineMatch(matchId),
               padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               minHeight: 0,
-              fontSize: 14,
+              fontSize: labF,
               child: Text(s('rejoin')),
             ),
           ],
@@ -941,7 +951,7 @@ class _TabButtonState extends State<_TabButton> {
           SizedBox(height: 5),
           Text(widget.label,
               style: TextStyle(
-                  fontSize: 12,
+                  fontSize: (widget.medallion * 0.3).clamp(10.0, 12.0),
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.2,
                   color: Color(0xFFF9E6B4),

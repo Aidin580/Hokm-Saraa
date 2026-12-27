@@ -354,7 +354,7 @@ class GameButton extends StatefulWidget {
   final GameBtnVariant variant;
   final EdgeInsetsGeometry padding;
   final double minHeight;
-  final double fontSize;
+  final double? fontSize;
   final bool expand;
 
   GameButton({
@@ -364,7 +364,7 @@ class GameButton extends StatefulWidget {
     this.variant = GameBtnVariant.gold,
     this.padding = const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
     this.minHeight = 48,
-    this.fontSize = 16,
+    this.fontSize,
     this.expand = false,
   });
 
@@ -375,7 +375,7 @@ class GameButton extends StatefulWidget {
     EdgeInsetsGeometry padding =
         const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
     double minHeight = 48,
-    double fontSize = 16,
+    double? fontSize,
     bool expand = false,
   }) =>
       GameButton(
@@ -395,7 +395,7 @@ class GameButton extends StatefulWidget {
     EdgeInsetsGeometry padding =
         const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
     double minHeight = 48,
-    double fontSize = 16,
+    double? fontSize,
     bool expand = false,
   }) =>
       GameButton(
@@ -415,7 +415,7 @@ class GameButton extends StatefulWidget {
     EdgeInsetsGeometry padding =
         const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
     double minHeight = 48,
-    double fontSize = 16,
+    double? fontSize,
     bool expand = false,
   }) =>
       GameButton(
@@ -435,7 +435,7 @@ class GameButton extends StatefulWidget {
     EdgeInsetsGeometry padding =
         const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
     double minHeight = 48,
-    double fontSize = 16,
+    double? fontSize,
     bool expand = false,
   }) =>
       GameButton(
@@ -466,16 +466,24 @@ class _GameButtonState extends State<GameButton> {
         ? (widget.variant == GameBtnVariant.gold ? 0.99 : 0.96)
         : 1.0;
 
+    // Min-height scales down with narrow windows (floored at 75%
+    // so targets stay usable): buttons shrink instead of forcing
+    // fixed-height stacks to overflow.
+    final mhScale =
+        (MediaQuery.sizeOf(context).width / 390).clamp(0.75, 1.0);
+    // Label size scales continuously too (390px baseline).
+    final fs = widget.fontSize ??
+        (MediaQuery.sizeOf(context).width * 0.041).clamp(13.0, 16.0);
     Widget content = AnimatedContainer(
       duration: Duration(milliseconds: 120),
-      constraints: BoxConstraints(minHeight: widget.minHeight),
+      constraints: BoxConstraints(minHeight: widget.minHeight * mhScale),
       padding: widget.padding,
       alignment: Alignment.center,
       decoration: deco,
       child: DefaultTextStyle.merge(
         style: TextStyle(
           color: fg,
-          fontSize: widget.fontSize,
+          fontSize: fs,
           fontWeight: FontWeight.w700,
           fontFamily: 'Vazirmatn',
         ),
@@ -588,14 +596,19 @@ class PlayLabel extends StatelessWidget {
 
   PlayLabel({super.key, required this.title, required this.sub});
 
-  Widget _diamond() => Transform.rotate(
+  Widget _diamond(double d) => Transform.rotate(
         angle: math.pi / 4,
-        child: Container(width: 6, height: 6, color: GameColors.gold),
+        child: Container(width: d, height: d, color: GameColors.gold),
       );
 
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    // Continuous sizes tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final ruleW = (sheetW * 0.041).clamp(10.0, 16.0);
+    final titleF = (sheetW * 0.07).clamp(19.0, 27.2);
+    final subF = (sheetW * 0.028).clamp(9.5, 11.0);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -603,18 +616,18 @@ class PlayLabel extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-                width: 16,
+                width: ruleW,
                 height: 1,
                 color: GameColors.gold.withAlpha(153)), // gold/60
             SizedBox(width: 10),
-            _diamond(),
+            _diamond(ruleW * 0.375),
             SizedBox(width: 10),
-            GradientGoldText(title, fontSize: 27.2),
+            GradientGoldText(title, fontSize: titleF),
             SizedBox(width: 10),
-            _diamond(),
+            _diamond(ruleW * 0.375),
             SizedBox(width: 10),
             Container(
-                width: 16,
+                width: ruleW,
                 height: 1,
                 color: GameColors.gold.withAlpha(153)),
           ],
@@ -622,7 +635,7 @@ class PlayLabel extends StatelessWidget {
         SizedBox(height: 6),
         Text(sub,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: subF,
               fontWeight: FontWeight.w500,
               letterSpacing: 0.275,
               color: Color(0xBFEBE9FF),
@@ -668,7 +681,9 @@ class _PlayButtonState extends State<PlayButton> {
       // scales the label must GROW the button instead of being
       // sliced by the ClipRRect (device report: play-offline text
       // clipped mid-glyph on a phone with big fonts).
-      constraints: const BoxConstraints(minHeight: 84),
+      constraints: BoxConstraints(
+          minHeight: 84 *
+              (MediaQuery.sizeOf(context).width / 390).clamp(0.75, 1.0)),
       // NO padding on this decorated container: padding shrinks
       // the ClipRRect/Stack to the content box, so the lattice
       // background stopped at the padding edge and plain bands
@@ -798,15 +813,19 @@ String suitGlyph(Suit s) => switch (s) {
     };
 
 class Coin extends StatelessWidget {
-  final double size;
-  Coin({super.key, this.size = 16});
+  final double? size;
+  Coin({super.key, this.size});
 
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    // Default size scales continuously with the window width
+    // (390px baseline); explicit sizes stay caller-controlled.
+    final sz = size ??
+        (MediaQuery.sizeOf(context).width * 0.041).clamp(13.0, 16.0);
     return Container(
-      width: size,
-      height: size,
+      width: sz,
+      height: sz,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
@@ -820,7 +839,7 @@ class Coin extends StatelessWidget {
       ),
       child: Text('♠',
           style: TextStyle(
-              fontSize: size * 0.62, height: 1, color: Color(0xFF6B4600))),
+              fontSize: sz * 0.62, height: 1, color: Color(0xFF6B4600))),
     );
   }
 }
@@ -858,33 +877,39 @@ class GameChip extends StatelessWidget {
 /// Coins pill (web header chip): Coin + amount, gold bold.
 class CoinsChip extends StatelessWidget {
   final int coins;
-  final double coinSize;
-  final double fontSize;
+  // Null = fraction-of-window defaults (continuous shrink).
+  final double? coinSize;
+  final double? fontSize;
   final FontWeight fontWeight;
-  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry? padding;
 
   CoinsChip({
     super.key,
     required this.coins,
-    this.coinSize = 16,
-    this.fontSize = 14,
+    this.coinSize,
+    this.fontSize,
     this.fontWeight = FontWeight.w800,
-    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    this.padding,
   });
 
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    final w = MediaQuery.sizeOf(context).width;
+    final cs = coinSize ?? (w * 0.041).clamp(13.0, 16.0);
+    final fs = fontSize ?? (w * 0.036).clamp(12.0, 14.0);
     return GameChip(
-      padding: padding,
+      padding: padding ??
+          EdgeInsets.symmetric(
+              horizontal: (w * 0.026).clamp(8.0, 10.0), vertical: 4),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Coin(size: coinSize),
+          Coin(size: cs),
           SizedBox(width: 4),
           Text(faNum(coins),
               style: TextStyle(
-                  fontSize: fontSize,
+                  fontSize: fs,
                   fontWeight: fontWeight,
                   color: GameColors.gold)),
         ],
@@ -902,7 +927,7 @@ class CircleIconButton extends StatelessWidget {
   // Icon box size (default 44 = original design). Callers in
   // width-constrained layouts pass a fraction of the available
   // width so the button shrinks smoothly (no breakpoints).
-  final double size;
+  final double? size;
 
   CircleIconButton({
     super.key,
@@ -910,20 +935,22 @@ class CircleIconButton extends StatelessWidget {
     required this.onPressed,
     this.badge,
     this.ping = false,
-    this.size = 44,
+    this.size,
   });
 
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    final sz = size ??
+        (MediaQuery.sizeOf(context).width * 0.113).clamp(36.0, 44.0);
     return GameButton.ghost(
       onPressed: onPressed,
       padding: EdgeInsets.zero,
       minHeight: 0,
-      fontSize: 20,
+      fontSize: sz * 0.45,
       child: SizedBox(
-        width: size,
-        height: size,
+        width: sz,
+        height: sz,
         child: Stack(
           clipBehavior: Clip.none,
           alignment: Alignment.center,
@@ -934,8 +961,8 @@ class CircleIconButton extends StatelessWidget {
                 top: -2,
                 end: -2,
                 child: Container(
-                  width: 12,
-                  height: 12,
+                  width: sz * 0.27,
+                  height: sz * 0.27,
                   decoration: BoxDecoration(
                       color: GameColors.danger, shape: BoxShape.circle),
                 ),
@@ -945,8 +972,9 @@ class CircleIconButton extends StatelessWidget {
                 top: -4,
                 end: -4,
                 child: Container(
-                  constraints: BoxConstraints(minWidth: 20),
-                  height: 20,
+                  constraints:
+                      BoxConstraints(minWidth: sz * 0.45),
+                  height: sz * 0.45,
                   padding: EdgeInsets.symmetric(horizontal: 4),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
@@ -955,7 +983,7 @@ class CircleIconButton extends StatelessWidget {
                   ),
                   child: Text(faNum(badge!),
                       style: TextStyle(
-                          fontSize: 10,
+                          fontSize: sz * 0.23,
                           fontWeight: FontWeight.w900,
                           color: Colors.white)),
                 ),
@@ -989,44 +1017,56 @@ class Segmented<T> extends StatelessWidget {
         color: Color(0x4D000000),
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
-        children: [
-          for (final (v, label) in options)
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  GameAudio.click();
-                  onChange(v);
-                },
-                child: Container(
-                  padding:
-                      EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: v == value ? GameColors.gold : null,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: v == value
-                        ? [
-                            BoxShadow(
-                                color: Color(0x1A000000),
-                                blurRadius: 3,
-                                offset: Offset(0, 1)),
-                          ]
-                        : null,
+      // Segment font/padding derive from the actual segment width
+      // (continuous fractions — segments shrink in narrow windows
+      // instead of squeezing their labels).
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final segW = (constraints.maxWidth - 8) / options.length;
+          final fs = (segW * 0.145).clamp(11.0, 14.0);
+          final pv = (segW * 0.075).clamp(6.0, 8.0);
+          return Row(
+            children: [
+              for (final (v, label) in options)
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      GameAudio.click();
+                      onChange(v);
+                    },
+                    child: Container(
+                      padding:
+                          EdgeInsets.symmetric(horizontal: 8, vertical: pv),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: v == value ? GameColors.gold : null,
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: v == value
+                            ? [
+                                BoxShadow(
+                                    color: Color(0x1A000000),
+                                    blurRadius: 3,
+                                    offset: Offset(0, 1)),
+                              ]
+                            : null,
+                      ),
+                      child: Text(label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: fs,
+                            fontWeight: FontWeight.w700,
+                            color: v == value
+                                ? Color(0xFF2A1D00)
+                                : Color(0xCCFFFFFF),
+                          )),
+                    ),
                   ),
-                  child: Text(label,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: v == value
-                            ? Color(0xFF2A1D00)
-                            : Color(0xCCFFFFFF),
-                      )),
                 ),
-              ),
-            ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -1069,6 +1109,9 @@ class _BackButtonState extends State<BackButton> {
     LangScope.of(context);
     // Chevron points toward the corner the button sits in: in fa the
     // header is RTL (button at the top-right corner) so the arrow
+    // Continuous box tied to the window width (390px baseline).
+    final boxS = (MediaQuery.sizeOf(context).width * 0.113)
+        .clamp(36.0, 44.0);
     // must point right, toward that corner; in en (top-left) it
     // points left. Picked explicitly from the UI language (rather
     // than mirroring a left chevron) so it always renders correct.
@@ -1084,8 +1127,8 @@ class _BackButtonState extends State<BackButton> {
       },
       child: AnimatedContainer(
         duration: Duration(milliseconds: 120),
-        width: 44,
-        height: 44,
+        width: boxS,
+        height: boxS,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -1118,7 +1161,7 @@ class _BackButtonState extends State<BackButton> {
           child: Directionality(
             textDirection: TextDirection.ltr,
             child: Icon(rtl ? Icons.chevron_right : Icons.chevron_left,
-                size: 22, color: Color(0xFFF2D48A)),
+                size: boxS * 0.5, color: Color(0xFFF2D48A)),
           ),
         ),
       ),
@@ -1142,9 +1185,12 @@ class ToggleSwitch extends StatelessWidget {
         GameAudio.click();
         onChanged(!value);
       },
-      child: Container(
-        width: 48,
-        height: 28,
+      child: Builder(builder: (ctx) {
+        // Continuous track/knob tied to the window width (390px).
+        final k = (MediaQuery.sizeOf(ctx).width / 390).clamp(0.85, 1.0);
+        return Container(
+        width: 48 * k,
+        height: 28 * k,
         decoration: BoxDecoration(
           color: value ? Color(0xFF2F9A68) : Color(0x33FFFFFF),
           borderRadius: BorderRadius.circular(999),
@@ -1153,11 +1199,11 @@ class ToggleSwitch extends StatelessWidget {
           children: [
             AnimatedPositionedDirectional(
               duration: Duration(milliseconds: 150),
-              top: 2,
-              start: value ? 22 : 2,
+              top: 2 * k,
+              start: value ? 22 * k : 2 * k,
               child: Container(
-                width: 24,
-                height: 24,
+                width: 24 * k,
+                height: 24 * k,
                 decoration: BoxDecoration(
                   color: Colors.white,
                   shape: BoxShape.circle,
@@ -1171,25 +1217,27 @@ class ToggleSwitch extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
+        ));
+      }),
     );
   }
 }
 
 /// Web Spinner (32px gold arc on white/20 track).
 class GameSpinner extends StatelessWidget {
-  final double size;
-  const GameSpinner({super.key, this.size = 32});
+  final double? size;
+  const GameSpinner({super.key, this.size});
 
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    final sz = size ??
+        (MediaQuery.sizeOf(context).width * 0.082).clamp(24.0, 32.0);
     return SizedBox(
-      width: size,
-      height: size,
+      width: sz,
+      height: sz,
       child: CircularProgressIndicator(
-        strokeWidth: math.max(2.5, size * 0.125),
+        strokeWidth: math.max(2.5, sz * 0.125),
         color: GameColors.gold,
         backgroundColor: Color(0x33FFFFFF),
       ),
@@ -1222,20 +1270,26 @@ class ScreenScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    // Insets/title scale continuously with the window (clamped
+    // fractions, no breakpoints) so every scaffold header shrinks
+    // smoothly in narrow/short windows.
+    final mq = MediaQuery.sizeOf(context);
+    final padH = (mq.width * 0.042).clamp(10.0, 16.0);
+    final padTop = (mq.height * 0.02).clamp(10.0, 16.0);
     final header = Padding(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+      padding: EdgeInsets.fromLTRB(padH, padTop, padH, 8),
       child: Row(
         children: [
           if (onBack != null) ...[
             BackButton(onPressed: onBack!),
-            SizedBox(width: 12),
+            SizedBox(width: (mq.width * 0.03).clamp(8.0, 12.0)),
           ],
           Expanded(
             child: Text(title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontSize: 20,
+                    fontSize: (mq.width * 0.052).clamp(16.0, 20.0),
                     fontWeight: FontWeight.w800,
                     color: GameColors.textMain)),
           ),
@@ -1243,13 +1297,14 @@ class ScreenScaffold extends StatelessWidget {
         ],
       ),
     );
+    final bodyBottom = (mq.height * 0.03).clamp(16.0, 24.0);
     final body = scrollable
         ? SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 24),
+            padding: EdgeInsets.fromLTRB(padH, 0, padH, bodyBottom),
             child: child,
           )
         : Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 24),
+            padding: EdgeInsets.fromLTRB(padH, 0, padH, bodyBottom),
             child: child,
           );
     return Center(
@@ -1378,6 +1433,9 @@ Future<T?> showGameModal<T>(
     },
     pageBuilder: (ctx, _, __) {
       final mq = MediaQuery.of(ctx);
+      // Continuous title/close sizes tied to the window width.
+      final mTitleF = (mq.size.width * 0.046).clamp(15.0, 18.0);
+      final mCloseS = (mq.size.width * 0.082).clamp(26.0, 32.0);
       final maxW = wide ? 448.0 : 384.0;
       final content = Column(
         mainAxisSize: sheet ? MainAxisSize.max : MainAxisSize.min,
@@ -1390,7 +1448,7 @@ Future<T?> showGameModal<T>(
                 Expanded(
                   child: Text(title,
                       style: TextStyle(
-                          fontSize: 18,
+                          fontSize: mTitleF,
                           fontWeight: FontWeight.w800,
                           color: GameColors.gold)),
                 )
@@ -1401,15 +1459,17 @@ Future<T?> showGameModal<T>(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => safePop(ctx),
                   child: Container(
-                    width: 32,
-                    height: 32,
+                    width: mCloseS,
+                    height: mCloseS,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: Color(0x1AFFFFFF),
                       shape: BoxShape.circle,
                     ),
                     child: Text('✕',
-                        style: TextStyle(fontSize: 14, color: Colors.white70)),
+                        style: TextStyle(
+                            fontSize: mCloseS * 0.44,
+                            color: Colors.white70)),
                   ),
                 ),
             ],
@@ -1456,7 +1516,8 @@ Future<T?> showGameModal<T>(
       return Align(
         alignment: Alignment.center,
         child: Padding(
-          padding: EdgeInsets.all(16),
+          padding: EdgeInsets.all(
+              (mq.size.width * 0.041).clamp(11.0, 16.0)),
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxWidth: maxW,
@@ -1508,6 +1569,9 @@ class CopyIdChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    // Continuous font tied to the window width (390px baseline).
+    final chipF =
+        (MediaQuery.sizeOf(context).width * 0.031).clamp(10.5, 12.0);
     return GameChip(
       padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       onTap: () async {
@@ -1519,18 +1583,18 @@ class CopyIdChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(s('id_prefix'),
-              style: TextStyle(fontSize: 12, color: GameColors.textMain)),
+              style: TextStyle(fontSize: chipF, color: GameColors.textMain)),
           Directionality(
             textDirection: TextDirection.ltr,
             child: Text('$id',
                 style: TextStyle(
-                    fontSize: 12,
+                    fontSize: chipF,
                     fontWeight: FontWeight.w700,
                     color: GameColors.textMain)),
           ),
           SizedBox(width: 8),
           Text(s('copy_btn'),
-              style: TextStyle(fontSize: 12, color: GameColors.gold)),
+              style: TextStyle(fontSize: chipF, color: GameColors.gold)),
         ],
       ),
     );

@@ -143,7 +143,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         padding: EdgeInsets.only(bottom: 8),
         child: Text(text,
             style: TextStyle(
-                fontSize: 14,
+                fontSize: (MediaQuery.sizeOf(context).width * 0.036)
+                    .clamp(12.0, 14.0),
                 fontWeight: FontWeight.bold,
                 color: Color(0xCCFFFFFF))),
       );
@@ -159,7 +160,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       content = Align(
         alignment: AlignmentDirectional.centerStart,
         child: Text(s('usable_mark'),
-            style: TextStyle(fontSize: 12, color: Color(0xFF7BE0A8))),
+            style: TextStyle(fontSize: (MediaQuery.sizeOf(context).width * 0.031).clamp(10.5, 12.0), color: Color(0xFF7BE0A8))),
       );
     } else if (_nameState == 'idle' &&
         _nameCtrl.text.trim().isNotEmpty &&
@@ -167,13 +168,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       content = Align(
         alignment: AlignmentDirectional.centerStart,
         child: Text(s('name_min3'),
-            style: TextStyle(fontSize: 12, color: Color(0x80FFFFFF))),
+            style: TextStyle(fontSize: (MediaQuery.sizeOf(context).width * 0.031).clamp(10.5, 12.0), color: Color(0x80FFFFFF))),
       );
     } else if (_nameState != 'idle') {
       content = Align(
         alignment: AlignmentDirectional.centerStart,
         child: Text('✗ ${errorFa(_nameState)}',
-            style: TextStyle(fontSize: 12, color: Color(0xFFFF8F86))),
+            style: TextStyle(fontSize: (MediaQuery.sizeOf(context).width * 0.031).clamp(10.5, 12.0), color: Color(0xFFFF8F86))),
       );
     }
     return SizedBox(height: 20, child: content);
@@ -182,6 +183,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    // Continuous fonts tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final bodyF = (sheetW * 0.036).clamp(12.0, 14.0);
+    final smallF = (sheetW * 0.031).clamp(10.5, 12.0);
+    final inputF = (sheetW * 0.046).clamp(15.0, 18.0);
+    final logoW = (sheetW * 0.308).clamp(96.0, 120.0);
     final freeAvatars =
         catalog.where((i) => i.free && i.type == 'avatar').toList();
     return GameBackground(
@@ -190,7 +197,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: 448),
             child: SingleChildScrollView(
-              padding: EdgeInsets.all(20),
+              padding: EdgeInsets.all(
+            (MediaQuery.sizeOf(context).width * 0.051)
+                .clamp(14.0, 20.0)),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -199,9 +208,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     children: [
                       Image.asset(
                         'assets/art/logo.webp',
-                        width: 120,
+                        width: logoW,
                         cacheWidth:
-                            (120 * MediaQuery.of(context).devicePixelRatio)
+                            (logoW * MediaQuery.of(context).devicePixelRatio)
                                 .round(),
                         gaplessPlayback: true,
                         filterQuality: FilterQuality.medium,
@@ -215,7 +224,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     SlideUpIn(
                       child: Container(
                         width: double.infinity,
-                        padding: EdgeInsets.all(20),
+                        padding: EdgeInsets.all(
+            (MediaQuery.sizeOf(context).width * 0.051)
+                .clamp(14.0, 20.0)),
                         decoration: panelDecoration(),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -230,7 +241,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               decoration: gameInputDecoration(s('username'),
                                   padding: EdgeInsets.symmetric(
                                       horizontal: 16, vertical: 12)),
-                              style: TextStyle(fontSize: 18),
+                              style: TextStyle(fontSize: inputF),
                             ),
                             SizedBox(height: 4),
                             _statusLine(),
@@ -249,7 +260,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             Text(
                               s('guestNote'),
                               style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: smallF,
                                   height: 1.7,
                                   color: Color(0x8CFFFFFF)),
                             ),
@@ -259,19 +270,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 padding: EdgeInsets.only(bottom: 12),
                                 child: Text(_msg,
                                     style: TextStyle(
-                                        fontSize: 14,
+                                        fontSize: bodyF,
                                         color: Color(0xFFFF8F86))),
                               ),
                             GameButton.gold(
                               expand: true,
-                              fontSize: 18,
+                              fontSize: inputF,
                               onPressed:
                                   ((_nameState == 'ok' || _nameState == 'network') &&
                                       !_busy)
                                       ? _submitGuest
                                       : null,
                               child: _busy
-                                  ? GameSpinner(size: 22)
+                                  ? GameSpinner(size: inputF + 4)
                                   : Text(s('start')),
                             ),
                             SizedBox(height: 12),
@@ -281,7 +292,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               child: Text(s('loginExisting'),
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                      fontSize: 14,
+                                      fontSize: bodyF,
                                       color: Color(0x99FFFFFF),
                                       decoration: TextDecoration.underline)),
                             ),
@@ -293,7 +304,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     SlideUpIn(
                       child: Container(
                         width: double.infinity,
-                        padding: EdgeInsets.all(20),
+                        padding: EdgeInsets.all(
+            (MediaQuery.sizeOf(context).width * 0.051)
+                .clamp(14.0, 20.0)),
                         decoration: panelDecoration(),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -324,7 +337,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               SizedBox(height: 12),
                               Text(_msg,
                                   style: TextStyle(
-                                      fontSize: 14,
+                                      fontSize: bodyF,
                                       color: Color(0xFFFF8F86))),
                             ],
                             SizedBox(height: 16),
@@ -332,7 +345,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               expand: true,
                               onPressed: _busy ? null : _submitLogin,
                               child: _busy
-                                  ? GameSpinner(size: 22)
+                                  ? GameSpinner(size: inputF + 4)
                                   : Text(s('login')),
                             ),
                             SizedBox(height: 12),
@@ -344,7 +357,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               child: Text(s('back'),
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                      fontSize: 14,
+                                      fontSize: bodyF,
                                       color: Color(0x99FFFFFF),
                                       decoration: TextDecoration.underline)),
                             ),
@@ -362,6 +375,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _avatarCard(ShopItem a) {
+    // Continuous avatar size tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final avS = (sheetW * 0.185).clamp(54.0, 72.0);
+    final nameF = (sheetW * 0.036).clamp(12.0, 14.0);
+    final badgeS = avS * 0.33;
     final selected = _avatar == a.id;
     return GestureDetector(
       onTap: () {
@@ -400,11 +418,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  AvatarWidget(avatar: a.id, frame: 'fr_basic', size: 72),
+                  AvatarWidget(avatar: a.id, frame: 'fr_basic', size: avS),
                   SizedBox(height: 16),
                   Text(a.name,
                       style: TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.bold)),
+                          fontSize: nameF, fontWeight: FontWeight.bold)),
                 ],
               ),
             ),
@@ -413,8 +431,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 top: -4,
                 end: 4,
                 child: Container(
-                  width: 24,
-                  height: 24,
+                  width: badgeS,
+                  height: badgeS,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: GameColors.gold,
@@ -422,7 +440,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                   child: Text('✓',
                       style: TextStyle(
-                          fontSize: 12,
+                          fontSize: badgeS * 0.5,
                           fontWeight: FontWeight.w900,
                           color: Color(0xFF2A1D00))),
                 ),

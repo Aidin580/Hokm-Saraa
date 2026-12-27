@@ -113,7 +113,9 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
                   ),
                   child: Text(
                     sf('n_online_restricted', [_restrictedDate()]),
-                    style: TextStyle(fontSize: 14),
+                    style: TextStyle(
+                        fontSize: (MediaQuery.sizeOf(context).width * 0.036)
+                            .clamp(12.0, 14.0)),
                   ),
                 ),
               ],
@@ -138,7 +140,8 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
                           sf('low_coins_ad', [faNum(cfg?.adReward ?? 150)]),
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                              fontSize: 12,
+                              fontSize: (MediaQuery.sizeOf(context).width * 0.031)
+                                  .clamp(10.5, 12.0),
                               color: Color(0xBFFFFFFF),
                               height: 1.7),
                         ),
@@ -163,7 +166,10 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
               SizedBox(height: 16),
               Text(s('fillAI'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Color(0x80FFFFFF))),
+                  style: TextStyle(
+                      fontSize: (MediaQuery.sizeOf(context).width * 0.031)
+                          .clamp(10.5, 12.0),
+                      color: Color(0x80FFFFFF))),
             ],
           ),
         ),
@@ -178,13 +184,21 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
   }
 
   Widget _lengthCard(int l, int fee) {
+    // Continuous fonts tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final handsF = (sheetW * 0.051).clamp(16.0, 20.0);
+    final feeF = (sheetW * 0.036).clamp(12.0, 14.0);
+    final winF = (sheetW * 0.031).clamp(10.5, 12.0);
+    final btnF = (sheetW * 0.036).clamp(12.0, 14.0);
     final selected = _len == l;
     final can = _me.coins >= fee && !_restricted;
     return SlideUpIn(
       child: GestureDetector(
         onTap: () => setState(() => _len = l),
         child: Container(
-          padding: EdgeInsets.all(16),
+          padding: EdgeInsets.all(
+            (MediaQuery.sizeOf(context).width * 0.041)
+                .clamp(11.0, 16.0)),
           decoration: panelDecoration(highlighted: selected),
           child: Column(
             children: [
@@ -197,7 +211,7 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
                     children: [
                       Text(sf('hands_n', [faNum(l)]),
                           style: TextStyle(
-                              fontSize: 20, fontWeight: FontWeight.w900)),
+                              fontSize: handsF, fontWeight: FontWeight.w900)),
                     ],
                   ),
                   Column(
@@ -207,10 +221,10 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(s('entry_prefix'),
-                              style: TextStyle(fontSize: 14)),
+                              style: TextStyle(fontSize: feeF)),
                           Text(faNum(fee),
                               style: TextStyle(
-                                  fontSize: 14,
+                                  fontSize: feeF,
                                   fontWeight: FontWeight.bold,
                                   color: GameColors.gold)),
                           SizedBox(width: 4),
@@ -220,7 +234,7 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
                       SizedBox(height: 2),
                       Text(sf('each_winner', [faNum(fee * 2)]),
                           style: TextStyle(
-                              fontSize: 12, color: Color(0xFF7BE0A8))),
+                              fontSize: winF, color: Color(0xFF7BE0A8))),
                     ],
                   ),
                 ],
@@ -230,7 +244,7 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
                 children: [
                   Expanded(
                     child: GameButton.gold(
-                      fontSize: 14,
+                      fontSize: btnF,
                       onPressed: (can && !_busy) ? () => _join('quick', l) : null,
                       child: Text(can ? s('quick_game') : s('err_insufficient_coins')),
                     ),
@@ -238,7 +252,7 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen> {
                   SizedBox(width: 8),
                   Expanded(
                     child: GameButton.ghost(
-                      fontSize: 14,
+                      fontSize: btnF,
                       onPressed: (can && !_busy) ? () => _join('create', l) : null,
                       child: Text(s('play_friends')),
                     ),

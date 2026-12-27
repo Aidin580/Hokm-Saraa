@@ -190,7 +190,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Align(
       alignment: Alignment.center,
       child: Padding(
-        padding: EdgeInsets.all(16),
+        padding: EdgeInsets.all(
+            (MediaQuery.sizeOf(context).width * 0.041)
+                .clamp(11.0, 16.0)),
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxWidth: 448,
@@ -200,7 +202,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             onTap: () {},
             child: glassPanel(
               child: Container(
-                padding: EdgeInsets.all(20),
+                padding: EdgeInsets.all(
+            (MediaQuery.sizeOf(context).width * 0.051)
+                .clamp(14.0, 20.0)),
                 child: SingleChildScrollView(
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 260),
@@ -242,6 +246,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _detailRow(String label, String value, {bool gold = false}) {
+    // Continuous font tied to the sheet width (380px baseline).
+    final w = MediaQuery.sizeOf(context).width;
+    final f = (w * 0.033).clamp(11.0, 13.0);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
@@ -251,12 +258,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Row(
         children: [
           Text(label,
-              style: const TextStyle(
-                  fontSize: 13, color: Color(0x99FFFFFF))),
+              style: TextStyle(
+                  fontSize: f, color: const Color(0x99FFFFFF))),
           const Spacer(),
           Text(value,
               style: TextStyle(
-                  fontSize: 13,
+                  fontSize: f,
                   fontWeight: FontWeight.w800,
                   color: gold ? GameColors.gold : Colors.white)),
         ],
@@ -268,6 +275,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   /// history row is tapped: result hero + score, then plain stat
   /// rows. Deliberately NOT a play-by-play replay.
   Widget _matchDetail(_HistoryItem it) {
+    // Continuous scale tied to the sheet width (380px baseline).
+    final w = MediaQuery.sizeOf(context).width;
+    final backC = (w * 0.084).clamp(26.0, 32.0);
+    final titleF = (w * 0.047).clamp(15.0, 18.0);
+    final heroF = (w * 0.053).clamp(17.0, 20.0);
+    final bigN = (w * 0.089).clamp(28.0, 34.0);
     final won = it.won;
     final when = faDateTime(
         parseServerDate(it.at) ?? DateTime.now().toUtc());
@@ -280,23 +293,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
             GestureDetector(
               onTap: () => setState(() => _detail = null),
               child: Container(
-                width: 32,
-                height: 32,
+                width: backC,
+                height: backC,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: const Color(0x1AFFFFFF),
                   shape: BoxShape.circle,
                 ),
-                child: const Text('›',
+                child: Text('›',
                     style:
-                        TextStyle(fontSize: 20, color: Colors.white70)),
+                        TextStyle(fontSize: backC * 0.62, color: Colors.white70)),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(s('matchDetail'),
                   style: TextStyle(
-                      fontSize: 18,
+                      fontSize: titleF,
                       fontWeight: FontWeight.w800,
                       color: GameColors.gold)),
             ),
@@ -319,7 +332,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               Text(won ? s('won') : s('lost'),
                   style: TextStyle(
-                      fontSize: 20,
+                      fontSize: heroF,
                       fontWeight: FontWeight.w900,
                       color: won
                           ? const Color(0xFF7BE0A8)
@@ -334,34 +347,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       Column(
                         children: [
                           Text(s('us'),
-                              style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0x99FFFFFF))),
+                              style: TextStyle(
+                                  fontSize: (w * 0.032).clamp(10.5, 12.0),
+                                  color: const Color(0x99FFFFFF))),
                           Text(faNum(it.mine!),
                               style: TextStyle(
-                                  fontSize: 34,
+                                  fontSize: bigN,
                                   fontWeight: FontWeight.w900,
                                   color: won
                                       ? GameColors.gold
                                       : Colors.white)),
                         ],
                       ),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 18),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
                         child: Text('–',
                             style: TextStyle(
-                                fontSize: 20,
-                                color: Color(0x66FFFFFF))),
+                                fontSize: (w * 0.053).clamp(17.0, 20.0),
+                                color: const Color(0x66FFFFFF))),
                       ),
                       Column(
                         children: [
                           Text(s('them'),
-                              style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0x99FFFFFF))),
+                              style: TextStyle(
+                                  fontSize: (w * 0.032).clamp(10.5, 12.0),
+                                  color: const Color(0x99FFFFFF))),
                           Text(faNum(it.theirs!),
                               style: TextStyle(
-                                  fontSize: 34,
+                                  fontSize: bigN,
                                   fontWeight: FontWeight.w900,
                                   color: won
                                       ? Colors.white
@@ -374,9 +387,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
               if (it.left) ...[
                 const SizedBox(height: 8),
-                const Text('ترک زودهنگام',
+                Text('ترک زودهنگام',
                     style: TextStyle(
-                        fontSize: 12, color: Color(0xFFFF9C9C))),
+                        fontSize: (w * 0.032).clamp(10.5, 12.0),
+                        color: const Color(0xFFFF9C9C))),
               ],
             ],
           ),
@@ -426,15 +440,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
             GestureDetector(
               onTap: () => safePop(context),
               child: Container(
-                width: 32,
-                height: 32,
+                width: (MediaQuery.sizeOf(context).width * 0.084)
+                    .clamp(26.0, 32.0),
+                height: (MediaQuery.sizeOf(context).width * 0.084)
+                    .clamp(26.0, 32.0),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: Color(0x1AFFFFFF),
                   shape: BoxShape.circle,
                 ),
                 child: Text('✕',
-                    style: TextStyle(fontSize: 14, color: Colors.white70)),
+                    style: TextStyle(
+                        fontSize: (MediaQuery.sizeOf(context).width * 0.037)
+                            .clamp(11.0, 14.0),
+                        color: Colors.white70)),
               ),
             ),
           ],
@@ -443,7 +462,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             GestureDetector(
               onTap: isSelf ? _openInventory : null,
-              child: AvatarWidget(avatar: p.avatar, frame: p.frame, size: 76),
+              child: AvatarWidget(
+                  avatar: p.avatar,
+                  frame: p.frame,
+                  size: (MediaQuery.sizeOf(context).width * 0.20)
+                      .clamp(56.0, 76.0)),
             ),
             if (isSelf) ...[
               SizedBox(height: 16),
@@ -453,7 +476,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   padding:
                       EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                   minHeight: 0,
-                  fontSize: 12,
+                  fontSize: (MediaQuery.sizeOf(context).width * 0.032)
+                      .clamp(10.5, 12.0),
                   child: Text(s('items_btn')),
                 ),
               ),
@@ -461,7 +485,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             SizedBox(height: 12),
             Text(p.username,
                 style: TextStyle(
-                    fontSize: 20,
+                    fontSize: (MediaQuery.sizeOf(context).width * 0.053)
+                        .clamp(16.0, 20.0),
                     fontWeight: FontWeight.w900,
                     color: GameColors.textMain)),
             SizedBox(height: 8),
@@ -472,33 +497,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (final b in p.badges) ...[
-                    Container(
-                      width: 36,
-                      height: 36,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: Color(0x59000000),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: GameColors.gold2),
-                      ),
-                      child: ClipOval(
-                        child: Image.asset(
-                          'assets/badges/$b.webp',
-                          width: 36,
-                          height: 36,
-                          fit: BoxFit.cover,
-                          cacheWidth:
-                              (36 * MediaQuery.of(context).devicePixelRatio)
-                                  .round(),
-                          gaplessPlayback: true,
-                          filterQuality: FilterQuality.medium,
-                          errorBuilder: (_, __, ___) => Center(
-                            child: Text(shopItemById[b]?.emoji ?? '✦',
-                                style: TextStyle(fontSize: 18, height: 1)),
+                    Builder(builder: (badgeCtx) {
+                      final bs = (MediaQuery.sizeOf(badgeCtx).width * 0.095)
+                          .clamp(28.0, 36.0);
+                      return Container(
+                        width: bs,
+                        height: bs,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Color(0x59000000),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: GameColors.gold2),
+                        ),
+                        child: ClipOval(
+                          child: Image.asset(
+                            'assets/badges/$b.webp',
+                            width: bs,
+                            height: bs,
+                            fit: BoxFit.cover,
+                            cacheWidth:
+                                (bs * MediaQuery.of(badgeCtx).devicePixelRatio)
+                                    .round(),
+                            gaplessPlayback: true,
+                            filterQuality: FilterQuality.medium,
+                            errorBuilder: (_, __, ___) => Center(
+                              child: Text(shopItemById[b]?.emoji ?? '✦',
+                                  style: TextStyle(
+                                      fontSize: bs * 0.5, height: 1)),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
+                      );
+                    }),
                     if (b != p.badges.last) SizedBox(width: 6),
                   ],
                 ],
@@ -531,6 +561,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _stat(String label, String value) {
+    // Continuous fonts tied to the sheet width (380px baseline).
+    final w = MediaQuery.sizeOf(context).width;
+    final labF = (w * 0.026).clamp(9.0, 10.0);
+    final valF = (w * 0.037).clamp(12.0, 14.0);
     return Expanded(
       child: Container(
         margin: EdgeInsets.symmetric(horizontal: 2),
@@ -543,10 +577,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             Text(label,
                 style: TextStyle(
-                    fontSize: 10, color: Color(0x8CFFFFFF))),
+                    fontSize: labF, color: Color(0x8CFFFFFF))),
             Text(value,
                 style: TextStyle(
-                    fontSize: 14,
+                    fontSize: valF,
                     fontWeight: FontWeight.w900,
                     color: GameColors.gold)),
           ],
@@ -556,12 +590,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _actions() {
+    // Continuous font tied to the sheet width (380px baseline).
+    final actF = (MediaQuery.sizeOf(context).width * 0.037)
+        .clamp(12.0, 14.0);
     return Row(
       children: [
         Expanded(
           child: _relation == 'none'
               ? GameButton.gold(
-                  fontSize: 14,
+                  fontSize: actF,
                   onPressed: () async {
                     try {
                       await widget.api.friendAction('request', widget.publicId);
@@ -577,7 +614,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: Text(s('addFriend')),
                 )
               : GameButton.ghost(
-                  fontSize: 14,
+                  fontSize: actF,
                   onPressed: null,
                   child: Text(_relation == 'friend'
                       ? s('friend_mark')
@@ -587,7 +624,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         SizedBox(width: 8),
         Expanded(
           child: GameButton.ghost(
-            fontSize: 14,
+            fontSize: actF,
             onPressed: () => _report(),
             child: Text(s('report_btn')),
           ),
@@ -636,6 +673,10 @@ class _ReportBodyState extends State<_ReportBody> {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    // Continuous fonts tied to the sheet width (380px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final catF = (sheetW * 0.037).clamp(12.0, 14.0);
+    final icoS = (sheetW * 0.047).clamp(14.0, 18.0);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -661,13 +702,13 @@ class _ReportBodyState extends State<_ReportBody> {
                     _cat == v
                         ? Icons.radio_button_checked
                         : Icons.radio_button_off,
-                    size: 18,
+                    size: icoS,
                     color:
                         _cat == v ? GameColors.gold : Color(0x80FFFFFF),
                   ),
                   SizedBox(width: 12),
                   Text(label,
-                      style: TextStyle(fontSize: 14)),
+                      style: TextStyle(fontSize: catF)),
                 ],
               ),
             ),
@@ -731,9 +772,13 @@ class _MatchHistory extends StatelessWidget {
     // Local copy: final fields don't type-promote, locals do —
     // the null guard below must promote `items` for the list uses.
     final items = this.items;
+    // Continuous fonts tied to the sheet width (380px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final histTitleF = (sheetW * 0.037).clamp(12.0, 14.0);
+    final bodyF = (sheetW * 0.032).clamp(10.5, 12.0);
     if (err) {
       return Text(s('errors'),
-          style: TextStyle(fontSize: 12, color: Color(0x80FFFFFF)));
+          style: TextStyle(fontSize: bodyF, color: Color(0x80FFFFFF)));
     }
     if (items == null) return GameSpinner();
     return Align(
@@ -743,7 +788,7 @@ class _MatchHistory extends StatelessWidget {
         children: [
           Text(s('history'),
               style: TextStyle(
-                  fontSize: 14,
+                  fontSize: histTitleF,
                   fontWeight: FontWeight.w800,
                   color: GameColors.gold)),
           SizedBox(height: 8),
@@ -757,7 +802,7 @@ class _MatchHistory extends StatelessWidget {
               ),
               child: Text(s('historyEmpty'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Color(0x8CFFFFFF))),
+                  style: TextStyle(fontSize: bodyF, color: Color(0x8CFFFFFF))),
             )
           else ...[
             Row(
@@ -804,7 +849,7 @@ class _MatchHistory extends StatelessWidget {
                             ),
                             child: Text(it.won ? s('won') : s('lost'),
                                 style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: bodyF,
                                     fontWeight: FontWeight.w900,
                                     color: it.won
                                         ? Color(0xFF7BE0A8)
@@ -817,14 +862,14 @@ class _MatchHistory extends StatelessWidget {
                               '${it.mine != null && it.theirs != null ? ' · ${faNum(it.mine!)}–${faNum(it.theirs!)}' : ''}'
                               '${it.left ? ' · ترک زودهنگام' : ''}',
                               style: TextStyle(
-                                  fontSize: 12, color: Color(0xCCFFFFFF)),
+                                  fontSize: bodyF, color: Color(0xCCFFFFFF)),
                             ),
                           ),
                           Text(
                             faDateTime(parseServerDate(it.at) ??
                                 DateTime.now().toUtc()),
                             style: TextStyle(
-                                fontSize: 12, color: Color(0x73FFFFFF)),
+                                fontSize: bodyF, color: Color(0x73FFFFFF)),
                           ),
                         ],
                         ),
@@ -842,6 +887,10 @@ class _MatchHistory extends StatelessWidget {
   }
 
   Widget _tile(String label, String value, {bool ltr = false}) {
+    // Continuous fonts tied to the sheet width (380px baseline).
+    final w = MediaQuery.sizeOf(context).width;
+    final labF = (w * 0.026).clamp(9.0, 10.0);
+    final valF = (w * 0.037).clamp(12.0, 14.0);
     return Expanded(
       child: Container(
         padding: EdgeInsets.all(8),
@@ -853,12 +902,12 @@ class _MatchHistory extends StatelessWidget {
           children: [
             Text(label,
                 style: TextStyle(
-                    fontSize: 10, color: Color(0x8CFFFFFF))),
+                    fontSize: labF, color: Color(0x8CFFFFFF))),
             Directionality(
               textDirection: ltr ? TextDirection.ltr : TextDirection.rtl,
               child: Text(value,
                   style: TextStyle(
-                      fontSize: 14,
+                      fontSize: valF,
                       fontWeight: FontWeight.w900,
                       color: GameColors.gold)),
             ),
@@ -1021,7 +1070,11 @@ class _InventoryBodyState extends State<_InventoryBody> {
     final equipped = _equipped;
     final items = catalog.where((i) => i.type == _slot).toList()
       ..sort((a, b) => _stateOf(a).compareTo(_stateOf(b)));
-    final previewSize = _previewSize[_slot] ?? 58;
+    // Continuous scale tied to the sheet width (380px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final orientScale = (sheetW / 380).clamp(0.72, 1.0);
+    final previewSize =
+        ((_previewSize[_slot] ?? 58) * orientScale).clamp(30.0, 58.0);
 
     return Column(
       children: [
@@ -1030,7 +1083,10 @@ class _InventoryBodyState extends State<_InventoryBody> {
           padding: EdgeInsets.fromLTRB(12, 4, 12, 12),
           child: Row(
             children: [
-              AvatarWidget(avatar: _me.avatar, frame: _me.frame, size: 48),
+              AvatarWidget(
+                  avatar: _me.avatar,
+                  frame: _me.frame,
+                  size: (sheetW * 0.126).clamp(36.0, 48.0)),
               SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -1040,13 +1096,14 @@ class _InventoryBodyState extends State<_InventoryBody> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            fontSize: 14,
+                            fontSize: (sheetW * 0.037).clamp(12.0, 14.0),
                             fontWeight: FontWeight.w800,
                             color: GameColors.textMain)),
                     SizedBox(height: 3),
                     Text(s('loadoutHint'),
                         style: TextStyle(
-                            fontSize: 11, color: Color(0x8CFFFFFF))),
+                            fontSize: (sheetW * 0.029).clamp(9.5, 11.0),
+                            color: Color(0x8CFFFFFF))),
                   ],
                 ),
               ),
@@ -1105,7 +1162,9 @@ class _InventoryBodyState extends State<_InventoryBody> {
                 s('collectionNote'),
             textAlign: TextAlign.center,
             style: TextStyle(
-                fontSize: 10, color: Color(0x66FFFFFF), height: 1.6),
+                fontSize: (sheetW * 0.026).clamp(9.0, 10.0),
+                color: Color(0x66FFFFFF),
+                height: 1.6),
           ),
         ),
       ],
@@ -1118,7 +1177,12 @@ class _InventoryBodyState extends State<_InventoryBody> {
         .where((i) => i.type == type && equipped.contains(i.id))
         .toList();
     final wornItem = worn.isEmpty ? null : worn.first;
-    final size = _previewSize[type] ?? 58;
+    // Continuous sizes tied to the sheet width (380px baseline).
+    final sheetW2 = MediaQuery.sizeOf(context).width;
+    final size = ((_previewSize[type] ?? 58) * (sheetW2 / 380).clamp(0.72, 1.0))
+        .clamp(30.0, 58.0);
+    final boxS = (sheetW2 * 0.105).clamp(30.0, 40.0);
+    final labF = (sheetW2 * 0.026).clamp(9.0, 10.0);
     return GestureDetector(
       onTap: () {
         GameAudio.click();
@@ -1140,8 +1204,8 @@ class _InventoryBodyState extends State<_InventoryBody> {
         child: Column(
           children: [
             Container(
-              width: 40,
-              height: 40,
+              width: boxS,
+              height: boxS,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: Color(0xBF140B06),
@@ -1154,14 +1218,14 @@ class _InventoryBodyState extends State<_InventoryBody> {
                     )
                   : Text(icon,
                       style: TextStyle(
-                          fontSize: 16, color: Color(0xFFF2D48A))),
+                          fontSize: boxS * 0.4, color: Color(0xFFF2D48A))),
             ),
             SizedBox(height: 3),
             Text(label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontSize: 10,
+                    fontSize: labF,
                     fontWeight: FontWeight.w800,
                     color: selected
                         ? Color(0xFF2A1D00)
@@ -1173,6 +1237,10 @@ class _InventoryBodyState extends State<_InventoryBody> {
   }
 
   Widget _tile(ShopItem item, int state, double previewSize) {
+    // Continuous fonts tied to the sheet width (380px baseline).
+    final sheetW3 = MediaQuery.sizeOf(context).width;
+    final nameF = (sheetW3 * 0.029).clamp(10.0, 11.0);
+    final smallF = (sheetW3 * 0.026).clamp(9.0, 10.0);
     final busy = _busyId == item.id;
     final locked = state == 2;
     final active = state == 0;
@@ -1203,9 +1271,9 @@ class _InventoryBodyState extends State<_InventoryBody> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(faNum(item.price!),
-              style: TextStyle(fontSize: 10)),
+              style: TextStyle(fontSize: smallF)),
           SizedBox(width: 3),
-          Coin(size: 11),
+          Coin(size: smallF + 1),
         ],
       );
     } else {
@@ -1245,7 +1313,7 @@ class _InventoryBodyState extends State<_InventoryBody> {
             Column(
               children: [
                 SizedBox(
-                  height: 72,
+                  height: (previewSize * 1.25).clamp(48.0, 72.0),
                   child: Center(child: stage),
                 ),
                 SizedBox(height: 3),
@@ -1253,7 +1321,7 @@ class _InventoryBodyState extends State<_InventoryBody> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: 11,
+                        fontSize: nameF,
                         fontWeight: FontWeight.w700,
                         color: locked
                             ? Color(0x99FFFFFF)
@@ -1264,7 +1332,7 @@ class _InventoryBodyState extends State<_InventoryBody> {
                 else
                   Text(statusText,
                       style: TextStyle(
-                          fontSize: 10,
+                          fontSize: smallF,
                           fontWeight: FontWeight.w700,
                           color: active
                               ? Color(0xFF8CE0A7)
@@ -1275,7 +1343,7 @@ class _InventoryBodyState extends State<_InventoryBody> {
               top: -2,
               end: 0,
               child: Text(active ? '✓' : (locked ? '🔒' : ''),
-                  style: TextStyle(fontSize: 10)),
+                  style: TextStyle(fontSize: smallF)),
             ),
             if (busy)
               Positioned.fill(
