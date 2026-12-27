@@ -38,9 +38,10 @@ class _BootScreenState extends State<BootScreen> {
   final Stopwatch _sw = Stopwatch()..start();
   Timer? _splashTimer;
 
-  // Studio splash phase (before loading, not part of it): black
-  // page, mark fades in soft, holds ~1s, then crossfades out into
-  // the loading page, which gets its own full progress window.
+  // Studio splash phase (before loading, not part of it): empty
+  // black beat ~0.5s, mark fades in long, holds briefly, then
+  // crossfades out into the loading page, which gets its own
+  // full progress window.
   bool _showStudioPhase = true;
   Timer? _studioTimer;
   // Animated coffeehouse background on the loading page (the
@@ -730,30 +731,41 @@ class _StudioSplashMarkState extends State<_StudioSplashMark> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_ready) return;
-    // The emblem and the studio name must appear together, never
-    // the text first: hold the fade at 0 until the emblem variant
-    // actually displayed has decoded (normally a few frames). The
-    // fallback is sized to the studio window (the parent cross-
-    // fades out at 1900ms + 600ms): it only fires on a patho-
-    // logically slow decode, by when the emblem is long ready.
-    // The old 400ms fallback fired mid-decode on slower devices,
-    // fading the text in while the logo was still not decoded.
-    // The studio phase window itself is unchanged, so total
-    // splash time never grows.
+    // Empty black beat first (~0.5s), then the emblem + studio
+    // name fade in TOGETHER with a long, weighty fade. The gate
+    // is the emblem decode itself: the fade never starts before
+    // the precached variant is ready, so the name can never
+    // precede the dragon (device report: the old 800ms fallback
+    // raced slower decodes and faded the text in over a still-
+    // decoding emblem). The beat only delays a fast decode; the
+    // studio window — and total splash time — is unchanged.
     final w = MediaQuery.sizeOf(context).width;
     final mh = MediaQuery.sizeOf(context).height;
     final capW = mh * 0.55 > 230 ? 230.0 : mh * 0.55;
     final emblemW = w * 0.52 > capW ? capW : w * 0.52;
     final cacheW =
         (emblemW * MediaQuery.of(context).devicePixelRatio).round();
+    final started = DateTime.now();
     precacheImage(
       ResizeImage(const AssetImage('assets/art/studio_ajdara.png'),
           width: cacheW),
       context,
     ).whenComplete(() {
-      if (mounted) setState(() => _ready = true);
+      if (!mounted) return;
+      final waitMs =
+          500 - DateTime.now().difference(started).inMilliseconds;
+      if (waitMs <= 0) {
+        setState(() => _ready = true);
+      } else {
+        Future<void>.delayed(Duration(milliseconds: waitMs), () {
+          if (mounted) setState(() => _ready = true);
+        });
+      }
     });
-    Future<void>.delayed(const Duration(milliseconds: 800), () {
+    // Safety net only, for a pathologically hanging decode: start
+    // the fade anyway (reserved size + gaplessPlayback keep it
+    // graceful) instead of holding black into the crossfade.
+    Future<void>.delayed(const Duration(milliseconds: 1000), () {
       if (mounted) setState(() => _ready = true);
     });
   }
@@ -770,8 +782,11 @@ class _StudioSplashMarkState extends State<_StudioSplashMark> {
     final emblemH = emblemW * 648 / 659;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: _ready ? 1 : 0),
-      duration: Duration(milliseconds: 600),
-      curve: Curves.easeOut,
+      // Long, soft fade so the dragon lands with weight (device
+      // request) — starts after the ~0.5s empty beat, fully in by
+      // ~1.5s, still inside the 1900ms studio window.
+      duration: Duration(milliseconds: 1000),
+      curve: Curves.easeInOut,
       builder: (_, t, child) {
         final k = t.clamp(0.0, 1.0);
         return Opacity(
