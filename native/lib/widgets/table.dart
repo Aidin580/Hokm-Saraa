@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart' hide Card;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, ValueNotifier;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 
 import '../core/game_audio.dart';

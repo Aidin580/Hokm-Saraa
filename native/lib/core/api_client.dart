@@ -358,13 +358,15 @@ class ApiClient {
     return (data: data, etag: fresh);
   }
   Future<Map<String, dynamic>> matchAction(
-          int matchId, Map<String, dynamic> body) =>
+          int matchId, Map<String, dynamic> body,
+          {Duration timeout = const Duration(seconds: 12)}) =>
       // Plays race the server's turn deadline: cap the whole
       // submission at 12s (3s first-stack grace + fallback) so a
       // dying network fails fast and the poll resyncs, instead of
       // eating the full 25s per-stack budget past the deadline.
-      postJson('/api/match/$matchId', body,
-          timeout: const Duration(seconds: 12));
+      // Chat passes a short timeout: it is cosmetic and must
+      // never hold both stacks while a turn deadline burns.
+      postJson('/api/match/$matchId', body, timeout: timeout);
 
   // ---- Offline entry fee / rewarded ads ----
   Future<Map<String, dynamic>> startOfflineFee(String id,

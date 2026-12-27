@@ -110,6 +110,10 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
   Timer? _actSafetyTimer;
   Timer? _wsPing;
   int _lastPongMs = 0; // last WS frame of any kind (liveness)
+  // Quick-chat send coalescing: one POST in flight max, taps
+  // while busy keep only the latest phrase (see _sendChat).
+  bool _chatSending = false;
+  String? _chatQueued;
   int _seqDrops = 0; // consecutive seq-guard drops (resync at 5)
   int _lastRescueMs = 0; // last connection-rescue ladder run
   int _nowMs = DateTime.now().millisecondsSinceEpoch;
@@ -721,29 +725,53 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
   /// single send can never double-deliver.
   Future<void> _sendChat(String code) async {
     if (_dead || _leaving) return;
+    // Coalesce spam: at most ONE chat POST in flight; taps while
+    // busy keep only the LATEST phrase. Each uncoalesced POST can
+    // hold both HTTP stacks for up to ~15s (3s first-stack grace
+    // + 12s fallback); a spam burst saturated the connection
+    // pools so polls/plays starved — the turn view never landed,
+    // cards stayed disabled, and the server timed the turn over
+    // to the bot (device report). Chat also gets a short 4s
+    // timeout: it is cosmetic and must fail fast.
+    if (_chatSending) {
+      _chatQueued = code;
+      return;
+    }
+    _chatSending = true;
+    var current = code;
     try {
-      await widget.api.matchAction(widget.matchId, {
-        'type': 'chat',
-        'code': code,
-        'actionId': _actionId(),
-      });
-      // Pull the fresh view now so the server bubble lands (and
-      // replaces the optimistic echo) without waiting a poll tick.
-      if (mounted) unawaited(_load());
-    } catch (_) {
-      // HTTP unreachable: fall back to the realtime socket.
-      if (_wsLive && _ws != null) {
+      while (true) {
         try {
-          final aid = _actionId();
-          _ws!.sink.add(jsonEncode({
-            'type': 'action',
-            'actionId': aid,
-            'body': {'type': 'chat', 'code': code, 'actionId': aid},
-          }));
+          await widget.api.matchAction(widget.matchId, {
+            'type': 'chat',
+            'code': current,
+            'actionId': _actionId(),
+          }, timeout: const Duration(seconds: 4));
+          // Pull the fresh view now so the server bubble lands (and
+          // replaces the optimistic echo) without waiting a poll tick.
+          if (mounted) unawaited(_load());
         } catch (_) {
-          _wsGone();
+          // HTTP unreachable: fall back to the realtime socket.
+          if (_wsLive && _ws != null) {
+            try {
+              final aid = _actionId();
+              _ws!.sink.add(jsonEncode({
+                'type': 'action',
+                'actionId': aid,
+                'body': {'type': 'chat', 'code': current, 'actionId': aid},
+              }));
+            } catch (_) {
+              _wsGone();
+            }
+          }
         }
+        final next = _chatQueued;
+        _chatQueued = null;
+        if (next == null || !mounted || _dead || _leaving) break;
+        current = next;
       }
+    } finally {
+      _chatSending = false;
     }
   }
 
