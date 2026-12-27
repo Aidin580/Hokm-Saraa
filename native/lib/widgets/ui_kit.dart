@@ -689,17 +689,27 @@ class _PlayButtonState extends State<PlayButton> {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment(0, -1.35),
-                  radius: 1.5,
-                  colors: [Color(0x4DFFD68C), Color(0x00FFD68C)],
-                  stops: [0, 0.58],
+            // Decoration layers are Positioned.fill, NOT sizing
+            // children: as plain Stack children their size under
+            // the scroll view's unbounded height constraints was
+            // unreliable (freeform popup: button collapsed to a
+            // sliver with its gold rings misplaced — device report).
+            // The label below is now the Stack's only sizer.
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: Alignment(0, -1.35),
+                    radius: 1.5,
+                    colors: [Color(0x4DFFD68C), Color(0x00FFD68C)],
+                    stops: [0, 0.58],
+                  ),
                 ),
               ),
             ),
-            CustomPaint(painter: _LatticePainter()),
+            Positioned.fill(
+              child: CustomPaint(painter: _LatticePainter()),
+            ),
             // inset rings: 0 0 0 4px rgba(0,0,0,.2), 0 0 0 5px rgba(236,191,98,.38)
             Positioned.fill(
               child: Padding(
