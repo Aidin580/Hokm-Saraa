@@ -319,9 +319,11 @@ class _HomeScreenState extends State<HomeScreen>
                       Expanded(
                         child: SingleChildScrollView(
                           padding: EdgeInsets.only(top: 0),
-                          child: Transform.translate(
-                            offset: Offset(0, -12),
-                            child: Column(
+                          // No paint-time translate on scroll
+                          // content: it shifted painting 12dp away
+                          // from layout, so buttons clipped early
+                          // at the viewport edges while scrolling.
+                          child: Column(
                               children: [
                                 _floatingLogo(),
                                 if (_me.activeMatchId != null) ...[
@@ -429,7 +431,6 @@ class _HomeScreenState extends State<HomeScreen>
                                 ],
                               ],
                             ),
-                          ),
                         ),
                       ),
                       _bottomNav(),
