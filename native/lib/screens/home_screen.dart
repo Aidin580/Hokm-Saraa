@@ -284,10 +284,11 @@ class _HomeScreenState extends State<HomeScreen>
         ? ((_me.levelProgress.into / _me.levelProgress.need) * 100)
             .clamp(0, 100)
         : 100.0;
-    // Short windows (small phones / Android freeform popup): tighten
-    // the scroll-area gaps so more of the column fits without
-    // scrolling. Widths are handled per-widget (logo, buttons).
-    final compact = MediaQuery.of(context).size.height < 640;
+    // Page padding scales CONTINUOUSLY with the window width (no
+    // size breakpoints): wide windows get the full 16, narrow
+    // freeform popups tighten toward 10 so content keeps room.
+    final pagePad =
+        (MediaQuery.sizeOf(context).width * 0.042).clamp(10.0, 16.0);
 
     return PopScope(
       canPop: false,
@@ -310,7 +311,7 @@ class _HomeScreenState extends State<HomeScreen>
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: 512),
                 child: Padding(
-                  padding: EdgeInsets.all(compact ? 10 : 16),
+                  padding: EdgeInsets.all(pagePad),
                   child: Column(
                     children: [
                       _header(),
@@ -318,22 +319,13 @@ class _HomeScreenState extends State<HomeScreen>
                         child: LayoutBuilder(
                           builder: (context, constraints) {
                             // Scale-to-fit hero block: logo + both
-                            // play buttons shrink PROPORTIONALLY
-                            // with the window height instead of
-                            // overflowing into a scroll (device
-                            // report: in freeform popups the three
-                            // elements never shrank, so they were
-                            // cut mid-scroll). Below a 0.6 floor
-                            // scaling would make them unreadable —
-                            // fall back to natural size + scroll.
-                            final naturalH = _homeContentHeight();
-                            final availH = constraints.maxHeight;
-                            if (naturalH > availH &&
-                                availH / naturalH < 0.6) {
-                              return SingleChildScrollView(
-                                child: _scrollContent(),
-                              );
-                            }
+                            // play buttons shrink PROPORTIONALLY and
+                            // CONTINUOUSLY with the window height —
+                            // at every size, with no floor and no
+                            // snap back to natural size (device
+                            // report: below the old 0.6 floor the
+                            // block jumped back to full size and
+                            // overflowed/clipped instead of fitting).
                             return FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: Alignment.topCenter,
@@ -382,22 +374,6 @@ class _HomeScreenState extends State<HomeScreen>
     final hCap = mq.height * 0.45;
     if (w > hCap) w = hCap;
     return w;
-  }
-
-  /// Natural (unscaled) height of the hero block: logo + both
-  /// play buttons (+ optional banners). Buttons are the vc105/
-  /// vc106 design (minHeight 84; label grows them at large font
-  /// scales). The build wrapper divides the available viewport
-  /// height by this to scale the block proportionally.
-  double _homeContentHeight() {
-    final ts = MediaQuery.textScalerOf(context).scale(1);
-    // PlayLabel at scale 1: title 27.2*1.25 + gap 6 + sub ~16.
-    final btnH = math.max(84.0, (34.0 + 6.0 + 16.0) * ts + 28.0);
-    // logo.webp is 900x607 (h/w = 0.6744).
-    var h = _logoWidth() * 0.6744 + 16 + btnH + 14 + btnH;
-    if (_me.activeMatchId != null) h += 16 + 60;
-    if (widget.cfg?.announcements.isNotEmpty == true) h += 16 + 52;
-    return h;
   }
 
   /// Home hero block at natural sizes. Kept at the vc105/vc106
@@ -556,20 +532,30 @@ class _HomeScreenState extends State<HomeScreen>
         ? ((_me.levelProgress.into / _me.levelProgress.need) * 100)
             .clamp(0, 100)
         : 100.0;
-    final narrow = MediaQuery.sizeOf(context).width < 340;
-    final shortH = MediaQuery.sizeOf(context).height < 640;
-    // Icon buttons as locals so _header can lay them out as two
-    // columns (tall windows) or one row (short windows).
+    // Continuous sizing (no breakpoints): every header measure is
+    // a clamped FRACTION of the window, so avatar/icons/gaps
+    // shrink smoothly at any size instead of snapping between
+    // preset states (device report: in minimum-width popups the
+    // fixed-size icons never shrank and crowded the row).
+    final mq = MediaQuery.sizeOf(context);
+    final avatarSize =
+        math.min(mq.width * 0.22, mq.height * 0.12).clamp(44.0, 80.0);
+    final iconSize = (mq.width * 0.115).clamp(34.0, 44.0);
+    final headGap = (mq.width * 0.055).clamp(8.0, 22.0);
+    final headVGap = (mq.height * 0.014).clamp(6.0, 12.0);
+    final iconFont = TextStyle(fontSize: iconSize * 0.455, height: 1);
     final giftBtn = CircleIconButton(
       onPressed: widget.online ? _openDaily : null,
       ping: _dailyAvail,
-      child: Text('🎁', style: TextStyle(fontSize: 20, height: 1)),
+      size: iconSize,
+      child: Text('🎁', style: iconFont),
     );
     final adBtn = RewardedAdButton(
       api: widget.api,
       placement: 'home',
       cfg: widget.cfg,
       compact: true,
+      size: iconSize,
       onRewarded: _refreshMe,
     );
     final bellBtn = CircleIconButton(
@@ -579,7 +565,8 @@ class _HomeScreenState extends State<HomeScreen>
         onOpenProfile: _openProfile,
       )),
       badge: _unread,
-      child: Text('🔔', style: TextStyle(fontSize: 20, height: 1)),
+      size: iconSize,
+      child: Text('🔔', style: iconFont),
     );
     final gearBtn = CircleIconButton(
       onPressed: () => _open(SettingsScreen(
@@ -591,7 +578,8 @@ class _HomeScreenState extends State<HomeScreen>
         },
         onLoggedOut: _handleLoggedOut,
       )),
-      child: Text('⚙️', style: TextStyle(fontSize: 20, height: 1)),
+      size: iconSize,
+      child: Text('⚙️', style: iconFont),
     );
     return Column(
       children: [
@@ -608,10 +596,10 @@ class _HomeScreenState extends State<HomeScreen>
                 child: AvatarWidget(
                     avatar: _me.avatar,
                     frame: _me.frame,
-                    size: (narrow || shortH) ? 56 : 80),
+                    size: avatarSize),
               ),
             ),
-            SizedBox(width: (narrow || shortH) ? 12 : 22),
+            SizedBox(width: headGap),
             Expanded(
               child: Padding(
                 // texts nudged left (wider gap above) and up 3px
@@ -635,8 +623,8 @@ class _HomeScreenState extends State<HomeScreen>
                         ),
                         CoinsChip(
                           coins: _me.coins,
-                          coinSize: 18,
-                          fontSize: 14,
+                          coinSize: (iconSize * 0.41).clamp(14.0, 18.0),
+                          fontSize: (mq.width * 0.037).clamp(12.0, 14.0),
                           fontWeight: FontWeight.w900,
                           padding: EdgeInsets.symmetric(
                               horizontal: 10, vertical: 4),
@@ -724,47 +712,23 @@ class _HomeScreenState extends State<HomeScreen>
             ),
           ],
         ),
-        SizedBox(height: shortH ? 8 : 12),
-        if (shortH)
-          // Short windows: one row of icon buttons instead of two
-          // stacked columns — saves ~52dp of fixed header height
-          // so the scroll viewport keeps usable room (device
-          // report: in freeform popups nothing shrank and the
-          // play buttons were cut mid-scroll).
-          Row(
-            children: [
-              giftBtn,
-              SizedBox(width: 8),
-              adBtn,
-              Spacer(),
-              bellBtn,
-              SizedBox(width: 8),
-              gearBtn,
-            ],
-          )
-        else
-          Row(
-            children: [
-              // gift + ad column (under avatar side): same 44px
-              // CircleIconButton size as the bell/gear column.
-              Column(
-                children: [
-                  giftBtn,
-                  SizedBox(height: 8),
-                  adBtn,
-                ],
-              ),
-              Spacer(),
-              // bell + gear column (end side)
-              Column(
-                children: [
-                  bellBtn,
-                  SizedBox(height: 8),
-                  gearBtn,
-                ],
-              ),
-            ],
-          ),
+        SizedBox(height: headVGap),
+        // One icon row at EVERY size (gift/ad at the start, bell/
+        // gear at the end): with icon sizes scaling by width this
+        // stays proportional from minimum popup to full screen,
+        // and the header never eats a second stacked row of room
+        // from the hero block.
+        Row(
+          children: [
+            giftBtn,
+            SizedBox(width: 8),
+            adBtn,
+            Spacer(),
+            bellBtn,
+            SizedBox(width: 8),
+            gearBtn,
+          ],
+        ),
       ],
     );
   }
@@ -831,11 +795,20 @@ class _HomeScreenState extends State<HomeScreen>
         ));
       }),
     ];
-    // Height includes the floating ? button's band: placed outside the
-    // Stack's bounds it would paint (Clip.none) but never receive taps.
-    // Short windows (freeform popups) get a compressed band so the
-    // fixed header + nav never starve the scroll area to zero.
-    final navH = MediaQuery.sizeOf(context).height < 640 ? 118.0 : 168.0;
+    // Fully derived sizes (continuous, no breakpoints): the tile
+    // medallion scales with window width; the floating ? button
+    // and the whole band height follow from it, so the nav
+    // compresses smoothly instead of snapping between two heights
+    // (device report: icons crowded/overlapped at minimum width).
+    // Band height includes the ? button's strip: placed outside
+    // the Stack's bounds it would paint (Clip.none) but never
+    // receive taps — inside the band it stays tappable.
+    final mq = MediaQuery.sizeOf(context);
+    final medallion = (mq.width * 0.105).clamp(30.0, 40.0);
+    final qSize = (mq.width * 0.10).clamp(28.0, 40.0);
+    // Tile ≈ medallion + paddings/label (~43); band above the tiles
+    // holds the ? button with a small margin.
+    final navH = medallion + 43 + qSize + 10;
     return SizedBox(
       height: navH,
       child: Stack(
@@ -852,6 +825,7 @@ class _HomeScreenState extends State<HomeScreen>
                     icon: icon,
                     label: label,
                     enabled: widget.online,
+                    medallion: medallion,
                     onTap: onTap,
                   ),
                 ),
@@ -861,7 +835,10 @@ class _HomeScreenState extends State<HomeScreen>
           ),
         ),
         PositionedDirectional(
-          bottom: navH - 56,
+          // Just above the tiles (tile top ≈ medallion + 43 from
+          // the band bottom) with a small gap — floats in its own
+          // strip instead of overlapping the end tile's medallion.
+          bottom: medallion + 49,
           end: 0,
           child: GestureDetector(
             onTap: () {
@@ -869,8 +846,8 @@ class _HomeScreenState extends State<HomeScreen>
               showRulesDialog(context);
             },
             child: Container(
-              width: 40,
-              height: 40,
+              width: qSize,
+              height: qSize,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: Color(0x99000000),
@@ -879,7 +856,7 @@ class _HomeScreenState extends State<HomeScreen>
               ),
               child: Text(s('ui_qmark'),
                   style: TextStyle(
-                      fontSize: 16,
+                      fontSize: qSize * 0.4,
                       fontWeight: FontWeight.w900,
                       color: GameColors.gold)),
             ),
@@ -896,12 +873,14 @@ class _TabButton extends StatefulWidget {
   final String icon;
   final String label;
   final bool enabled;
+  final double medallion;
   final VoidCallback onTap;
 
   const _TabButton({
     required this.icon,
     required this.label,
     required this.enabled,
+    required this.medallion,
     required this.onTap,
   });
 
@@ -942,8 +921,8 @@ class _TabButtonState extends State<_TabButton> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: widget.medallion,
+            height: widget.medallion,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
@@ -957,7 +936,7 @@ class _TabButtonState extends State<_TabButton> {
                   color: GameColors.gold.withAlpha(153), width: 1.5),
             ),
             child: Text(widget.icon,
-                style: TextStyle(fontSize: 20, height: 1)),
+                style: TextStyle(fontSize: widget.medallion * 0.5, height: 1)),
           ),
           SizedBox(height: 5),
           Text(widget.label,

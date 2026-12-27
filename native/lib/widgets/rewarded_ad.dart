@@ -202,6 +202,8 @@ class RewardedAdButton extends StatelessWidget {
   final AppConfig? cfg;
   final VoidCallback? onRewarded;
   final bool compact;
+  // Compact-mode icon box size (see CircleIconButton.size).
+  final double? size;
 
   RewardedAdButton({
     super.key,
@@ -210,6 +212,7 @@ class RewardedAdButton extends StatelessWidget {
     this.cfg,
     this.onRewarded,
     this.compact = false,
+    this.size,
   });
 
   @override
@@ -220,9 +223,11 @@ class RewardedAdButton extends StatelessWidget {
       if (ok) onRewarded?.call();
     };
     if (compact) {
+      final sz = size ?? 44;
       return CircleIconButton(
         onPressed: run,
-        child: Text('🎬', style: TextStyle(fontSize: 20, height: 1)),
+        size: sz,
+        child: Text('🎬', style: TextStyle(fontSize: sz * 0.455, height: 1)),
       );
     }
     return GameButton.gold(

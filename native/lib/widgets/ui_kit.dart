@@ -899,6 +899,10 @@ class CircleIconButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final int? badge;
   final bool ping;
+  // Icon box size (default 44 = original design). Callers in
+  // width-constrained layouts pass a fraction of the available
+  // width so the button shrinks smoothly (no breakpoints).
+  final double size;
 
   CircleIconButton({
     super.key,
@@ -906,6 +910,7 @@ class CircleIconButton extends StatelessWidget {
     required this.onPressed,
     this.badge,
     this.ping = false,
+    this.size = 44,
   });
 
   @override
@@ -917,8 +922,8 @@ class CircleIconButton extends StatelessWidget {
       minHeight: 0,
       fontSize: 20,
       child: SizedBox(
-        width: 44,
-        height: 44,
+        width: size,
+        height: size,
         child: Stack(
           clipBehavior: Clip.none,
           alignment: Alignment.center,
