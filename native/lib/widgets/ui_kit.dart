@@ -1442,7 +1442,10 @@ Future<T?> showGameModal<T>(
       Widget panel = glassPanel(
         child: Container(
           width: double.infinity,
-          padding: EdgeInsets.all(sheet ? 16 : 20),
+          // Padding scales continuously with the window width so
+          // narrow popups keep content room (no fixed inset).
+          padding: EdgeInsets.all((mq.size.width * 0.05)
+              .clamp(sheet ? 12.0 : 14.0, sheet ? 16.0 : 20.0)),
           child: content,
         ),
       );

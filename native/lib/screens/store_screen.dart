@@ -619,9 +619,15 @@ class _StoreScreenState extends State<StoreScreen> {
 
   Widget _packCard(CoinPack p, int i) {
     const icons = ['🪙', '💰', '💰', '🏺', '🏦', '👑'];
+    // Sizes derive from the tile width (2-col estimate; clamps keep
+    // wide-window tiles at design size) so packs shrink smoothly
+    // in narrow windows instead of overflowing their tile.
+    final cellW = (MediaQuery.sizeOf(context).width - 64) / 2;
+    final iconFs = (cellW * 0.30).clamp(28.0, 46.0);
+    final coinFs = (cellW * 0.13).clamp(14.0, 20.0);
     return PopIn(
       child: Container(
-        padding: EdgeInsets.all(16),
+        padding: EdgeInsets.all((cellW * 0.06).clamp(10.0, 16.0)),
         decoration: panelDecoration(),
         child: Stack(
           clipBehavior: Clip.none,
@@ -630,18 +636,18 @@ class _StoreScreenState extends State<StoreScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(icons[i % icons.length],
-                    style: TextStyle(fontSize: 46)),
+                    style: TextStyle(fontSize: iconFs)),
                 SizedBox(height: 6),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(faNum(p.coins),
                         style: TextStyle(
-                            fontSize: 20,
+                            fontSize: coinFs,
                             fontWeight: FontWeight.w900,
                             color: GameColors.gold)),
                     SizedBox(width: 4),
-                    Coin(size: 18),
+                    Coin(size: coinFs * 0.9),
                   ],
                 ),
                 if (p.discount > 0)
@@ -701,13 +707,18 @@ class _StoreScreenState extends State<StoreScreen> {
                       color: GameColors.gold)),
             ),
             SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                for (final id in b.bundleItems)
-                  if (shopItemById[id] != null)
-                    ItemPreview(item: shopItemById[id]!, size: 64),
-              ],
+            // Previews shrink-to-fit on narrow windows instead of
+            // overflowing the card (4 × 64dp exceeds min widths).
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  for (final id in b.bundleItems)
+                    if (shopItemById[id] != null)
+                      ItemPreview(item: shopItemById[id]!, size: 64),
+                ],
+              ),
             ),
             SizedBox(height: 12),
             Row(
