@@ -510,6 +510,36 @@ class _GameButtonState extends State<GameButton> {
 // Home play buttons (web .btn-play + .play-title + PlayLabel)
 // ---------------------------------------------------------------------------
 
+class _LatticePainter extends CustomPainter {
+  const _LatticePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = Paint()
+      ..color = Color(0xFFECBF62).withAlpha(43) // .17
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final dot = Paint()..color = Color(0xFFECBF62).withAlpha(56); // .22
+    const cell = 28.0;
+    for (var x = -cell; x < size.width + cell; x += cell) {
+      for (var y = -cell; y < size.height + cell; y += cell) {
+        final cx = x + cell / 2, cy = y + cell / 2;
+        final path = Path()
+          ..moveTo(cx, y + 2)
+          ..lineTo(x + cell - 2, cy)
+          ..lineTo(cx, y + cell - 2)
+          ..lineTo(x + 2, cy)
+          ..close();
+        canvas.drawPath(path, stroke);
+        canvas.drawCircle(Offset(cx, cy), 1.6, dot);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter old) => false;
+}
+
 class GradientGoldText extends StatelessWidget {
   final String text;
   final double fontSize;
@@ -659,33 +689,63 @@ class _PlayButtonState extends State<PlayButton> {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            // No sheen/lattice layers: invisible in vc106,
-            // they read as a noisy diamond pattern when painted
-            // full-size (device report on vc108). Rings + label
-            // only, exactly the vc106 look.
-            // inset rings: 0 0 0 4px rgba(0,0,0,.2), 0 0 0 5px rgba(236,191,98,.38)
-            Positioned.fill(
-              child: Padding(
-                padding: EdgeInsets.all(4),
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                        color: Color(0x33000000), width: 1.5),
+            // Full-bleed decoration (vc105 / web .btn-play look):
+            // sheen + lattice + inset rings span the WHOLE button
+            // edge-to-edge. The negative insets cancel the
+            // container padding (12h/14v) so this inner stack
+            // covers the button bounds, not just the content
+            // box — confining them to the content box (vc108)
+            // left clean bands at the edges and pushed the
+            // rings inward. The label below remains the outer
+            // Stack's only sizing child (deterministic height).
+            Positioned(
+              left: -12,
+              top: -14,
+              right: -12,
+              bottom: -14,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: Alignment(0, -1.35),
+                          radius: 1.5,
+                          colors: [Color(0x4DFFD68C), Color(0x00FFD68C)],
+                          stops: [0, 0.58],
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: Padding(
-                padding: EdgeInsets.all(5),
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(19),
-                    border: Border.all(
-                        color: Color(0x61ECBF62), width: 1),
+                  Positioned.fill(
+                    child: CustomPaint(painter: _LatticePainter()),
                   ),
-                ),
+                  // inset rings: 0 0 0 4px rgba(0,0,0,.2), 0 0 0 5px rgba(236,191,98,.38)
+                  Positioned.fill(
+                    child: Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                              color: Color(0x33000000), width: 1.5),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: Padding(
+                      padding: EdgeInsets.all(5),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(19),
+                          border: Border.all(
+                              color: Color(0x61ECBF62), width: 1),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             SizedBox(
