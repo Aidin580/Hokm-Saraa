@@ -999,11 +999,14 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const GameSpinner(size: 14),
+                              GameSpinner(
+                                  size: (MediaQuery.sizeOf(context).width * 0.036)
+                                      .clamp(11.0, 14.0)),
                               const SizedBox(width: 8),
                               Text(s('conn_lost'),
-                                  style: const TextStyle(
-                                      fontSize: 12,
+                                  style: TextStyle(
+                                      fontSize: (MediaQuery.sizeOf(context).width * 0.031)
+                                          .clamp(10.5, 12.0),
                                       fontWeight: FontWeight.bold,
                                       color: Colors.white)),
                             ],
@@ -1034,8 +1037,9 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
                                   children: [
                                     Text(s('result_waiting'),
                                         textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                            fontSize: 13,
+                                        style: TextStyle(
+                                            fontSize: (MediaQuery.sizeOf(context).width * 0.033)
+                                                .clamp(11.0, 13.0),
                                             fontWeight: FontWeight.bold,
                                             color: Colors.white)),
                                     const SizedBox(height: 10),
@@ -1045,16 +1049,20 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
                                         GameButton.ghost(
                                           onPressed: () => unawaited(_load()),
                                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                          minHeight: 36,
-                                          fontSize: 13,
+                                          minHeight: (MediaQuery.sizeOf(context).width * 0.092)
+                                              .clamp(30.0, 36.0),
+                                          fontSize: (MediaQuery.sizeOf(context).width * 0.033)
+                                              .clamp(11.0, 13.0),
                                           child: Text(s('retry')),
                                         ),
                                         const SizedBox(width: 8),
                                         GameButton.gold(
                                           onPressed: _goHome,
                                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                          minHeight: 36,
-                                          fontSize: 13,
+                                          minHeight: (MediaQuery.sizeOf(context).width * 0.092)
+                                              .clamp(30.0, 36.0),
+                                          fontSize: (MediaQuery.sizeOf(context).width * 0.033)
+                                              .clamp(11.0, 13.0),
                                           child: Text(s('backHome')),
                                         ),
                                       ],
@@ -1062,7 +1070,9 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
                                   ],
                                 ),
                               )
-                            : const GameSpinner(size: 20),
+                            : GameSpinner(
+                                size: (MediaQuery.sizeOf(context).width * 0.051)
+                                    .clamp(16.0, 20.0)),
                       ),
                     ),
                   ),

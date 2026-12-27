@@ -103,6 +103,14 @@ class _DailyBodyState extends State<_DailyBody> {
   }
 
   Widget _cell(int i, DailyReward r, {int span = 1}) {
+    // Continuous sizes tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final dayF = (sheetW * 0.028).clamp(9.5, 11.0);
+    final prevH = (sheetW * 0.092).clamp(28.0, 36.0);
+    final prevS = (sheetW * 0.087).clamp(26.0, 34.0);
+    final coinF = (sheetW * 0.067).clamp(20.0, 24.0);
+    final amtF = (sheetW * 0.036).clamp(12.0, 14.0);
+    final itemF = (sheetW * 0.026).clamp(9.0, 10.0);
     final st = _status;
     final done = st != null &&
         (i < st.stage || (!st.available && i == st.stage - 1));
@@ -126,24 +134,24 @@ class _DailyBodyState extends State<_DailyBody> {
                 children: [
                   Text(sf('day_n', [faNum(i + 1)]),
                       style: TextStyle(
-                          fontSize: 11, color: Color(0xB3FFFFFF))),
+                          fontSize: dayF, color: Color(0xB3FFFFFF))),
                   Container(
                     margin: EdgeInsets.symmetric(vertical: 4),
-                    height: 36,
+                    height: prevH,
                     alignment: Alignment.center,
                     child: item != null
-                        ? ItemPreview(item: item, size: 34)
-                        : Text('🪙', style: TextStyle(fontSize: 24)),
+                        ? ItemPreview(item: item, size: prevS)
+                        : Text('🪙', style: TextStyle(fontSize: coinF)),
                   ),
                   Text(faNum(r.coins),
                       style: TextStyle(
-                          fontSize: 14,
+                          fontSize: amtF,
                           fontWeight: FontWeight.w900,
                           color: GameColors.gold)),
                   if (r.item != null)
                     Text(s('dayItem'),
                         style: TextStyle(
-                            fontSize: 10, color: Color(0xFFC4B5FD))),
+                            fontSize: itemF, color: Color(0xFFC4B5FD))),
                 ],
               ),
               if (done)
@@ -174,7 +182,7 @@ class _DailyBodyState extends State<_DailyBody> {
         duration: Duration(milliseconds: 220),
         curve: Curves.easeInOut,
         child: SizedBox(
-          height: 289,
+          height: (MediaQuery.sizeOf(context).height * 0.32).clamp(200.0, 289.0),
           child: Center(child: GameSpinner()),
         ),
       );
@@ -246,7 +254,10 @@ Future<void> showRulesDialog(BuildContext context) {
         for (final p in paragraphs) ...[
           Text(p,
               style: TextStyle(
-                  fontSize: 14, height: 2.0, color: Color(0xD9FFFFFF))),
+                  fontSize: (MediaQuery.sizeOf(context).width * 0.036)
+                      .clamp(12.0, 14.0),
+                  height: 2.0,
+                  color: Color(0xD9FFFFFF))),
           SizedBox(height: 10),
         ],
       ],
@@ -275,7 +286,11 @@ Future<bool> showLeaveConfirm(
             online
                 ? s('leave_hand_warn')
                 : s('leave_offline_warn'),
-            style: TextStyle(fontSize: 14, height: 1.8, color: Colors.white),
+            style: TextStyle(
+                fontSize: (MediaQuery.sizeOf(ctx).width * 0.036)
+                    .clamp(12.0, 14.0),
+                height: 1.8,
+                color: Colors.white),
           ),
           SizedBox(height: 16),
           Row(

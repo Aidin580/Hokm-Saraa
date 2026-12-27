@@ -316,7 +316,9 @@ class _LobbyScreenState extends State<LobbyScreen> {
                   children: [
                     Text(errorFa('network'),
                         style: TextStyle(
-                            color: Colors.redAccent, fontSize: 13)),
+                            color: Colors.redAccent,
+                            fontSize: (MediaQuery.sizeOf(context).width * 0.033)
+                                .clamp(11.0, 13.0))),
                     SizedBox(height: 14),
                     GameButton(
                       onPressed: () {
@@ -375,11 +377,14 @@ class _LobbyScreenState extends State<LobbyScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      GameSpinner(size: 20),
+                      GameSpinner(
+                          size: (MediaQuery.sizeOf(context).width * 0.051)
+                              .clamp(16.0, 20.0)),
                       SizedBox(width: 12),
                       Text(sf('finding_players', [faNum(secs)]),
                           style: TextStyle(
-                              fontSize: 14,
+                              fontSize: (MediaQuery.sizeOf(context).width * 0.036)
+                                  .clamp(12.0, 14.0),
                               fontWeight: FontWeight.bold,
                               color: GameColors.gold)),
                     ],
@@ -388,7 +393,10 @@ class _LobbyScreenState extends State<LobbyScreen> {
               ] else ...[
                 Text(s('activeSeatsHint'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: Color(0x99FFFFFF))),
+                    style: TextStyle(
+                        fontSize: (MediaQuery.sizeOf(context).width * 0.031)
+                            .clamp(10.5, 12.0),
+                        color: Color(0x99FFFFFF))),
                 SizedBox(height: 12),
                 LayoutBuilder(
                   builder: (context, constraints) {
@@ -484,7 +492,9 @@ class _LobbyScreenState extends State<LobbyScreen> {
               Align(
                 alignment: Alignment.center,
                 child: Padding(
-                  padding: EdgeInsets.all(16),
+                  padding: EdgeInsets.all(
+            (MediaQuery.sizeOf(context).width * 0.041)
+                .clamp(11.0, 16.0)),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
                       maxWidth: 448,
@@ -516,10 +526,16 @@ class _LobbyScreenState extends State<LobbyScreen> {
     // visibly shrank once loaded.)
     final sh = MediaQuery.of(context).size.height;
     final h = sh * 0.72 > 560 ? 560.0 : sh * 0.72;
+    // Continuous fonts tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final invTitleF = (sheetW * 0.046).clamp(15.0, 18.0);
+    final closeS = (sheetW * 0.082).clamp(26.0, 32.0);
     return SizedBox(
       height: h,
       child: Container(
-        padding: EdgeInsets.all(20),
+        padding: EdgeInsets.all(
+            (MediaQuery.sizeOf(context).width * 0.051)
+                .clamp(14.0, 20.0)),
         decoration: panelDecoration(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -529,7 +545,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                 Expanded(
                   child: Text(s('inviteById'),
                       style: TextStyle(
-                          fontSize: 18,
+                          fontSize: invTitleF,
                           fontWeight: FontWeight.w800,
                           color: GameColors.gold)),
                 ),
@@ -537,16 +553,16 @@ class _LobbyScreenState extends State<LobbyScreen> {
                   behavior: HitTestBehavior.opaque,
                   onTap: _closeInvite,
                   child: Container(
-                    width: 32,
-                    height: 32,
+                    width: closeS,
+                    height: closeS,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: Color(0x1AFFFFFF),
                       shape: BoxShape.circle,
                     ),
                     child: Text('✕',
-                        style:
-                            TextStyle(fontSize: 14, color: Colors.white70)),
+                        style: TextStyle(
+                            fontSize: closeS * 0.44, color: Colors.white70)),
                   ),
                 ),
               ],
@@ -568,7 +584,10 @@ class _LobbyScreenState extends State<LobbyScreen> {
     }
     if (_inviteFriends.isEmpty) {
       return Text(s('noFriends'),
-          style: TextStyle(fontSize: 14, color: Color(0x99FFFFFF)));
+          style: TextStyle(
+              fontSize: (MediaQuery.sizeOf(context).width * 0.036)
+                  .clamp(12.0, 14.0),
+              color: Color(0x99FFFFFF)));
     }
     return SingleChildScrollView(
       child: Column(
@@ -584,6 +603,12 @@ class _LobbyScreenState extends State<LobbyScreen> {
   }
 
   Widget _inviteRow(_Friend f, int index) {
+    // Continuous sizes tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final avS = (sheetW * 0.103).clamp(32.0, 40.0);
+    final nameF = (sheetW * 0.036).clamp(12.0, 14.0);
+    final statF = (sheetW * 0.028).clamp(9.5, 11.0);
+    final btnF = (sheetW * 0.031).clamp(10.5, 12.0);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: Duration(milliseconds: 260 + index * 70),
@@ -601,7 +626,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
         ),
         child: Row(
           children: [
-            AvatarWidget(avatar: f.avatar, frame: f.frame, size: 40),
+            AvatarWidget(avatar: f.avatar, frame: f.frame, size: avS),
             SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -611,7 +636,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.bold)),
+                          fontSize: nameF, fontWeight: FontWeight.bold)),
                   Text(
                     f.inMatch
                         ? s('inMatch')
@@ -619,7 +644,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                             ? s('online')
                             : s('offline'),
                     style: TextStyle(
-                        fontSize: 11,
+                        fontSize: statF,
                         color: f.online
                             ? Color(0xFF7BE0A8)
                             : Color(0x66FFFFFF)),
@@ -633,7 +658,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
                   : () => _sendInvite(f),
               padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               minHeight: 0,
-              fontSize: 12,
+              fontSize: btnF,
               child: Text(s('invite')),
             ),
           ],
@@ -643,6 +668,11 @@ class _LobbyScreenState extends State<LobbyScreen> {
   }
 
   Widget _seatCard(int seat) {
+    // Seat avatar/card sizes derive from the cell width (continuous
+    // fractions — seats shrink smoothly in narrow windows).
+    final cellW = (MediaQuery.sizeOf(context).width - 44) / 2;
+    final avSize = (cellW * 0.42).clamp(38.0, 56.0);
+    final cardMinH = (cellW * 1.05).clamp(100.0, 132.0);
     final matches = _members.where((m) => m.seat == seat).toList();
     final m = matches.isEmpty ? null : matches.first;
     final myTeam = seat % 2 == _mySeat % 2;
@@ -657,7 +687,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
         ),
         child: Text(myTeam ? s('yourTeam') : s('theirTeam'),
             style: TextStyle(
-                fontSize: 10,
+                fontSize: (cellW * 0.075).clamp(8.5, 10.0),
                 fontWeight: FontWeight.bold,
                 color: myTeam ? Color(0xFF2A1D00) : Colors.white)),
       ),
@@ -668,17 +698,18 @@ class _LobbyScreenState extends State<LobbyScreen> {
       inner = Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          AvatarWidget(avatar: m.avatar, frame: m.frame, size: 56),
+          AvatarWidget(avatar: m.avatar, frame: m.frame, size: avSize),
           SizedBox(height: 8),
           Text('${m.publicId == _hostPublicId ? '👑 ' : ''}${m.username}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                  fontSize: 14, fontWeight: FontWeight.bold)),
+                  fontSize: (cellW * 0.105).clamp(12.0, 14.0),
+                  fontWeight: FontWeight.bold)),
           SizedBox(height: 4),
           Text(m.ready ? s('ready_mark') : s('notReady'),
               style: TextStyle(
-                  fontSize: 12,
+                  fontSize: (cellW * 0.09).clamp(10.5, 12.0),
                   fontWeight: FontWeight.bold,
                   color: m.ready
                       ? Color(0xFF7BE0A8)
@@ -690,7 +721,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
           if (m.publicId > 0) widget.onOpenProfile?.call(m.publicId);
         },
         child: Container(
-          constraints: BoxConstraints(minHeight: 132),
+          constraints: BoxConstraints(minHeight: cardMinH),
           padding: EdgeInsets.all(12),
           decoration: panelDecoration(highlighted: m.seat == _mySeat),
           child: Stack(
@@ -707,8 +738,8 @@ class _LobbyScreenState extends State<LobbyScreen> {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Container(
-          width: 56,
-          height: 56,
+          width: avSize,
+          height: avSize,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
@@ -716,11 +747,14 @@ class _LobbyScreenState extends State<LobbyScreen> {
                 color: Color(0x4DFFFFFF), width: 2),
           ),
           child: Text('+',
-              style: TextStyle(fontSize: 24, color: Color(0x66FFFFFF))),
+              style: TextStyle(
+                  fontSize: avSize * 0.43, color: Color(0x66FFFFFF))),
         ),
         SizedBox(height: 8),
         Text(s('empty'),
-            style: TextStyle(fontSize: 12, color: Color(0x99FFFFFF))),
+            style: TextStyle(
+                fontSize: (cellW * 0.09).clamp(10.5, 12.0),
+                color: Color(0x99FFFFFF))),
       ],
     );
     return GestureDetector(
@@ -730,7 +764,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
         child: DashedFrame(
           radius: 18,
           child: Container(
-            constraints: BoxConstraints(minHeight: 132),
+            constraints: BoxConstraints(minHeight: cardMinH),
             padding: EdgeInsets.all(12),
             child: Stack(
               clipBehavior: Clip.none,

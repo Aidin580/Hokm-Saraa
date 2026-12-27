@@ -111,6 +111,12 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    // Continuous fonts tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final bodyF = (sheetW * 0.036).clamp(12.0, 14.0);
+    final smallF = (sheetW * 0.031).clamp(10.5, 12.0);
+    final startF = (sheetW * 0.046).clamp(15.0, 18.0);
+    final startH = (sheetW * 0.143).clamp(46.0, 56.0);
     final enough = _balance >= _fee;
     return GameBackground(
       child: SafeArea(
@@ -120,7 +126,9 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
           right: CoinsChip(coins: _balance),
           child: SlideUpIn(
             child: Container(
-              padding: EdgeInsets.all(20),
+              padding: EdgeInsets.all(
+            (MediaQuery.sizeOf(context).width * 0.051)
+                .clamp(14.0, 20.0)),
               decoration: panelDecoration(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -128,12 +136,12 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
                   Text(
                     sf('offline_practice_desc', [faNum(_fee)]),
                     style: TextStyle(
-                        fontSize: 14, color: Color(0xB3FFFFFF), height: 1.7),
+                        fontSize: bodyF, color: Color(0xB3FFFFFF), height: 1.7),
                   ),
                   SizedBox(height: 20),
                   Text(s('matchLength'),
                       style: TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.bold)),
+                          fontSize: bodyF, fontWeight: FontWeight.bold)),
                   SizedBox(height: 8),
                   Segmented<int>(
                     value: _len,
@@ -147,7 +155,7 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
                   SizedBox(height: 20),
                   Text(s('difficulty'),
                       style: TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.bold)),
+                          fontSize: bodyF, fontWeight: FontWeight.bold)),
                   SizedBox(height: 8),
                   Segmented<AiLevel>(
                     value: _level,
@@ -162,13 +170,13 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
                     SizedBox(height: 12),
                     Text(sf('offline_pending', [faNum(_pending)]),
                         style: TextStyle(
-                            fontSize: 12, color: Color(0x80FFFFFF))),
+                            fontSize: smallF, color: Color(0x80FFFFFF))),
                   ],
                   SizedBox(height: 20),
                   GameButton.green(
                     expand: true,
-                    minHeight: 56,
-                    fontSize: 18,
+                    minHeight: startH,
+                    fontSize: startF,
                     onPressed: (enough && !_busy) ? _start : null,
                     child: enough
                         ? Text(sf('start_cost', [faNum(_fee)]))
@@ -191,7 +199,7 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
                               sf('low_coins_ad', [faNum(widget.cfg?.adReward ?? 150)]),
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: smallF,
                                   color: Color(0xBFFFFFFF),
                                   height: 1.7),
                             ),

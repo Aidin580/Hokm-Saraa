@@ -126,6 +126,10 @@ class _FriendsScreenState extends State<FriendsScreen> {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    // Continuous fonts tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final smallBtnF = (sheetW * 0.031).clamp(10.5, 12.0);
+    final bodyF = (sheetW * 0.036).clamp(12.0, 14.0);
     final friends = _friends;
     return GameBackground(
       child: SafeArea(
@@ -181,7 +185,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                         padding: EdgeInsets.symmetric(
                             horizontal: 12, vertical: 6),
                         minHeight: 0,
-                        fontSize: 12,
+                        fontSize: smallBtnF,
                         child: Text(s('accept')),
                       ),
                       SizedBox(width: 6),
@@ -190,7 +194,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                         padding: EdgeInsets.symmetric(
                             horizontal: 12, vertical: 6),
                         minHeight: 0,
-                        fontSize: 12,
+                        fontSize: smallBtnF,
                         child: Text(s('reject')),
                       ),
                     ]),
@@ -199,7 +203,9 @@ class _FriendsScreenState extends State<FriendsScreen> {
                 _sectionTitle(s('friends')),
                 if (friends.isEmpty)
                   Container(
-                    padding: EdgeInsets.all(20),
+                    padding: EdgeInsets.all(
+            (MediaQuery.sizeOf(context).width * 0.051)
+                .clamp(14.0, 20.0)),
                     decoration: BoxDecoration(
                       color: Color(0x33000000),
                       borderRadius: BorderRadius.circular(16),
@@ -208,7 +214,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                         s('noFriends'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                            fontSize: 14, color: Color(0x8CFFFFFF))),
+                            fontSize: bodyF, color: Color(0x8CFFFFFF))),
                   )
                 else
                   for (final f in friends)
@@ -218,7 +224,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                         padding: EdgeInsets.symmetric(
                             horizontal: 10, vertical: 6),
                         minHeight: 0,
-                        fontSize: 12,
+                        fontSize: smallBtnF,
                         child: Text('✕'),
                       ),
                     ]),
@@ -232,7 +238,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                         padding: EdgeInsets.symmetric(
                             horizontal: 12, vertical: 6),
                         minHeight: 0,
-                        fontSize: 12,
+                        fontSize: smallBtnF,
                         child: Text(s('cancelRequest')),
                       ),
                     ]),
@@ -249,12 +255,19 @@ class _FriendsScreenState extends State<FriendsScreen> {
         padding: EdgeInsets.only(bottom: 8),
         child: Text(t,
             style: TextStyle(
-                fontSize: 14,
+                fontSize: (MediaQuery.sizeOf(context).width * 0.036)
+                    .clamp(12.0, 14.0),
                 fontWeight: FontWeight.bold,
                 color: GameColors.gold)),
       );
 
   Widget _row(_FriendRow f, List<Widget> actions) {
+    // Continuous sizes tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final avS = (sheetW * 0.113).clamp(34.0, 44.0);
+    final dotS = avS * 0.32;
+    final nameF = (sheetW * 0.036).clamp(12.0, 14.0);
+    final statF = (sheetW * 0.028).clamp(9.5, 11.0);
     return Padding(
       padding: EdgeInsets.only(bottom: 8),
       child: Container(
@@ -274,13 +287,13 @@ class _FriendsScreenState extends State<FriendsScreen> {
                       clipBehavior: Clip.none,
                       children: [
                         AvatarWidget(
-                            avatar: f.avatar, frame: f.frame, size: 44),
+                            avatar: f.avatar, frame: f.frame, size: avS),
                         PositionedDirectional(
                           bottom: -2,
                           end: -2,
                           child: Container(
-                            width: 14,
-                            height: 14,
+                            width: dotS,
+                            height: dotS,
                             decoration: BoxDecoration(
                               color: f.online
                                   ? Color(0xFF5FE39B)
@@ -302,7 +315,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: 14,
+                                  fontSize: nameF,
                                   fontWeight: FontWeight.bold)),
                           Text(
                             sf('social_friend_status', [
@@ -314,7 +327,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                               faNum(f.level),
                             ]),
                             style: TextStyle(
-                                fontSize: 11, color: Color(0x8CFFFFFF)),
+                                fontSize: statF, color: Color(0x8CFFFFFF)),
                           ),
                         ],
                       ),
@@ -454,6 +467,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    // Continuous fonts tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final smallBtnF = (sheetW * 0.031).clamp(10.5, 12.0);
+    final bodyF = (sheetW * 0.036).clamp(12.0, 14.0);
     final items = _items;
     return GameBackground(
       child: SafeArea(
@@ -464,7 +481,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             onPressed: _readAll,
             padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             minHeight: 0,
-            fontSize: 12,
+            fontSize: smallBtnF,
             child: Text(s('markAll')),
           ),
           child: items == null
@@ -475,7 +492,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       child: Text(s('noNotifs'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                              fontSize: 14, color: Color(0x80FFFFFF))),
+                              fontSize: bodyF, color: Color(0x80FFFFFF))),
                     )
                   : Column(
                       children: [
@@ -491,6 +508,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Widget _row(_Notif x) {
+    // Continuous sizes tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final icoF = (sheetW * 0.062).clamp(19.0, 24.0);
+    final titleF = (sheetW * 0.036).clamp(12.0, 14.0);
+    final dateF = (sheetW * 0.028).clamp(9.5, 11.0);
+    final smallBtnF = (sheetW * 0.031).clamp(10.5, 12.0);
     return GestureDetector(
       onTap: () => _read(x),
       child: Container(
@@ -505,7 +528,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         child: Row(
           children: [
             Text(_notifIcons[x.category] ?? '🔔',
-                style: TextStyle(fontSize: 24)),
+                style: TextStyle(fontSize: icoF)),
             SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -513,13 +536,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 children: [
                   Text(_text(x),
                       style: TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.bold)),
+                          fontSize: titleF, fontWeight: FontWeight.bold)),
                   SizedBox(height: 2),
                   Text(
                     faDateTime(parseServerDate(x.at) ??
                         DateTime.now().toUtc()),
                     style: TextStyle(
-                        fontSize: 11, color: Color(0x73FFFFFF)),
+                        fontSize: dateF, color: Color(0x73FFFFFF)),
                   ),
                 ],
               ),
@@ -534,7 +557,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 padding: EdgeInsets.symmetric(
                     horizontal: 12, vertical: 6),
                 minHeight: 0,
-                fontSize: 12,
+                fontSize: smallBtnF,
                 child: Text(s('join')),
               ),
           ],
@@ -651,6 +674,11 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    // Continuous fonts tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final titleF = (sheetW * 0.051).clamp(16.0, 20.0);
+    final smallF = (sheetW * 0.028).clamp(9.5, 11.0);
+    final bodyF = (sheetW * 0.036).clamp(12.0, 14.0);
     final top = _top;
     return GameBackground(
       child: SafeArea(
@@ -671,7 +699,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                           SizedBox(width: 12),
                           Text(s('leaderboard'),
                               style: TextStyle(
-                                  fontSize: 20,
+                                  fontSize: titleF,
                                   fontWeight: FontWeight.w800,
                                   color: GameColors.textMain)),
                         ],
@@ -717,7 +745,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                             : s('rewardsInfo'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                            fontSize: 11, color: Color(0x80FFFFFF)),
+                            fontSize: smallF, color: Color(0x80FFFFFF)),
                       ),
                     ],
                   ),
@@ -731,7 +759,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                               child: Text(s('noEntries'),
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                      fontSize: 14,
+                                      fontSize: bodyF,
                                       color: Color(0x80FFFFFF))),
                             )
                           : ListView(
@@ -753,7 +781,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       children: [
                         Text(s('yourRank'),
                             style: TextStyle(
-                                fontSize: 11,
+                                fontSize: smallF,
                                 fontWeight: FontWeight.bold,
                                 color: Color(0x99FFFFFF))),
                         SizedBox(height: 4),
@@ -772,6 +800,14 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
 
   Widget _boardRow(_BoardRow r, String val,
       {bool pinned = false, bool showCoin = false}) {
+    // Continuous sizes tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final medalS = (sheetW * 0.082).clamp(26.0, 32.0);
+    final avS = (sheetW * 0.103).clamp(32.0, 40.0);
+    final nameF = (sheetW * 0.036).clamp(12.0, 14.0);
+    final smallF = (sheetW * 0.028).clamp(9.5, 11.0);
+    final moveF = (sheetW * 0.031).clamp(10.5, 12.0);
+    final newF = (sheetW * 0.026).clamp(9.0, 10.0);
     const medals = ['🥇', '🥈', '🥉'];
     return GestureDetector(
       onTap: () {
@@ -800,8 +836,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         child: Row(
           children: [
             Container(
-              width: 32,
-              height: 32,
+              width: medalS,
+              height: medalS,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: r.rank <= 3 && r.rank >= 1
@@ -814,7 +850,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                     ? medals[r.rank - 1]
                     : faNum(r.rank),
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: medalS * 0.44,
                   fontWeight: FontWeight.w900,
                   color: r.rank <= 3
                       ? Color(0xFF2A1D00)
@@ -823,7 +859,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               ),
             ),
             SizedBox(width: 12),
-            AvatarWidget(avatar: r.avatar, frame: r.frame, size: 40),
+            AvatarWidget(avatar: r.avatar, frame: r.frame, size: avS),
             SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -833,10 +869,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.bold)),
+                          fontSize: nameF, fontWeight: FontWeight.bold)),
                   Text(sf('level_n', [faNum(r.level)]),
                       style: TextStyle(
-                          fontSize: 11, color: Color(0x80FFFFFF))),
+                          fontSize: smallF, color: Color(0x80FFFFFF))),
                 ],
               ),
             ),
@@ -844,7 +880,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               Text(
                 '${r.move! > 0 ? '▲' : '▼'}${faNum(math.max(r.move!.abs(), 0))}',
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: moveF,
                   fontWeight: FontWeight.bold,
                   color: r.move! > 0
                       ? Color(0xFF7BE0A8)
@@ -856,7 +892,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
             if (r.isNew) ...[
               Text('NEW',
                   style: TextStyle(
-                      fontSize: 10,
+                      fontSize: newF,
                       fontWeight: FontWeight.bold,
                       color: GameColors.linkBlue)),
               SizedBox(width: 8),
@@ -866,12 +902,12 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               children: [
                 Text(val,
                     style: TextStyle(
-                        fontSize: 14,
+                        fontSize: nameF,
                         fontWeight: FontWeight.w900,
                         color: GameColors.gold)),
                 if (showCoin) ...[
                   SizedBox(width: 4),
-                  Coin(size: 14),
+                  Coin(size: nameF),
                 ],
               ],
             ),

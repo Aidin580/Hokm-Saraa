@@ -439,6 +439,17 @@ class _TableViewState extends State<TableView> {
         final tw = math.min(74.0, w * 0.19);
         // Trump badge scales continuously with the window width.
         final trumpBadge = (w * 0.115).clamp(34.0, 46.0);
+        // Continuous chrome fonts/sizes (380px baseline) so every
+        // bar/prompt/button shrinks smoothly in narrow windows.
+        final menuF = (w * 0.046).clamp(14.0, 18.0);
+        final menuW = (w * 0.113).clamp(36.0, 44.0);
+        final scoreLabF = (w * 0.026).clamp(8.5, 10.0);
+        final hintF = (w * 0.031).clamp(10.5, 12.0);
+        final hintH = (cw * 0.55).clamp(28.0, 40.0);
+        final bannerF = (w * 0.031).clamp(10.5, 12.0);
+        final tekBtnF = (w * 0.033).clamp(11.0, 13.0);
+        final actBtnF = (w * 0.036).clamp(12.0, 14.0);
+
         final (f1, f2) = widget.felt2.isNotEmpty
             ? widget.felt2.first
             : (Color(0xFF1C7A52), Color(0xFF0D4A30));
@@ -468,7 +479,7 @@ class _TableViewState extends State<TableView> {
                           padding: EdgeInsets.symmetric(
                               horizontal: 12, vertical: 8),
                           minHeight: 0,
-                          fontSize: 18,
+                          fontSize: menuF,
                           child: Text('☰', style: TextStyle(height: 1)),
                         ),
                         // Score pill centered, trump badge overlapping
@@ -493,11 +504,12 @@ class _TableViewState extends State<TableView> {
                                         children: [
                                           Text(s('us'),
                                               style: TextStyle(
-                                                  fontSize: 10,
+                                                  fontSize: scoreLabF,
                                                   color: Color(0x99FFFFFF))),
                                           Text(faNum(g.handsWon[myTeam]),
                                               style: TextStyle(
-                                                  fontSize: 30,
+                                                  fontSize: (w * 0.075)
+                                                      .clamp(20.0, 30.0),
                                                   fontWeight: FontWeight.w900,
                                                   color: GameColors.gold,
                                                   height: 1.1)),
@@ -515,11 +527,12 @@ class _TableViewState extends State<TableView> {
                                         children: [
                                           Text(s('them'),
                                               style: TextStyle(
-                                                  fontSize: 10,
+                                                  fontSize: scoreLabF,
                                                   color: Color(0x99FFFFFF))),
                                           Text(faNum(g.handsWon[1 - myTeam]),
                                               style: TextStyle(
-                                                  fontSize: 30,
+                                                  fontSize: (w * 0.075)
+                                                      .clamp(20.0, 30.0),
                                                   fontWeight: FontWeight.w900,
                                                   height: 1.1)),
                                         ],
@@ -563,7 +576,7 @@ class _TableViewState extends State<TableView> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 44),
+                        SizedBox(width: menuW),
                       ],
                     ),
                   ),
@@ -608,9 +621,9 @@ class _TableViewState extends State<TableView> {
                       children: [
                         Expanded(
                           child: Text(s('tek_prompt'),
-                              style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
+                              style: TextStyle(
+                                  fontSize: bannerF,
+                                  fontWeight: FontWeight.w700,
                                   color: Colors.white)),
                         ),
                         const SizedBox(width: 8),
@@ -629,7 +642,7 @@ class _TableViewState extends State<TableView> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 6),
                           minHeight: 0,
-                          fontSize: 13,
+                          fontSize: tekBtnF,
                           child: Text(s('tek_give')),
                         ),
                       ],
@@ -652,7 +665,7 @@ class _TableViewState extends State<TableView> {
                       children: [
                         Text(s('ai_playing_for_you'),
                             style: TextStyle(
-                                fontSize: 12,
+                                fontSize: bannerF,
                                 fontWeight: FontWeight.bold,
                                 color: GameColors.aiGreen)),
                         if (widget.canResume && widget.onResume != null)
@@ -661,7 +674,7 @@ class _TableViewState extends State<TableView> {
                             padding: EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 4),
                             minHeight: 0,
-                            fontSize: 12,
+                            fontSize: bannerF,
                             child: Text(s('takeBack')),
                           ),
                       ],
@@ -682,7 +695,7 @@ class _TableViewState extends State<TableView> {
                       // the selected card lifts 18px into this zone
                       // and must never slide under the glyphs.
                       SizedBox(
-                        height: 40,
+                        height: hintH,
                         child: Align(
                           alignment: Alignment.topCenter,
                           child: Padding(
@@ -695,19 +708,19 @@ class _TableViewState extends State<TableView> {
                                             ? s('tek_waiting')
                                             : s('tek_declared'),
                                     style: TextStyle(
-                                        fontSize: 12,
+                                        fontSize: hintF,
                                         fontWeight: FontWeight.bold,
                                         color: GameColors.gold))
                                 : showRedealBtn
                                     ? Text(s('redeal_hint'),
                                         style: TextStyle(
-                                            fontSize: 12,
+                                            fontSize: hintF,
                                             fontWeight: FontWeight.bold,
                                             color: GameColors.gold))
                                     : myTurn
                                         ? Text(s('your_turn_tap'),
                                             style: TextStyle(
-                                                fontSize: 12,
+                                                fontSize: hintF,
                                                 fontWeight: FontWeight.bold,
                                                 color: GameColors.gold))
                                         : const SizedBox.shrink(),
@@ -739,7 +752,7 @@ class _TableViewState extends State<TableView> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 20, vertical: 11),
                                 minHeight: 0,
-                                fontSize: 14,
+                                fontSize: actBtnF,
                                 child: Text(s('redeal_btn')),
                               )
                             : Row(
@@ -753,7 +766,7 @@ class _TableViewState extends State<TableView> {
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 20, vertical: 11),
                                     minHeight: 0,
-                                    fontSize: 14,
+                                    fontSize: actBtnF,
                                     child: Text(s('tek_btn')),
                                   ),
                                   SizedBox(width: 10),
@@ -765,7 +778,7 @@ class _TableViewState extends State<TableView> {
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 20, vertical: 11),
                                     minHeight: 0,
-                                    fontSize: 14,
+                                    fontSize: actBtnF,
                                     child: Text(s('tek_pass')),
                                   ),
                                 ],
@@ -814,6 +827,8 @@ class _TableViewState extends State<TableView> {
   }
 
   Widget _chatButton(double cw) {
+    final chatBtnF2 =
+        (MediaQuery.sizeOf(context).width * 0.046).clamp(14.0, 18.0);
     return GameButton.ghost(
       onPressed: () {
         GameAudio.click();
@@ -821,7 +836,7 @@ class _TableViewState extends State<TableView> {
       },
       padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       minHeight: 0,
-      fontSize: 18,
+      fontSize: chatBtnF2,
       child: Text('💬', style: TextStyle(height: 1)),
     );
   }
@@ -878,7 +893,9 @@ class _TableViewState extends State<TableView> {
                 padding: EdgeInsets.symmetric(
                     horizontal: 8, vertical: 6),
                 minHeight: 0,
-                fontSize: 12,
+                fontSize:
+                    (MediaQuery.sizeOf(context).width * 0.031)
+                        .clamp(10.5, 12.0),
                 child: Text(quickChatText(q.$1),
                     maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
@@ -1062,8 +1079,8 @@ class _TableViewState extends State<TableView> {
             right: -6,
             top: -6,
             child: Container(
-              width: 20,
-              height: 20,
+              width: (bw * 0.42).clamp(14.0, 20.0),
+              height: (bw * 0.42).clamp(14.0, 20.0),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: const Color(0xD9000000),
@@ -1072,7 +1089,7 @@ class _TableViewState extends State<TableView> {
               ),
               child: Text(faNum(n),
                   style: TextStyle(
-                      fontSize: 11,
+                      fontSize: (bw * 0.23).clamp(8.5, 11.0),
                       fontWeight: FontWeight.w900,
                       color: GameColors.gold,
                       height: 1)),
@@ -1368,8 +1385,10 @@ class _TableViewState extends State<TableView> {
                       border: Border.all(color: GameColors.gold, width: 1.4),
                     ),
                     child: Text('✦ ${s('tek_done')}',
-                        style: const TextStyle(
-                            fontSize: 13,
+                        style: TextStyle(
+                            fontSize:
+                                (MediaQuery.sizeOf(context).width * 0.033)
+                                    .clamp(11.0, 13.0),
                             fontWeight: FontWeight.w900,
                             color: Colors.white)),
                   ),
@@ -1431,7 +1450,8 @@ class _TableViewState extends State<TableView> {
         child: Text(text,
             textAlign: TextAlign.center,
             style: TextStyle(
-                fontSize: 16,
+                fontSize: (MediaQuery.sizeOf(context).width * 0.041)
+                    .clamp(13.0, 16.0),
                 fontWeight: FontWeight.w900,
                 color: Colors.white)),
       ),
@@ -1447,7 +1467,10 @@ class _TableViewState extends State<TableView> {
       ),
       child: Text(sf('choosing_trump', [widget.seats[widget.game.hakem].name]),
           style: TextStyle(
-              fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white)),
+              fontSize: (MediaQuery.sizeOf(context).width * 0.036)
+                  .clamp(12.0, 14.0),
+              fontWeight: FontWeight.bold,
+              color: Colors.white)),
     );
   }
 
@@ -1610,7 +1633,7 @@ class _SeatView extends StatelessWidget {
                         child: Text('AI',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                                fontSize: 10,
+                                fontSize: (size * 0.22).clamp(8.0, 10.0),
                                 fontWeight: FontWeight.w800,
                                 height: 1.4,
                                 color: GameColors.aiGreen)),
@@ -1634,7 +1657,7 @@ class _SeatView extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontSize: 12,
+                    fontSize: (size * 0.26).clamp(9.5, 12.0),
                     fontWeight: FontWeight.bold,
                     height: 1.5,
                     color: mine ? Color(0xFF2A1D00) : Colors.white)),
@@ -1717,7 +1740,10 @@ class _BubblePill extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-                fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1B2B22))),
+                fontSize: (MediaQuery.sizeOf(context).width * 0.031)
+                    .clamp(10.5, 12.0),
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF1B2B22))),
       ),
     );
   }
@@ -2320,7 +2346,8 @@ class _RedealPile extends StatelessWidget {
           ),
           child: Text(s('redeal_thrown'),
               style: TextStyle(
-                  fontSize: 10,
+                  fontSize: (MediaQuery.sizeOf(context).width * 0.026)
+                      .clamp(9.0, 10.0),
                   fontWeight: FontWeight.bold,
                   color: GameColors.gold)),
         ),
@@ -2407,7 +2434,8 @@ class _TrumpPickerOverlay extends StatelessWidget {
             children: [
               Text(s('chooseTrump'),
                   style: const TextStyle(
-                      fontSize: 24,
+                      fontSize: (MediaQuery.sizeOf(context).width * 0.062)
+                          .clamp(19.0, 24.0),
                       fontWeight: FontWeight.w900,
                       color: Colors.white,
                       shadows: [
@@ -2541,9 +2569,11 @@ class _HandDoneBannerState extends State<_HandDoneBanner>
   }
 
   Widget _sticker(bool won) {
+    final stkS = (MediaQuery.sizeOf(context).width * 0.118)
+        .clamp(34.0, 46.0);
     return Container(
-      width: 46,
-      height: 46,
+      width: stkS,
+      height: stkS,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: const Color(0xFFF3D27A),
@@ -2554,7 +2584,8 @@ class _HandDoneBannerState extends State<_HandDoneBanner>
               color: Color(0x80000000), blurRadius: 8, offset: Offset(0, 3)),
         ],
       ),
-      child: Text(won ? '🏆' : '💪', style: const TextStyle(fontSize: 23)),
+      child: Text(won ? '🏆' : '💪',
+          style: TextStyle(fontSize: stkS * 0.5)),
     );
   }
 
@@ -2582,13 +2613,17 @@ class _HandDoneBannerState extends State<_HandDoneBanner>
     final details =
         '${sf(won ? 'hand_detail_won' : 'hand_detail_lost', [faNum(widget.hr.handNo), faNum(a), faNum(b)])}'
         ' • ${widget.hr.hakemTeamWon ? s('hakemStays') : s('hakemPasses')}';
+    // Ribbon sizes scale continuously with the window width.
+    final rw = MediaQuery.sizeOf(context).width;
     final ribbon = Stack(
       clipBehavior: Clip.none,
       alignment: Alignment.center,
       children: [
         Container(
-          width: MediaQuery.of(context).size.width * 0.9,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          width: rw * 0.9,
+          padding: EdgeInsets.symmetric(
+              horizontal: (rw * 0.06).clamp(14.0, 24.0),
+              vertical: (rw * 0.04).clamp(10.0, 16.0)),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             gradient: LinearGradient(
@@ -2611,8 +2646,8 @@ class _HandDoneBannerState extends State<_HandDoneBanner>
             children: [
               Text(won ? s('hand_won_us') : s('hand_lost_us'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 25,
+                  style: TextStyle(
+                      fontSize: (rw * 0.062).clamp(17.0, 25.0),
                       fontWeight: FontWeight.w900,
                       color: Colors.white,
                       shadows: [
@@ -2625,7 +2660,8 @@ class _HandDoneBannerState extends State<_HandDoneBanner>
               Text(details,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      fontSize: 13, color: Colors.white.withAlpha(221))),
+                      fontSize: (rw * 0.032).clamp(10.5, 13.0),
+                      color: Colors.white.withAlpha(221))),
               if (widget.hr.kot > 0) ...[
                 const SizedBox(height: 5),
                 Text(
@@ -2633,8 +2669,8 @@ class _HandDoneBannerState extends State<_HandDoneBanner>
                         ? 'kot_hakem_banner'
                         : 'kot_banner', [faNum(widget.hr.kot)]),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        fontSize: 15,
+                    style: TextStyle(
+                        fontSize: (rw * 0.037).clamp(12.0, 15.0),
                         fontWeight: FontWeight.w900,
                         color: Color(0xFFFFE9A8),
                         shadows: [
@@ -2647,13 +2683,19 @@ class _HandDoneBannerState extends State<_HandDoneBanner>
             ],
           ),
         ),
-        PositionedDirectional(start: -12, child: _ornament(won)),
-        PositionedDirectional(end: -12, child: _ornament(won)),
+        PositionedDirectional(
+            start: -12,
+            child: _ornament(won, size: (rw * 0.05).clamp(14.0, 20.0))),
+        PositionedDirectional(
+            end: -12,
+            child: _ornament(won, size: (rw * 0.05).clamp(14.0, 20.0))),
         PositionedDirectional(
             top: -10,
             start: 0,
             end: 0,
-            child: Center(child: _ornament(won, size: 16))),
+            child: Center(
+                child: _ornament(won,
+                    size: (rw * 0.041).clamp(12.0, 16.0)))),
         PositionedDirectional(top: -16, end: 18, child: _sticker(won)),
       ],
     );
@@ -2962,7 +3004,7 @@ class _HakemRevealState extends State<_HakemReveal> {
                 done ? sf('became_hakem', [hk.name]) : s('dealing'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                    fontSize: 17,
+                    fontSize: (fw * 0.064).clamp(13.0, 17.0),
                     fontWeight: FontWeight.w900,
                     color: GameColors.gold,
                     shadows: [

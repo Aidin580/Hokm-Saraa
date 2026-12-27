@@ -252,6 +252,14 @@ class _ResultPopupState extends State<ResultPopup>
     final theirPts = r.handsWon[1 - myTeam];
     final diff = (myPts - theirPts).abs();
     final shutout = _won && theirPts == 0 && myPts > 0;
+    // Continuous fonts tied to the window width (390px baseline).
+    final rw2 = MediaQuery.sizeOf(context).width;
+    final winF = (rw2 * 0.092).clamp(28.0, 36.0);
+    final subF = (rw2 * 0.033).clamp(11.0, 13.0);
+    final noteF = (rw2 * 0.031).clamp(10.5, 12.0);
+    final lvlF = (rw2 * 0.036).clamp(12.0, 14.0);
+    final btnH = (rw2 * 0.143).clamp(46.0, 56.0);
+    final btnF = (rw2 * 0.046).clamp(15.0, 18.0);
     final mine = r.players.where((p) => p.seat == widget.you).toList();
     final order = [...r.players]
       ..sort((a, b) {
@@ -316,7 +324,7 @@ class _ResultPopupState extends State<ResultPopup>
           const SizedBox(height: 12),
           Text(_won ? s('victory') : s('defeat'),
               style: TextStyle(
-                  fontSize: 36,
+                  fontSize: winF,
                   fontWeight: FontWeight.w900,
                   color: _won ? GameColors.gold : const Color(0xCCFFFFFF),
                   shadows: [
@@ -332,8 +340,8 @@ class _ResultPopupState extends State<ResultPopup>
                   ? s('shutout_win')
                   : (_won ? s('win_subtitle') : s('lose_subtitle')),
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                  fontSize: 13, color: Color(0xB3FFFFFF))),
+              style: TextStyle(
+                  fontSize: subF, color: const Color(0xB3FFFFFF))),
           const SizedBox(height: 16),
           _scorePanel(myPts, theirPts, diff),
           const SizedBox(height: 14),
@@ -347,8 +355,8 @@ class _ResultPopupState extends State<ResultPopup>
             const SizedBox(height: 12),
             Text(s('practiceNote'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                    fontSize: 12, color: Color(0x8CFFFFFF))),
+                style: TextStyle(
+                    fontSize: noteF, color: const Color(0x8CFFFFFF))),
           ],
           if (!widget.offline &&
               mine.isNotEmpty &&
@@ -358,7 +366,7 @@ class _ResultPopupState extends State<ResultPopup>
               delay: const Duration(milliseconds: 560),
               child: Text(sf('level_up', [faNum(mine.first.levelAfter)]),
                   style: const TextStyle(
-                      fontSize: 14,
+                      fontSize: lvlF,
                       fontWeight: FontWeight.w900,
                       color: Color(0xFF7BE0A8))),
             ),
@@ -380,8 +388,8 @@ class _ResultPopupState extends State<ResultPopup>
                 ],
                 GameButton.gold(
                   expand: true,
-                  minHeight: 56,
-                  fontSize: 18,
+                  minHeight: btnH,
+                  fontSize: btnF,
                   onPressed: () {
                     GameAudio.click();
                     widget.onBackHome();
@@ -404,6 +412,7 @@ class _ResultPopupState extends State<ResultPopup>
     // Cap by window width so the medallion fits narrow freeform
     // windows too (the rays paint past it harmlessly).
     final mw = math.min(176.0, MediaQuery.sizeOf(context).width - 64);
+    final medS = (mw * 0.59).clamp(52.0, 104.0);
     return SizedBox(
       width: mw,
       height: mw * 0.75,
@@ -431,8 +440,8 @@ class _ResultPopupState extends State<ResultPopup>
               child: child,
             ),
             child: Container(
-              width: 104,
-              height: 104,
+              width: medS,
+              height: medS,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
@@ -462,7 +471,7 @@ class _ResultPopupState extends State<ResultPopup>
                 ],
               ),
               child: Text(_won ? '🏆' : '🎴',
-                  style: const TextStyle(fontSize: 54)),
+                  style: TextStyle(fontSize: medS * 0.52)),
             ),
           ),
         ],
@@ -471,6 +480,12 @@ class _ResultPopupState extends State<ResultPopup>
   }
 
   Widget _scorePanel(int myPts, int theirPts, int diff) {
+    // Continuous sizes tied to the window width (390px baseline).
+    final rw3 = MediaQuery.sizeOf(context).width;
+    final labF = (rw3 * 0.031).clamp(10.5, 12.0);
+    final vsS = (rw3 * 0.103).clamp(32.0, 40.0);
+    final barH = (rw3 * 0.021).clamp(6.0, 8.0);
+    final marginF = (rw3 * 0.028).clamp(9.5, 11.0);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
@@ -481,8 +496,8 @@ class _ResultPopupState extends State<ResultPopup>
       child: Column(
         children: [
           Text(s('finalScore'),
-              style:
-                  const TextStyle(fontSize: 12, color: Color(0x99FFFFFF))),
+              style: TextStyle(
+                  fontSize: labF, color: const Color(0x99FFFFFF))),
           const SizedBox(height: 10),
           Directionality(
             textDirection: TextDirection.ltr,
@@ -491,8 +506,8 @@ class _ResultPopupState extends State<ResultPopup>
               children: [
                 _scoreCol(s('us'), myPts, _won),
                 Container(
-                  width: 40,
-                  height: 40,
+                  width: vsS,
+                  height: vsS,
                   margin: const EdgeInsets.symmetric(horizontal: 20),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
@@ -500,9 +515,9 @@ class _ResultPopupState extends State<ResultPopup>
                     color: const Color(0x40000000),
                     border: Border.all(color: Colors.white24),
                   ),
-                  child: const Text('VS',
+                  child: Text('VS',
                       style: TextStyle(
-                          fontSize: 12,
+                          fontSize: vsS * 0.3,
                           fontWeight: FontWeight.w900,
                           color: Color(0xB3FFFFFF))),
                 ),
@@ -520,11 +535,11 @@ class _ResultPopupState extends State<ResultPopup>
                 child: Row(
                   children: [
                     Container(
-                        height: 8,
+                        height: barH,
                         width: c.maxWidth * myShare,
                         color: GameColors.gold),
                     Container(
-                        height: 8,
+                        height: barH,
                         width: c.maxWidth * (1 - myShare),
                         color: const Color(0x33FFFFFF)),
                   ],
@@ -534,20 +549,24 @@ class _ResultPopupState extends State<ResultPopup>
           ),
           const SizedBox(height: 8),
           Text(sf('margin_diff', [faNum(diff)]),
-              style:
-                  const TextStyle(fontSize: 11, color: Color(0x99FFFFFF))),
+              style: TextStyle(
+                  fontSize: marginF, color: const Color(0x99FFFFFF))),
         ],
       ),
     );
   }
 
   Widget _scoreCol(String label, int pts, bool lead) {
+    // Continuous fonts tied to the window width (390px baseline).
+    final rw4 = MediaQuery.sizeOf(context).width;
+    final labF = (rw4 * 0.031).clamp(10.5, 12.0);
+    final numF = (rw4 * 0.113).clamp(34.0, 44.0);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(label,
-            style:
-                const TextStyle(fontSize: 12, color: Color(0x99FFFFFF))),
+            style: TextStyle(
+                fontSize: labF, color: const Color(0x99FFFFFF))),
         TweenAnimationBuilder<double>(
           tween: Tween<double>(begin: 0, end: pts.toDouble()),
           duration: _reduceMotion
@@ -555,7 +574,7 @@ class _ResultPopupState extends State<ResultPopup>
               : const Duration(milliseconds: 750),
           builder: (_, v, __) => Text(faNum(v.round()),
               style: TextStyle(
-                  fontSize: 44,
+                  fontSize: numF,
                   fontWeight: FontWeight.w900,
                   height: 1.1,
                   color: lead ? GameColors.gold : Colors.white)),
@@ -565,6 +584,14 @@ class _ResultPopupState extends State<ResultPopup>
   }
 
   Widget _playerRow(ResultPlayer p) {
+    // Continuous sizes tied to the window width (390px baseline).
+    final rw5 = MediaQuery.sizeOf(context).width;
+    final avS = (rw5 * 0.108).clamp(34.0, 42.0);
+    final nameF = (rw5 * 0.036).clamp(12.0, 14.0);
+    final aiF = (rw5 * 0.023).clamp(8.0, 9.0);
+    final smallF = (rw5 * 0.031).clamp(10.5, 12.0);
+    final lvlF = (rw5 * 0.028).clamp(9.5, 11.0);
+    final crownS = (rw5 * 0.077).clamp(24.0, 30.0);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
@@ -580,7 +607,7 @@ class _ResultPopupState extends State<ResultPopup>
         children: [
           Opacity(
             opacity: p.won ? 1 : 0.75,
-            child: AvatarWidget(avatar: p.avatar, frame: p.frame, size: 42),
+            child: AvatarWidget(avatar: p.avatar, frame: p.frame, size: avS),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -593,8 +620,8 @@ class _ResultPopupState extends State<ResultPopup>
                       child: Text(p.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 14, fontWeight: FontWeight.bold)),
+                          style: TextStyle(
+                              fontSize: nameF, fontWeight: FontWeight.bold)),
                     ),
                     if (p.bot) ...[
                       const SizedBox(width: 6),
@@ -607,7 +634,7 @@ class _ResultPopupState extends State<ResultPopup>
                         ),
                         child: const Text('AI',
                             style: TextStyle(
-                                fontSize: 9,
+                                fontSize: aiF,
                                 fontWeight: FontWeight.w800,
                                 color: GameColors.aiGreen)),
                       ),
@@ -615,8 +642,8 @@ class _ResultPopupState extends State<ResultPopup>
                     if (p.seat == widget.you) ...[
                       const SizedBox(width: 4),
                       Text(s('you_paren'),
-                          style: const TextStyle(
-                              fontSize: 12, color: GameColors.gold)),
+                          style: TextStyle(
+                              fontSize: smallF, color: GameColors.gold)),
                     ],
                   ],
                 ),
@@ -624,7 +651,7 @@ class _ResultPopupState extends State<ResultPopup>
                   sf('level_n', [faNum(p.levelAfter)]) +
                       '${p.levelAfter > p.levelBefore ? '  ⬆ ارتقای سطح!' : ''}',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: lvlF,
                     color: p.levelAfter > p.levelBefore
                         ? const Color(0xFF7BE0A8)
                         : const Color(0x8CFFFFFF),
@@ -646,28 +673,28 @@ class _ResultPopupState extends State<ResultPopup>
                     children: [
                       Text('+${faNum(p.coins)}',
                           style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: smallF,
                               fontWeight: FontWeight.w900,
                               color: GameColors.gold)),
                       const SizedBox(width: 4),
-                      Coin(size: 14),
+                      Coin(size: smallF + 2),
                     ],
                   ),
                   Text(sf('xp_gain', [faNum(p.xp)]),
                       style: const TextStyle(
-                          fontSize: 12, color: Color(0xFF7BE0A8))),
+                          fontSize: smallF, color: const Color(0xFF7BE0A8))),
                 ] else
                   const Text('—',
                       style: TextStyle(
-                          fontSize: 12, color: Color(0x66FFFFFF))),
+                          fontSize: smallF, color: const Color(0x66FFFFFF))),
               ],
             ),
           if (p.won)
             Padding(
               padding: const EdgeInsetsDirectional.only(start: 8),
               child: Container(
-                width: 30,
-                height: 30,
+                width: crownS,
+                height: crownS,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
@@ -676,7 +703,7 @@ class _ResultPopupState extends State<ResultPopup>
                   ),
                   border: Border.all(color: const Color(0x99FFFFFF)),
                 ),
-                child: const Text('👑', style: TextStyle(fontSize: 14)),
+                child: Text('👑', style: TextStyle(fontSize: crownS * 0.47)),
               ),
             ),
         ],

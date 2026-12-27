@@ -362,8 +362,10 @@ class _BootScreenState extends State<BootScreen> {
             left: 14,
             bottom: 12 + MediaQuery.paddingOf(context).bottom,
             child: Text('v$appVersion',
-                style:
-                    TextStyle(fontSize: 11, color: Color(0x8CFFFFFF))),
+                style: TextStyle(
+                    fontSize: (MediaQuery.sizeOf(context).width * 0.028)
+                        .clamp(9.5, 11.0),
+                    color: Color(0x8CFFFFFF))),
           ),
         ],
       ),
@@ -445,13 +447,15 @@ class _BootScreenState extends State<BootScreen> {
                             label,
                             key: ValueKey<String>(label),
                             style: TextStyle(
-                                fontSize: 14,
+                                fontSize: (MediaQuery.sizeOf(context).width * 0.036)
+                                    .clamp(12.0, 14.0),
                                 fontWeight: FontWeight.bold,
                                 color: GameColors.gold),
                           ),
                           SizedBox(height: 8),
                           Container(
-                            height: 14,
+                            height: (MediaQuery.sizeOf(context).width * 0.036)
+                                .clamp(11.0, 14.0),
                             padding: EdgeInsets.all(2),
                             decoration: BoxDecoration(
                               color: Color(0x8C000000),
@@ -492,7 +496,8 @@ class _BootScreenState extends State<BootScreen> {
                             textDirection: TextDirection.ltr,
                             child: Text('${_pct.floor()}%',
                                 style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: (MediaQuery.sizeOf(context).width * 0.031)
+                                        .clamp(10.5, 12.0),
                                     color: Color(0x99FFFFFF))),
                           ),
                           ValueListenableBuilder<String>(
@@ -506,7 +511,8 @@ class _BootScreenState extends State<BootScreen> {
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                           color: Colors.redAccent,
-                                          fontSize: 11),
+                                          fontSize: (MediaQuery.sizeOf(context).width * 0.028)
+                                              .clamp(9.5, 11.0)),
                                     ),
                                   ),
                           ),
@@ -549,21 +555,31 @@ class _BootScreenState extends State<BootScreen> {
           width: double.infinity,
           margin: EdgeInsets.symmetric(horizontal: 24),
           constraints: BoxConstraints(maxWidth: 384),
-          padding: EdgeInsets.all(24),
+          padding: EdgeInsets.all(
+            (MediaQuery.sizeOf(context).width * 0.062)
+                .clamp(16.0, 24.0)),
           decoration: panelDecoration(),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(icon, style: TextStyle(fontSize: 48)),
+              Text(icon,
+                  style: TextStyle(
+                      fontSize: (MediaQuery.sizeOf(context).width * 0.123)
+                          .clamp(38.0, 48.0))),
               SizedBox(height: 12),
               Text(title,
                   style: TextStyle(
-                      fontSize: 20, fontWeight: FontWeight.w800)),
+                      fontSize: (MediaQuery.sizeOf(context).width * 0.051)
+                          .clamp(16.0, 20.0),
+                      fontWeight: FontWeight.w800)),
               SizedBox(height: 8),
               Text(body,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      fontSize: 14, color: Color(0xB3FFFFFF), height: 1.7)),
+                      fontSize: (MediaQuery.sizeOf(context).width * 0.036)
+                          .clamp(12.0, 14.0),
+                      color: Color(0xB3FFFFFF),
+                      height: 1.7)),
               SizedBox(height: 20),
               for (var i = 0; i < actions.length; i++) ...[
                 actions[i],
@@ -656,7 +672,10 @@ class _BootScreenState extends State<BootScreen> {
         ),
         if (_exitHint)
           Text(s('exitHint'),
-              style: TextStyle(fontSize: 12, color: Color(0x99FFFFFF))),
+              style: TextStyle(
+                  fontSize: (MediaQuery.sizeOf(context).width * 0.031)
+                      .clamp(10.5, 12.0),
+                  color: Color(0x99FFFFFF))),
       ],
     );
   }
@@ -813,7 +832,8 @@ class _StudioSplashMarkState extends State<_StudioSplashMark> {
           Text(
             s('studio_name'),
             style: TextStyle(
-              fontSize: 22,
+              fontSize: (MediaQuery.sizeOf(context).width * 0.056)
+                  .clamp(18.0, 22.0),
               fontWeight: FontWeight.w800,
               letterSpacing: 0.5,
               color: GameColors.gold,

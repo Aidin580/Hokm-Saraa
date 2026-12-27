@@ -157,6 +157,13 @@ class _StoreScreenState extends State<StoreScreen> {
         .scale(1)
         .clamp(1.0, 1.9)
         .toDouble();
+    // Continuous fonts tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final chipF = (sheetW * 0.036).clamp(12.0, 14.0);
+    final chipRowH = (sheetW * 0.092).clamp(30.0, 36.0);
+    final selF = (sheetW * 0.028).clamp(9.5, 11.0);
+    final cntF = (sheetW * 0.026).clamp(9.0, 10.0);
+    final payF = (sheetW * 0.031).clamp(10.5, 12.0);
     return GameBackground(
       child: SafeArea(
         child: ScreenScaffold(
@@ -182,7 +189,7 @@ class _StoreScreenState extends State<StoreScreen> {
               if (_tab == 'items') ...[
                 SizedBox(height: 12),
                 SizedBox(
-                  height: 36,
+                  height: chipRowH,
                   child: ListView(
                     scrollDirection: Axis.horizontal,
                     children: [
@@ -204,7 +211,7 @@ class _StoreScreenState extends State<StoreScreen> {
                             ),
                             child: Text(t.value,
                                 style: TextStyle(
-                                    fontSize: 14,
+                                    fontSize: chipF,
                                     fontWeight: FontWeight.bold,
                                     color: _type == t.key
                                         ? Color(0xFF2A1D00)
@@ -223,13 +230,13 @@ class _StoreScreenState extends State<StoreScreen> {
                     children: [
                       Text(s('selected_bundle'),
                           style: TextStyle(
-                              fontSize: 11,
+                              fontSize: selF,
                               fontWeight: FontWeight.w900,
                               letterSpacing: 0.44,
                               color: Color(0xFFE7C982))),
                       Text(sf('items_n', [faNum(_items.length)]),
                           style: TextStyle(
-                              fontSize: 10,
+                              fontSize: cntF,
                               fontWeight: FontWeight.w600,
                               color: Color(0x66FFFFFF))),
                     ],
@@ -275,7 +282,7 @@ class _StoreScreenState extends State<StoreScreen> {
                 SizedBox(height: 12),
                 Text(s('paymentsOff'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: Color(0x80FFFFFF))),
+                    style: TextStyle(fontSize: payF, color: Color(0x80FFFFFF))),
               ],
               if (_tab == 'bundles') ...[
                 SizedBox(height: 12),
@@ -285,7 +292,7 @@ class _StoreScreenState extends State<StoreScreen> {
                 ],
                 Text(s('paymentsOff'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: Color(0x80FFFFFF))),
+                    style: TextStyle(fontSize: payF, color: Color(0x80FFFFFF))),
               ],
             ],
           ),
@@ -295,6 +302,14 @@ class _StoreScreenState extends State<StoreScreen> {
   }
 
   Widget _heading() {
+    // Continuous fonts tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final eyeF = (sheetW * 0.023).clamp(8.0, 9.0);
+    final titleF = (sheetW * 0.056).clamp(18.0, 22.0);
+    final tagF = (sheetW * 0.028).clamp(9.5, 11.0);
+    final coinsF = (sheetW * 0.038).clamp(12.5, 15.0);
+    final coinsLabF = (sheetW * 0.021).clamp(7.5, 8.0);
+    final coinS = (sheetW * 0.049).clamp(15.0, 19.0);
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: 17),
       decoration: BoxDecoration(
@@ -317,14 +332,14 @@ class _StoreScreenState extends State<StoreScreen> {
               children: [
                 Text('HOKM SARAA · BAZAAR',
                     style: TextStyle(
-                        fontSize: 9,
+                        fontSize: eyeF,
                         letterSpacing: 1.8,
                         fontWeight: FontWeight.w900,
                         color: Color(0xFFD6AD61))),
                 SizedBox(height: 3),
                 Text(s('store_title'),
                     style: TextStyle(
-                        fontSize: 22,
+                        fontSize: titleF,
                         fontWeight: FontWeight.w900,
                         height: 1.35,
                         color: Color(0xFFF2D18A),
@@ -338,7 +353,7 @@ class _StoreScreenState extends State<StoreScreen> {
                 Opacity(
                   opacity: 0.72,
                   child: Text(s('store_tagline'),
-                      style: TextStyle(fontSize: 11, color: Color(0xFFE8D9BD))),
+                      style: TextStyle(fontSize: tagF, color: Color(0xFFE8D9BD))),
                 ),
               ],
             ),
@@ -357,18 +372,18 @@ class _StoreScreenState extends State<StoreScreen> {
             ),
             child: Column(
               children: [
-                Coin(size: 19),
+                Coin(size: coinS),
                 SizedBox(height: 2),
                 Text(faNum(_me.coins),
                     style: TextStyle(
-                        fontSize: 15,
+                        fontSize: coinsF,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFFF3D48F))),
                 Opacity(
                   opacity: 0.65,
                   child: Text(s('coins'),
                       style: TextStyle(
-                          fontSize: 8,
+                          fontSize: coinsLabF,
                           letterSpacing: 1.0,
                           color: Color(0xFFF3D48F))),
                 ),
@@ -388,6 +403,12 @@ class _StoreScreenState extends State<StoreScreen> {
       };
 
   Widget _itemCard(ShopItem item) {
+    // Continuous fonts tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final rarF = (sheetW * 0.021).clamp(7.5, 8.0);
+    final badgeS = (sheetW * 0.051).clamp(16.0, 20.0);
+    final nameF = (sheetW * 0.044).clamp(14.0, 17.0);
+    final subF = (sheetW * 0.031).clamp(10.5, 12.0);
     final equipped = _equipped.contains(item.id);
     return PopIn(
       child: GestureDetector(
@@ -496,7 +517,7 @@ class _StoreScreenState extends State<StoreScreen> {
                           ),
                           child: Text(_rarityFa[item.rarity] ?? item.rarity,
                               style: TextStyle(
-                                  fontSize: 8,
+                                  fontSize: rarF,
                                   fontWeight: FontWeight.w900,
                                   color: _rarityColor(item.rarity))),
                         ),
@@ -506,8 +527,8 @@ class _StoreScreenState extends State<StoreScreen> {
                           top: 8,
                           end: 9,
                           child: Container(
-                            width: 20,
-                            height: 20,
+                            width: badgeS,
+                            height: badgeS,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: Color(0xFF286C46),
@@ -515,7 +536,7 @@ class _StoreScreenState extends State<StoreScreen> {
                             ),
                             child: Text('✓',
                                 style: TextStyle(
-                                    fontSize: 12, color: Colors.white)),
+                                    fontSize: badgeS * 0.6, color: Colors.white)),
                           ),
                         ),
                     ],
@@ -535,7 +556,7 @@ class _StoreScreenState extends State<StoreScreen> {
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                  fontSize: 17,
+                                  fontSize: nameF,
                                   fontWeight: FontWeight.w800,
                                   color: Color(0xFFF5EAD5))),
                         ),
@@ -548,7 +569,7 @@ class _StoreScreenState extends State<StoreScreen> {
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: subF,
                                     fontWeight: FontWeight.w600,
                                     color: Color(0x99E8C767))),
                           ),
@@ -568,6 +589,11 @@ class _StoreScreenState extends State<StoreScreen> {
   }
 
   Widget _bottomButton(ShopItem item, bool equipped) {
+    // Continuous fonts tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final btn14 = (sheetW * 0.036).clamp(12.0, 14.0);
+    final btn15 = (sheetW * 0.038).clamp(12.5, 15.0);
+    final btn13 = (sheetW * 0.033).clamp(11.0, 13.0);
     final owned = _owned.contains(item.id);
     if (owned) {
       if (equipped) {
@@ -575,7 +601,7 @@ class _StoreScreenState extends State<StoreScreen> {
           expand: true,
           minHeight: 0,
           padding: EdgeInsets.symmetric(vertical: 9),
-          fontSize: 14,
+          fontSize: btn14,
           onPressed: null,
           child: Text(s('equipped')),
         );
@@ -584,7 +610,7 @@ class _StoreScreenState extends State<StoreScreen> {
         expand: true,
         minHeight: 0,
         padding: EdgeInsets.symmetric(vertical: 9),
-        fontSize: 15,
+        fontSize: btn15,
         onPressed: () => _act('equip', item),
         child: Text(s('equip')),
       );
@@ -594,7 +620,7 @@ class _StoreScreenState extends State<StoreScreen> {
         expand: true,
         minHeight: 0,
         padding: EdgeInsets.symmetric(vertical: 9),
-        fontSize: 15,
+        fontSize: btn15,
         onPressed: _me.coins >= item.price! ? () => _act('buy', item) : null,
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -602,7 +628,7 @@ class _StoreScreenState extends State<StoreScreen> {
             Text(s('buy_prefix')),
             Text(faNum(item.price!)),
             SizedBox(width: 4),
-            Coin(size: 16),
+            Coin(size: btn15 + 1),
           ],
         ),
       );
@@ -611,7 +637,7 @@ class _StoreScreenState extends State<StoreScreen> {
       expand: true,
       minHeight: 0,
       padding: EdgeInsets.symmetric(vertical: 9),
-      fontSize: 13,
+      fontSize: btn13,
       onPressed: null,
       child: Text(item.bundleId != null ? s('exclusive') : s('reward_only')),
     );
@@ -625,6 +651,9 @@ class _StoreScreenState extends State<StoreScreen> {
     final cellW = (MediaQuery.sizeOf(context).width - 64) / 2;
     final iconFs = (cellW * 0.30).clamp(28.0, 46.0);
     final coinFs = (cellW * 0.13).clamp(14.0, 20.0);
+    final oldF = (cellW * 0.075).clamp(9.5, 11.0);
+    final btnF = (cellW * 0.10).clamp(12.0, 14.0);
+    final badgeF = (cellW * 0.07).clamp(9.0, 10.0);
     return PopIn(
       child: Container(
         padding: EdgeInsets.all((cellW * 0.06).clamp(10.0, 16.0)),
@@ -653,7 +682,7 @@ class _StoreScreenState extends State<StoreScreen> {
                 if (p.discount > 0)
                   Text(sf('toman_n', [faNum(p.undiscounted)]),
                       style: TextStyle(
-                          fontSize: 11,
+                          fontSize: oldF,
                           color: Color(0x66FFFFFF),
                           decoration: TextDecoration.lineThrough)),
                 SizedBox(height: 4),
@@ -661,7 +690,7 @@ class _StoreScreenState extends State<StoreScreen> {
                   expand: true,
                   padding: EdgeInsets.symmetric(vertical: 8),
                   minHeight: 0,
-                  fontSize: 14,
+                  fontSize: btnF,
                   onPressed: () => _purchase(p.id),
                   child: Text(sf('toman_n', [faNum(p.price)])),
                 ),
@@ -680,7 +709,7 @@ class _StoreScreenState extends State<StoreScreen> {
                   ),
                   child: Text(sf('discount_off', [faNum((p.discount * 100).round())]),
                       style: TextStyle(
-                          fontSize: 10,
+                          fontSize: badgeF,
                           fontWeight: FontWeight.w900,
                           color: Colors.white)),
                 ),
@@ -692,9 +721,17 @@ class _StoreScreenState extends State<StoreScreen> {
   }
 
   Widget _bundleCard(ShopItem b) {
+    // Continuous sizes tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final nameF = (sheetW * 0.046).clamp(15.0, 18.0);
+    final prevS = (sheetW * 0.164).clamp(44.0, 64.0);
+    final smallF = (sheetW * 0.031).clamp(10.5, 12.0);
+    final btnF = (sheetW * 0.036).clamp(12.0, 14.0);
     return PopIn(
       child: Container(
-        padding: EdgeInsets.all(16),
+        padding: EdgeInsets.all(
+            (MediaQuery.sizeOf(context).width * 0.041)
+                .clamp(11.0, 16.0)),
         decoration: panelDecoration(),
         child: Column(
           children: [
@@ -702,7 +739,7 @@ class _StoreScreenState extends State<StoreScreen> {
               alignment: AlignmentDirectional.centerStart,
               child: Text(b.name,
                   style: TextStyle(
-                      fontSize: 18,
+                      fontSize: nameF,
                       fontWeight: FontWeight.w900,
                       color: GameColors.gold)),
             ),
@@ -716,7 +753,7 @@ class _StoreScreenState extends State<StoreScreen> {
                 children: [
                   for (final id in b.bundleItems)
                     if (shopItemById[id] != null)
-                      ItemPreview(item: shopItemById[id]!, size: 64),
+                      ItemPreview(item: shopItemById[id]!, size: prevS),
                 ],
               ),
             ),
@@ -725,12 +762,12 @@ class _StoreScreenState extends State<StoreScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(s('exclusive'),
-                    style: TextStyle(fontSize: 12, color: Color(0x99FFFFFF))),
+                    style: TextStyle(fontSize: smallF, color: Color(0x99FFFFFF))),
                 GameButton.gold(
                   padding:
                       EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   minHeight: 0,
-                  fontSize: 14,
+                  fontSize: btnF,
                   onPressed: () => _purchase(b.id),
                   child: Text(sf('toman_n', [faNum(b.premiumPrice ?? 0)])),
                 ),
@@ -751,6 +788,13 @@ class _StoreScreenState extends State<StoreScreen> {
         builder: (ctx, setDlg) {
           // Live reads: after buy/equip/unequip the button flips
           // Buy -> Equip -> Unequip in place (no stale already_owned).
+          // Continuous sizes tied to the dialog width (390px baseline).
+          final dlgW = MediaQuery.sizeOf(ctx).width;
+          final prevLabF = (dlgW * 0.031).clamp(10.5, 12.0);
+          final prevS = (dlgW * 0.28).clamp(84.0, 110.0);
+          final prevCardS = (dlgW * 0.31).clamp(92.0, 120.0);
+          final subF = (dlgW * 0.033).clamp(11.0, 13.0);
+          final endF = (dlgW * 0.036).clamp(12.0, 14.0);
           final equipped = _equipped.contains(item.id);
           final owned = _owned.contains(item.id);
           void act(String action) => _act(action, item, onDone: () {
@@ -764,19 +808,19 @@ class _StoreScreenState extends State<StoreScreen> {
                 children: [
                   Text(s('preview'),
                       style: TextStyle(
-                          fontSize: 12,
+                          fontSize: prevLabF,
                           fontWeight: FontWeight.bold,
                           letterSpacing: 1.6,
                           color: Color(0x66FFFFFF))),
                   SizedBox(height: 24),
                   if (item.type == 'avatar')
-                    AvatarWidget(avatar: item.id, frame: _me.frame, size: 110)
+                    AvatarWidget(avatar: item.id, frame: _me.frame, size: prevS)
                   else if (item.type == 'frame')
-                    AvatarWidget(avatar: _me.avatar, frame: item.id, size: 110)
+                    AvatarWidget(avatar: _me.avatar, frame: item.id, size: prevS)
                   else if (item.type == 'cardback')
-                    ItemPreview(item: item, size: 120)
+                    ItemPreview(item: item, size: prevCardS)
                   else
-                    ItemPreview(item: item, size: 110),
+                    ItemPreview(item: item, size: prevS),
                 ],
               ),
               SizedBox(height: 28),
@@ -784,7 +828,7 @@ class _StoreScreenState extends State<StoreScreen> {
                 Text(item.sub!,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontSize: 13, color: Color(0x99E8C767))),
+                        fontSize: subF, color: Color(0x99E8C767))),
                 SizedBox(height: 14),
               ],
               if (owned)
@@ -813,7 +857,7 @@ class _StoreScreenState extends State<StoreScreen> {
                             Text(s('buy_prefix')),
                             Text(faNum(item.price!)),
                             SizedBox(width: 4),
-                            Coin(size: 16),
+                            Coin(size: endF + 2),
                           ],
                         ),
                 )
@@ -821,7 +865,7 @@ class _StoreScreenState extends State<StoreScreen> {
                 Text(item.bundleId != null ? s('exclusive') : s('reward_only'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontSize: 14, color: Color(0x99FFFFFF))),
+                        fontSize: endF, color: Color(0x99FFFFFF))),
             ],
           );
         },

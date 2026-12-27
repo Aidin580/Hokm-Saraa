@@ -155,7 +155,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           Text(s('deleteAccountWarn'),
               style: TextStyle(
-                  fontSize: 13, height: 1.7, color: Color(0xD9FFFFFF))),
+                  fontSize: (MediaQuery.sizeOf(context).width * 0.033)
+                      .clamp(11.0, 13.0),
+                  height: 1.7,
+                  color: Color(0xD9FFFFFF))),
           if (_me.linked) ...[
             SizedBox(height: 10),
             Directionality(
@@ -176,14 +179,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           SizedBox(height: 14),
           GameButton.red(
             expand: true,
-            fontSize: 14,
+            fontSize: (MediaQuery.sizeOf(context).width * 0.036)
+                .clamp(12.0, 14.0),
             onPressed: () => safePop(context, true),
             child: Text(s('deleteAccount')),
           ),
           SizedBox(height: 8),
           GameButton.ghost(
             expand: true,
-            fontSize: 14,
+            fontSize: (MediaQuery.sizeOf(context).width * 0.036)
+                .clamp(12.0, 14.0),
             onPressed: () => safePop(context, false),
             child: Text(s('cancel')),
           ),
@@ -235,6 +240,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    // Continuous fonts tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final hintF = (sheetW * 0.028).clamp(9.5, 11.0);
+    final smallF = (sheetW * 0.031).clamp(10.5, 12.0);
     return GameBackground(
       child: SafeArea(
         child: ScreenScaffold(
@@ -274,14 +283,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       alignment: AlignmentDirectional.centerStart,
                       child: Text(s('reduce_fx_hint'),
                           style: TextStyle(
-                              fontSize: 11, color: Color(0x80FFFFFF))),
+                              fontSize: hintF, color: Color(0x80FFFFFF))),
                     ),
                     SizedBox(height: 12),
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: Text(s('volume_label'),
                           style: TextStyle(
-                              fontSize: 12, color: Color(0x99FFFFFF))),
+                              fontSize: smallF, color: Color(0x99FFFFFF))),
                     ),
                     SliderTheme(
                       data: SliderTheme.of(context).copyWith(
@@ -326,7 +335,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Text(sf('version_level', [appVersion, faNum(_me.level)]),
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      fontSize: 12, color: Color(0x66FFFFFF))),
+                      fontSize: smallF, color: Color(0x66FFFFFF))),
             ],
           ),
         ),
@@ -336,7 +345,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _section({String? title, required Widget child}) {
     return Container(
-      padding: EdgeInsets.all(16),
+      padding: EdgeInsets.all(
+            (MediaQuery.sizeOf(context).width * 0.041)
+                .clamp(11.0, 16.0)),
       decoration: panelDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -344,7 +355,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (title != null) ...[
             Text(title,
                 style: TextStyle(
-                    fontSize: 14,
+                    fontSize: (MediaQuery.sizeOf(context).width * 0.036)
+                        .clamp(12.0, 14.0),
                     fontWeight: FontWeight.bold,
                     color: GameColors.gold)),
             SizedBox(height: 12),
@@ -361,13 +373,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       children: [
         Text(label,
             style: TextStyle(
-                fontSize: 14, fontWeight: FontWeight.bold)),
+                fontSize: (MediaQuery.sizeOf(context).width * 0.036)
+                    .clamp(12.0, 14.0),
+                fontWeight: FontWeight.bold)),
         ToggleSwitch(value: value, onChanged: onChanged),
       ],
     );
   }
 
   Widget _accountSection() {
+    // Continuous fonts tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final bodyF = (sheetW * 0.036).clamp(12.0, 14.0);
+    final smallF = (sheetW * 0.031).clamp(10.5, 12.0);
     final free = _me.nameChangeFree;
     final statusText = free
         ? s('free_rename_avail')
@@ -386,7 +404,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           SizedBox(height: 12),
           Text(statusText,
               style: TextStyle(
-                  fontSize: 12, color: Color(0x99FFFFFF))),
+                  fontSize: smallF, color: Color(0x99FFFFFF))),
           SizedBox(height: 8),
           Row(
             children: [
@@ -400,7 +418,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   decoration: gameInputDecoration(_me.username,
                       padding: EdgeInsets.symmetric(
                           horizontal: 12, vertical: 10)),
-                  style: TextStyle(fontSize: 14),
+                  style: TextStyle(fontSize: bodyF),
                 ),
               ),
               SizedBox(width: 8),
@@ -409,7 +427,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 padding:
                     EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 minHeight: 0,
-                fontSize: 14,
+                fontSize: bodyF,
                 child: Text(s('rename_btn')),
               ),
             ],
@@ -418,7 +436,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (_me.linked)
             Text(sf('account_linked', [_me.email]),
                 style: TextStyle(
-                    fontSize: 14, color: Color(0xFF7BE0A8)))
+                    fontSize: bodyF, color: Color(0xFF7BE0A8)))
           else ...[
             Container(
               padding: EdgeInsets.only(top: 12),
@@ -432,12 +450,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   Text(s('linkAccount'),
                       style: TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.bold)),
+                          fontSize: bodyF, fontWeight: FontWeight.bold)),
                   SizedBox(height: 4),
                   Text(
                     s('guest_warn'),
                     style: TextStyle(
-                        fontSize: 12,
+                        fontSize: smallF,
                         height: 1.7,
                         color: Color(0x8CFFFFFF)),
                   ),
@@ -471,7 +489,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   SizedBox(height: 8),
                   GameButton.green(
                     expand: true,
-                    fontSize: 14,
+                    fontSize: bodyF,
                     onPressed: _link,
                     child: Text(s('linkAccount')),
                   ),
@@ -482,14 +500,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           SizedBox(height: 12),
           GameButton.ghost(
             expand: true,
-            fontSize: 14,
+            fontSize: bodyF,
             onPressed: _logout,
             child: Text(s('logout')),
           ),
           SizedBox(height: 8),
           GameButton.red(
             expand: true,
-            fontSize: 14,
+            fontSize: bodyF,
             onPressed: _deleteAccount,
             child: Text(s('deleteAccount')),
           ),

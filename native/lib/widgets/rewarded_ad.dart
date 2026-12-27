@@ -474,6 +474,11 @@ class _AdOverlayState extends State<_AdOverlay> {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
+    // Continuous fonts tied to the window width (390px baseline).
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final tvF = (sheetW * 0.144).clamp(44.0, 56.0);
+    final labF = (sheetW * 0.036).clamp(12.0, 14.0);
+    final numF = (sheetW * 0.051).clamp(16.0, 20.0);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -482,14 +487,14 @@ class _AdOverlayState extends State<_AdOverlay> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('📺', style: TextStyle(fontSize: 56)),
+              Text('📺', style: TextStyle(fontSize: tvF)),
               SizedBox(height: 12),
               Text(sf('reward_in', [faNum(widget.seconds)]),
-                  style: TextStyle(fontSize: 14, color: Colors.white70)),
+                  style: TextStyle(fontSize: labF, color: Colors.white70)),
               SizedBox(height: 8),
               Text(faNum(_left),
                   style: TextStyle(
-                      fontSize: 20,
+                      fontSize: numF,
                       fontWeight: FontWeight.bold,
                       color: GameColors.gold)),
             ],
