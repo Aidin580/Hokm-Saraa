@@ -242,8 +242,11 @@ class _StoreScreenState extends State<StoreScreen> {
                 GridView.builder(
                   shrinkWrap: true,
                   physics: NeverScrollableScrollPhysics(),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
+                  // Column count derives from the available width
+                  // (2 on phones, more on wide/freeform windows)
+                  // instead of a fixed count.
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 210,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
                     mainAxisExtent: _stageHeightFor(_type) + 124 * tsF,
@@ -255,13 +258,15 @@ class _StoreScreenState extends State<StoreScreen> {
               ],
               if (_tab == 'packs') ...[
                 SizedBox(height: 12),
-                GridView.count(
-                  crossAxisCount: 2,
+                GridView(
                   shrinkWrap: true,
                   physics: NeverScrollableScrollPhysics(),
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 1.0 / tsF,
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 210,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: 1.0 / tsF,
+                  ),
                   children: [
                     for (var i = 0; i < coinPacks.length; i++)
                       RepaintBoundary(child: _packCard(coinPacks[i], i)),

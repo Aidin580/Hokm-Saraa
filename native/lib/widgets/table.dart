@@ -450,6 +450,8 @@ class _TableViewState extends State<TableView> {
         final refN = nCards > 13 ? nCards : 13;
         final cw = math.min(92.0, availW / (1 + (refN - 1) * 0.32));
         final tw = math.min(74.0, w * 0.19);
+        // Trump badge scales continuously with the window width.
+        final trumpBadge = (w * 0.115).clamp(34.0, 46.0);
         final (f1, f2) = widget.felt2.isNotEmpty
             ? widget.felt2.first
             : (Color(0xFF1C7A52), Color(0xFF0D4A30));
@@ -514,13 +516,13 @@ class _TableViewState extends State<TableView> {
                                                   height: 1.1)),
                                         ],
                                       ),
-                                      // Gap shrinks on narrow windows
-                                      // so the score pill never
-                                      // overflows the top bar.
+                                      // Gap scales CONTINUOUSLY with
+                                      // the window width so the score
+                                      // pill never overflows the top
+                                      // bar at any size (no breakpoints).
                                       SizedBox(
-                                          width: w < 340
-                                              ? 26.0
-                                              : (w < 420 ? 44.0 : 62.0)),
+                                          width:
+                                              (w * 0.13).clamp(20.0, 62.0)),
                                       Column(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
@@ -548,8 +550,8 @@ class _TableViewState extends State<TableView> {
                                   builder: (_, t, child) => Transform.scale(
                                       scale: t, child: child),
                                   child: Container(
-                                    width: 46,
-                                    height: 46,
+                                    width: trumpBadge,
+                                    height: trumpBadge,
                                     alignment: Alignment.center,
                                     decoration: BoxDecoration(
                                       color: Colors.white,
@@ -564,10 +566,10 @@ class _TableViewState extends State<TableView> {
                                     child: g.trump == null
                                         ? Text(s('ui_qmark'),
                                             style: TextStyle(
-                                                fontSize: 24,
+                                                fontSize: trumpBadge * 0.52,
                                                 fontWeight: FontWeight.w900,
                                                 color: Color(0xFF111111)))
-                                        : suitIcon(g.trump!, 28),
+                                        : suitIcon(g.trump!, trumpBadge * 0.61),
                                   ),
                                 ),
                               ],
@@ -1470,6 +1472,9 @@ class _TableViewState extends State<TableView> {
       isHakem: g.hakem == seat,
       active: active,
       frac: active ? frac : null,
+      // Avatar scales continuously with the felt width so seats
+      // never crowd the trick area in narrow windows.
+      size: (fw * 0.14).clamp(34.0, 46.0),
       bubble: bubble.isEmpty ? null : bubble.first.text,
       bubbleId: bubble.isEmpty ? null : bubble.first.id,
       onTap: () => widget.onProfile(seat),
@@ -1527,6 +1532,7 @@ class _SeatView extends StatelessWidget {
   final bool isHakem;
   final bool active;
   final double? frac;
+  final double size;
   final String? bubble;
   final int? bubbleId;
   final VoidCallback onTap;
@@ -1537,6 +1543,7 @@ class _SeatView extends StatelessWidget {
     required this.isHakem,
     required this.active,
     this.frac,
+    required this.size,
     this.bubble,
     this.bubbleId,
     required this.onTap,
@@ -1545,7 +1552,6 @@ class _SeatView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
-    const size = 46.0;
     Widget avatarBtn = GestureDetector(
       onTap: onTap,
       child: Stack(
@@ -1568,7 +1574,7 @@ class _SeatView extends StatelessWidget {
       ),
     );
     return SizedBox(
-      width: 84,
+      width: size * 1.83,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1591,7 +1597,7 @@ class _SeatView extends StatelessWidget {
                 PositionedDirectional(
                   top: -6,
                   end: -6,
-                  child: _CrownBadge(),
+                  child: _CrownBadge(size * 0.52),
                 ),
               if (info.ai)
                 PositionedDirectional(
@@ -1600,7 +1606,7 @@ class _SeatView extends StatelessWidget {
                   end: 0,
                   child: Center(
                     child: SizedBox(
-                      width: 26,
+                      width: size * 0.57,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: GameColors.aiBg,
@@ -1622,7 +1628,7 @@ class _SeatView extends StatelessWidget {
           ),
           SizedBox(height: 6),
           Container(
-            constraints: BoxConstraints(maxWidth: 84),
+            constraints: BoxConstraints(maxWidth: size * 1.83),
             padding: EdgeInsets.symmetric(horizontal: 8, vertical: 1),
             decoration: BoxDecoration(
               color: mine
@@ -1646,14 +1652,15 @@ class _SeatView extends StatelessWidget {
 }
 
 class _CrownBadge extends StatelessWidget {
-  const _CrownBadge();
+  final double size;
+  const _CrownBadge([this.size = 24]);
 
   @override
   Widget build(BuildContext context) {
     LangScope.of(context);
     return Container(
-      width: 24,
-      height: 24,
+      width: size,
+      height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: GameColors.gold,
@@ -1662,7 +1669,7 @@ class _CrownBadge extends StatelessWidget {
           BoxShadow(color: Color(0x40000000), blurRadius: 3, offset: Offset(0, 1)),
         ],
       ),
-      child: Text('👑', style: TextStyle(fontSize: 13, height: 1)),
+      child: Text('👑', style: TextStyle(fontSize: size * 0.54, height: 1)),
     );
   }
 }
