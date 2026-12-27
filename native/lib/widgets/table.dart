@@ -298,7 +298,10 @@ class _TableViewState extends State<TableView> {
     // chat bubbles
     final ch = widget.chat ?? <ChatMsg>[];
     if (_lastChatId == null) {
-      _lastChatId = ch.isEmpty ? 0 : ch.last.id;
+      // Seed so the NEWEST existing message still bubbles on a
+      // mid-match mount/remount (rejoin), instead of being
+      // swallowed as history; older ones stay suppressed.
+      _lastChatId = ch.isEmpty ? 0 : ch.last.id - 1;
     } else {
       final fresh = ch.where((c) => c.id > _lastChatId!).toList();
       if (fresh.isNotEmpty) {
@@ -787,12 +790,23 @@ class _TableViewState extends State<TableView> {
             ),
 
             // ---- quick chat ----
-            if (widget.showChat && widget.onChat != null)
-              PositionedDirectional(
+            if (widget.showChat && widget.onChat != null) ...[
+              // Medal at the physical right: the bottom-left corner
+              // holds our own seat avatar — the medal must never sit
+              // (or hit-test) on top of it. The panel is a direct
+              // child of this full-width stack (see _chatPanel).
+              Positioned(
+                right: 12,
                 bottom: cw * 1.42 + 48,
-                end: 12,
                 child: _chatButton(cw),
               ),
+              if (_chatOpen)
+                Positioned(
+                  right: 12,
+                  bottom: cw * 1.42 + 96,
+                  child: _chatPanel(w),
+                ),
+            ],
 
             // ---- hand result: full-screen dim + ribbon banner ----
             if (g.phase == Phase.handDone && g.handResult != null)
@@ -811,79 +825,77 @@ class _TableViewState extends State<TableView> {
   }
 
   Widget _chatButton(double cw) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        GameButton.ghost(
-          onPressed: () {
-            GameAudio.click();
-            setState(() => _chatOpen = !_chatOpen);
-          },
-          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          minHeight: 0,
-          fontSize: 18,
-          child: Text('💬', style: TextStyle(height: 1)),
-        ),
-        if (_chatOpen)
-          PositionedDirectional(
-            bottom: 48,
-            end: 0,
-            child: Container(
-              width: math.min(
-                  224.0, MediaQuery.sizeOf(context).width * 0.8),
-              padding: EdgeInsets.all(8),
-              decoration: panelDecoration(),
-              child: Directionality(
-                textDirection: TextDirection.rtl,
-                child: GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: NeverScrollableScrollPhysics(),
-                  crossAxisSpacing: 6,
-                  mainAxisSpacing: 6,
-                  childAspectRatio: 2.2,
-                  children: [
-                    for (final q in quickChat)
-                      GameButton.ghost(
-                        onPressed: () {
-                          widget.onChat!(q.$1);
-                          setState(() => _chatOpen = false);
-                          // Optimistic local echo: our bubble shows
-                          // instantly; the server copy (deduped in
-                          // didUpdateWidget by seat+text) follows.
-                          final echoId =
-                              -DateTime.now().millisecondsSinceEpoch;
-                          final echoText = quickChatText(q.$1);
-                          setState(() => _bubbles = [
-                                // Re-sending the same phrase replaces
-                                // its earlier echo instead of stacking.
-                                ..._bubbles.where((b) => !(
-                                    b.id < 0 &&
-                                    b.seat == widget.you &&
-                                    b.text == echoText)),
-                                _Bubble(echoId, widget.you, echoText)
-                              ]);
-                          Timer(Duration(milliseconds: 3300), () {
-                            if (mounted) {
-                              setState(() => _bubbles = _bubbles
-                                  .where((b) => b.id != echoId)
-                                  .toList());
-                            }
-                          });
-                        },
-                        padding: EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 6),
-                        minHeight: 0,
-                        fontSize: 12,
-                        child: Text(quickChatText(q.$1),
-                            maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ),
-                  ],
-                ),
+    return GameButton.ghost(
+      onPressed: () {
+        GameAudio.click();
+        setState(() => _chatOpen = !_chatOpen);
+      },
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      minHeight: 0,
+      fontSize: 18,
+      child: Text('💬', style: TextStyle(height: 1)),
+    );
+  }
+
+  // Quick-chat phrase panel. This MUST be a direct child of the
+  // full-width table Stack, not nested inside the medal's own
+  // medal-sized Stack: a Positioned child there is clamped to the
+  // medal's width, squeezing the panel into a sliver whose phrase
+  // buttons could not be tapped (device report: chat dead, taps
+  // landing on the seat avatar behind it).
+  Widget _chatPanel(double w) {
+    return Container(
+      width: math.min(224.0, w * 0.8),
+      padding: EdgeInsets.all(8),
+      decoration: panelDecoration(),
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: NeverScrollableScrollPhysics(),
+          crossAxisSpacing: 6,
+          mainAxisSpacing: 6,
+          childAspectRatio: 2.2,
+          children: [
+            for (final q in quickChat)
+              GameButton.ghost(
+                onPressed: () {
+                  widget.onChat!(q.$1);
+                  setState(() => _chatOpen = false);
+                  // Optimistic local echo: our bubble shows
+                  // instantly; the server copy (deduped in
+                  // didUpdateWidget by seat+text) follows.
+                  final echoId =
+                      -DateTime.now().millisecondsSinceEpoch;
+                  final echoText = quickChatText(q.$1);
+                  setState(() => _bubbles = [
+                        // Re-sending the same phrase replaces
+                        // its earlier echo instead of stacking.
+                        ..._bubbles.where((b) => !(
+                            b.id < 0 &&
+                            b.seat == widget.you &&
+                            b.text == echoText)),
+                        _Bubble(echoId, widget.you, echoText)
+                      ]);
+                  Timer(Duration(milliseconds: 3300), () {
+                    if (mounted) {
+                      setState(() => _bubbles = _bubbles
+                          .where((b) => b.id != echoId)
+                          .toList());
+                    }
+                  });
+                },
+                padding: EdgeInsets.symmetric(
+                    horizontal: 8, vertical: 6),
+                minHeight: 0,
+                fontSize: 12,
+                child: Text(quickChatText(q.$1),
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
-            ),
-          ),
-      ],
+          ],
+        ),
+      ),
     );
   }
 
