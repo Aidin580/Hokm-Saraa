@@ -225,7 +225,17 @@ class _ResultPopupState extends State<ResultPopup>
                       ),
                     );
                   },
-                  child: SingleChildScrollView(child: _panel()),
+                  // Shrink-to-fit (no scroll): the whole card scales
+                  // down proportionally in short/small windows,
+                  // same treatment as the home hero block.
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.center,
+                      child: SizedBox(
+                          width: constraints.maxWidth, child: _panel()),
+                    ),
+                  ),
                 ),
               ),
             ),
