@@ -365,7 +365,7 @@ class _ResultPopupState extends State<ResultPopup>
             PopIn(
               delay: const Duration(milliseconds: 560),
               child: Text(sf('level_up', [faNum(mine.first.levelAfter)]),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: lvlF,
                       fontWeight: FontWeight.w900,
                       color: Color(0xFF7BE0A8))),
@@ -632,7 +632,7 @@ class _ResultPopupState extends State<ResultPopup>
                           color: GameColors.aiBg,
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: const Text('AI',
+                        child: Text('AI',
                             style: TextStyle(
                                 fontSize: aiF,
                                 fontWeight: FontWeight.w800,
@@ -672,7 +672,7 @@ class _ResultPopupState extends State<ResultPopup>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text('+${faNum(p.coins)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: smallF,
                               fontWeight: FontWeight.w900,
                               color: GameColors.gold)),
@@ -681,10 +681,10 @@ class _ResultPopupState extends State<ResultPopup>
                     ],
                   ),
                   Text(sf('xp_gain', [faNum(p.xp)]),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: smallF, color: const Color(0xFF7BE0A8))),
                 ] else
-                  const Text('—',
+                  Text('—',
                       style: TextStyle(
                           fontSize: smallF, color: const Color(0x66FFFFFF))),
               ],
