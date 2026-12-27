@@ -113,6 +113,12 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
   int _seqDrops = 0; // consecutive seq-guard drops (resync at 5)
   int _lastRescueMs = 0; // last connection-rescue ladder run
   int _nowMs = DateTime.now().millisecondsSinceEpoch;
+  // Published every 100ms WITHOUT setState: the drain overlays and
+  // the stale/confirming pills listen to it locally, so the whole
+  // screen (table included) no longer rebuilds 10x/second.
+  final ValueNotifier<int> _nowN =
+      ValueNotifier<int>(DateTime.now().millisecondsSinceEpoch);
+  int _seqChangedMs = 0; // last time the server seq advanced
   final _rng = Random();
 
   String _actionId() =>
@@ -140,6 +146,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
       _wasOffline = !hasNet;
     }, onError: (Object _) {});
     _lastOkMs = DateTime.now().millisecondsSinceEpoch;
+    _seqChangedMs = _lastOkMs;
     _restoreSnapshot();
     _load();
     _poll = Timer.periodic(const Duration(milliseconds: 1000), (_) {
@@ -193,7 +200,30 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
         }
         unawaited(_load());
       }
-      setState(() => _nowMs = nowMs);
+      // Seq stagnation: polls may keep completing (304s) while the
+      // server view never advances (bots starved behind a socket
+      // whose heartbeat stopped landing). _lastOkMs stays fresh,
+      // so neither the stale pill nor the rescue ladder would ever
+      // fire and the table sits frozen. Bust the etag + rebuild
+      // the stacks; repeats at most every 20s.
+      final gNow = _game;
+      if (gNow != null &&
+          (gNow.phase == Phase.play || gNow.phase == Phase.trump) &&
+          _seqChangedMs > 0 &&
+          nowMs - _seqChangedMs > 25000 &&
+          nowMs - _lastRescueMs > 20000) {
+        _lastRescueMs = nowMs;
+        _wsRetryDelayMs = 1000;
+        widget.api.rebuildStacks();
+        if (_wsLive) {
+          _wsGone();
+        } else {
+          _wsConnect();
+        }
+        unawaited(_load(bustEtag: true));
+      }
+      _nowMs = nowMs;
+      _nowN.value = nowMs;
     });
     _wsConnect();
     // App-level WS ping every 5s: the server answers pong, so a
@@ -233,6 +263,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     _ws?.sink.close();
     _poll?.cancel();
     _nowTimer?.cancel();
+    _nowN.dispose();
     _finishTimer?.cancel();
     _retryTimer?.cancel();
     super.dispose();
@@ -361,7 +392,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     _retryTimer = Timer(const Duration(milliseconds: 900), _load);
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool bustEtag = false}) async {
     if (_fetching) {
       // A poll is already in flight (it may predate the action
       // that prompted this load) — queue one more pass so the
@@ -376,7 +407,8 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     _fetchStartMs = DateTime.now().millisecondsSinceEpoch;
     try {
       final t0 = DateTime.now().millisecondsSinceEpoch;
-      final res = await widget.api.matchView(widget.matchId, etag: _etag);
+      final res = await widget.api
+          .matchView(widget.matchId, etag: bustEtag ? null : _etag);
       final t1 = DateTime.now().millisecondsSinceEpoch;
       if (!mounted) return;
       final r = res.data;
@@ -469,7 +501,9 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     } else {
       _seqDrops = 0;
     }
+    final prevSeq = _lastSeq;
     if (seq != null) _lastSeq = seq;
+    if (live && seq != null && seq != prevSeq) _seqChangedMs = t1;
     final seats = <TableSeatInfo>[
       for (final e in (r['seats'] as List? ?? const []))
         if (e is Map) _parseSeat(Map<String, dynamic>.from(e)),
@@ -752,9 +786,16 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     if (!mounted) return;
     setState(() => _leaving = false);
     if (!leave) return;
-    try {
-      await widget.api.matchAction(widget.matchId, {'type': 'leave'});
-    } catch (_) {}
+    // Pop home NOW: awaiting the leave POST on a wedged network
+    // held the exit hostage for the full HTTP timeout (device
+    // report: exit took seconds while the table was frozen). The
+    // server AI-takes-over the seat on its own disconnect timer;
+    // this POST is a best-effort shortcut, never a gate.
+    unawaited(() async {
+      try {
+        await widget.api.matchAction(widget.matchId, {'type': 'leave'});
+      } catch (_) {}
+    }());
     _goHome();
   }
 
@@ -891,6 +932,130 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     );
   }
 
+  /// Stale-connection + result-confirming pills. Rebuilt from
+  /// the cheap 100ms notifier (tiny subtree) instead of forcing
+  /// the whole screen/table to rebuild on every tick.
+  Widget _pills(BuildContext ctx, int nowMs) {
+    final game = _game;
+    if (game == null) return const SizedBox.shrink();
+    final confirming =
+        game.phase == Phase.matchDone && _result == null && !_finishing;
+    final confirmingStuck = confirming &&
+        _confirmingSince != null &&
+        nowMs - _confirmingSince! > 12000;
+    final seqStagnant =
+        (game.phase == Phase.play || game.phase == Phase.trump) &&
+            _seqChangedMs > 0 &&
+            nowMs - _seqChangedMs > 20000;
+    // No successful poll/push for >6s (or a stagnant seq) while a
+    // view is on screen: the table is stale — tell the player
+    // instead of freezing silently. (Hanging polls never raise
+    // _pollFails, so _lastOkMs liveness is the honest signal.)
+    final stale =
+        (_lastOkMs > 0 && nowMs - _lastOkMs > 6000) || seqStagnant;
+    if (!stale && !confirming) return const SizedBox.shrink();
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+                if (stale)
+                  PositionedDirectional(
+                    start: 0,
+                    end: 0,
+                    bottom: 222,
+                    child: IgnorePointer(
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xD91A0E07),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: GameColors.gold),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              GameSpinner(
+                                  size: (MediaQuery.sizeOf(ctx).width * 0.036)
+                                      .clamp(11.0, 14.0)),
+                              const SizedBox(width: 8),
+                              Text(s('conn_lost'),
+                                  style: TextStyle(
+                                      fontSize: (MediaQuery.sizeOf(ctx).width * 0.031)
+                                          .clamp(10.5, 12.0),
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (confirming)
+                  PositionedDirectional(
+                    start: 0,
+                    end: 0,
+                    bottom: 96,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xB3000000),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: GameColors.line),
+                        ),
+                        child: confirmingStuck
+                            ? ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 320),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(s('result_waiting'),
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                            fontSize: (MediaQuery.sizeOf(ctx).width * 0.033)
+                                                .clamp(11.0, 13.0),
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.white)),
+                                    const SizedBox(height: 10),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        GameButton.ghost(
+                                          onPressed: () => unawaited(_load()),
+                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                          minHeight: (MediaQuery.sizeOf(ctx).width * 0.092)
+                                              .clamp(30.0, 36.0),
+                                          fontSize: (MediaQuery.sizeOf(ctx).width * 0.033)
+                                              .clamp(11.0, 13.0),
+                                          child: Text(s('retry')),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        GameButton.gold(
+                                          onPressed: _goHome,
+                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                          minHeight: (MediaQuery.sizeOf(ctx).width * 0.092)
+                                              .clamp(30.0, 36.0),
+                                          fontSize: (MediaQuery.sizeOf(ctx).width * 0.033)
+                                              .clamp(11.0, 13.0),
+                                          child: Text(s('backHome')),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : GameSpinner(
+                                size: (MediaQuery.sizeOf(ctx).width * 0.051)
+                                    .clamp(16.0, 20.0)),
+                      ),
+                    ),
+                  ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final result = _result;
@@ -927,17 +1092,6 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
       )
     ];
     final startsIn = mathMax0(_turnStart - (_nowMs + _skew));
-    final confirming =
-        game.phase == Phase.matchDone && _result == null && !_finishing;
-    final confirmingStuck = confirming &&
-        _confirmingSince != null &&
-        _nowMs - _confirmingSince! > 12000;
-    // No successful poll for >6s while a view is on screen: the
-    // table is stale (server-side bots are paused too, since they
-    // advance on polls) — tell the player instead of freezing.
-    final stale = _pollFails > 0 &&
-        _lastOkMs > 0 &&
-        _nowMs - _lastOkMs > 6000;
 
     return BodyGradient(
       child: SafeArea(
@@ -979,103 +1133,13 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
                   onMenu: _menu,
                   onChat: (code) => _sendChat(code),
                   onResume: () => _act({'type': 'resume'}),
+                  nowListenable: _nowN,
                 ),
                 ),
-                if (stale)
-                  PositionedDirectional(
-                    start: 0,
-                    end: 0,
-                    bottom: 222,
-                    child: IgnorePointer(
-                      child: Center(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: const Color(0xD91A0E07),
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: GameColors.gold),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              GameSpinner(
-                                  size: (MediaQuery.sizeOf(context).width * 0.036)
-                                      .clamp(11.0, 14.0)),
-                              const SizedBox(width: 8),
-                              Text(s('conn_lost'),
-                                  style: TextStyle(
-                                      fontSize: (MediaQuery.sizeOf(context).width * 0.031)
-                                          .clamp(10.5, 12.0),
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (confirming)
-                  PositionedDirectional(
-                    start: 0,
-                    end: 0,
-                    bottom: 96,
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xB3000000),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: GameColors.line),
-                        ),
-                        child: confirmingStuck
-                            ? ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 320),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(s('result_waiting'),
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                            fontSize: (MediaQuery.sizeOf(context).width * 0.033)
-                                                .clamp(11.0, 13.0),
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.white)),
-                                    const SizedBox(height: 10),
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        GameButton.ghost(
-                                          onPressed: () => unawaited(_load()),
-                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                          minHeight: (MediaQuery.sizeOf(context).width * 0.092)
-                                              .clamp(30.0, 36.0),
-                                          fontSize: (MediaQuery.sizeOf(context).width * 0.033)
-                                              .clamp(11.0, 13.0),
-                                          child: Text(s('retry')),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        GameButton.gold(
-                                          onPressed: _goHome,
-                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                          minHeight: (MediaQuery.sizeOf(context).width * 0.092)
-                                              .clamp(30.0, 36.0),
-                                          fontSize: (MediaQuery.sizeOf(context).width * 0.033)
-                                              .clamp(11.0, 13.0),
-                                          child: Text(s('backHome')),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              )
-                            : GameSpinner(
-                                size: (MediaQuery.sizeOf(context).width * 0.051)
-                                    .clamp(16.0, 20.0)),
-                      ),
-                    ),
-                  ),
+                ValueListenableBuilder<int>(
+                  valueListenable: _nowN,
+                  builder: (ctx, nowMs, _) => _pills(ctx, nowMs),
+                ),
                 if (result != null)
                   Positioned.fill(
                     child: ResultPopup(

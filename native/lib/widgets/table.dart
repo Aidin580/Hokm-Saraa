@@ -87,6 +87,10 @@ class TableView extends StatefulWidget {
   final void Function(String code)? onChat;
   final VoidCallback? onResume;
   final bool showChat; // online only
+  // Shared 100ms clock (online passes its watchdog notifier so a
+  // single timer drives both). The turn-drain overlay listens to
+  // it locally instead of the whole table rebuilding 10x/second.
+  final ValueListenable<int>? nowListenable;
 
   TableView({
     super.key,
@@ -113,6 +117,7 @@ class TableView extends StatefulWidget {
     this.onChat,
     this.onResume,
     this.showChat = false,
+    this.nowListenable,
   });
 
   @override
@@ -159,7 +164,24 @@ class _TableViewState extends State<TableView> {
   List<_Bubble> _bubbles = [];
   int? _lastChatId;
   bool _chatOpen = false;
-  int _nowMs = DateTime.now().millisecondsSinceEpoch;
+  final ValueNotifier<int> _nowN =
+      ValueNotifier<int>(DateTime.now().millisecondsSinceEpoch);
+  ValueListenable<int> get _nowListenable => widget.nowListenable ?? _nowN;
+
+  // Restart the synthesized local turn window when the acting
+  // seat changes (called from initState/didUpdateWidget, never
+  // from build).
+  void _latchLocalTurn(PlayerView g) {
+    if (widget.deadlineMs != null) return;
+    if (g.phase != Phase.play && g.phase != Phase.trump) return;
+    final turnKey = g.phase == Phase.trump
+        ? 't${g.handNo}'
+        : '${g.handNo}-${g.trick.length}-${g.turn}-${g.tekStage}';
+    if (_localTurnKey != turnKey) {
+      _localTurnKey = turnKey;
+      _localTurnStart = DateTime.now().millisecondsSinceEpoch;
+    }
+  }
   // Local turn window for the liquid drain when the server
   // sends no deadline (offline games, bot turns online).
   int? _localTurnStart;
@@ -188,11 +210,14 @@ class _TableViewState extends State<TableView> {
         }
       }
     }
-    if (widget.deadlineMs != null) {
-      _tickTimer = Timer.periodic(Duration(milliseconds: 100), (_) {
-        if (mounted) setState(() => _nowMs = DateTime.now().millisecondsSinceEpoch);
-      });
-    }
+    _latchLocalTurn(g0);
+    // Pump the shared clock for the turn-drain overlays. When a
+    // parent notifier is supplied it owns the ticking and this
+    // timer stays idle (the value still flows through).
+    _tickTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (!mounted || widget.nowListenable != null) return;
+      _nowN.value = DateTime.now().millisecondsSinceEpoch;
+    });
   }
 
   @override
@@ -331,21 +356,14 @@ class _TableViewState extends State<TableView> {
         });
       }
     }
-    // deadline ticker lifecycle
-    if (widget.deadlineMs != null && _tickTimer == null) {
-      _tickTimer = Timer.periodic(Duration(milliseconds: 100), (_) {
-        if (mounted) setState(() => _nowMs = DateTime.now().millisecondsSinceEpoch);
-      });
-    } else if (widget.deadlineMs == null && _tickTimer != null) {
-      _tickTimer?.cancel();
-      _tickTimer = null;
-    }
+    _latchLocalTurn(g);
   }
 
   @override
   void dispose() {
     _collectTimer?.cancel();
     _tickTimer?.cancel();
+    _nowN.dispose();
     super.dispose();
   }
 
@@ -399,25 +417,16 @@ class _TableViewState extends State<TableView> {
         !widget.seats[you].ai &&
         !showReveal;
 
-    double? frac;
-    if (widget.deadlineMs != null) {
-      final remaining = widget.deadlineMs! - (_nowMs + widget.skewMs);
-      frac = remaining / 15000;
-    } else if (g.phase == Phase.play || g.phase == Phase.trump) {
-      // No server deadline (offline game, or a bot's turn
-      // online): synthesize a local 15s window so the liquid
-      // drain shows there too. The window restarts whenever
-      // the acting seat changes.
-      final turnKey = g.phase == Phase.trump
-          ? 't${g.handNo}'
-          : '${g.handNo}-${g.trick.length}-${g.turn}-${g.tekStage}';
-      if (_localTurnKey != turnKey) {
-        _localTurnKey = turnKey;
-        _localTurnStart = _nowMs;
-      }
-      final start = _localTurnStart ?? _nowMs;
-      frac = (start + 15000 - _nowMs) / 15000;
-    }
+    // Turn-clock data for the drain overlays: the fraction is
+    // computed inside each seat's overlay from the shared 100ms
+    // notifier, so this build never re-runs just for the clock.
+    // (Tek stages suppress the drain, as before.)
+    final turnDeadline = g.tekStage == null ? widget.deadlineMs : null;
+    final turnWindowStart = (g.tekStage == null &&
+            widget.deadlineMs == null &&
+            (g.phase == Phase.play || g.phase == Phase.trump))
+        ? _localTurnStart
+        : null;
 
     // Weak-phone mode (Settings > Reduce effects, or the OS
     // animator setting): shake/pulse/burst effects off, plain
@@ -588,7 +597,8 @@ class _TableViewState extends State<TableView> {
                     padding: EdgeInsets.fromLTRB(8, 8, 8, 4),
                     child: _felt(context, f1: f1, f2: f2, tw: tw,
                         turnSeat: turnSeat,
-                        frac: g.tekStage != null ? null : frac,
+                        turnDeadline: turnDeadline,
+                        turnWindowStart: turnWindowStart,
                         showReveal: showReveal,
                         trumpPick: trumpPick, reduceFx: reduceFx),
                   ),
@@ -1105,7 +1115,8 @@ class _TableViewState extends State<TableView> {
       required Color f2,
       required double tw,
       required int turnSeat,
-      required double? frac,
+      int? turnDeadline,
+      int? turnWindowStart,
       required bool showReveal,
       required bool trumpPick,
       required bool reduceFx}) {
@@ -1238,7 +1249,10 @@ class _TableViewState extends State<TableView> {
             ),
 
           // seats
-          for (var r = 0; r < 4; r++) _seatAt(r, (you + r) % 4, g, myTeam, turnSeat, frac, fh, fw),
+          for (var r = 0; r < 4; r++)
+            _seatAt(r, (you + r) % 4, g, myTeam, turnSeat, fh, fw,
+                turnDeadline: turnDeadline,
+                turnWindowStart: turnWindowStart),
 
           // Captured trick piles anchored at the table corners
           // (reference pattern): opponents hang under the left
@@ -1474,7 +1488,9 @@ class _TableViewState extends State<TableView> {
     );
   }
 
-  Widget _seatAt(int r, int seat, PlayerView g, int myTeam, int turnSeat, double? frac, double fh, double fw) {
+  Widget _seatAt(int r, int seat, PlayerView g, int myTeam, int turnSeat,
+      double fh, double fw,
+      {int? turnDeadline, int? turnWindowStart}) {
     final s = widget.seats[seat];
     final active = turnSeat == seat &&
         (g.phase == Phase.play || g.phase == Phase.trump);
@@ -1484,7 +1500,10 @@ class _TableViewState extends State<TableView> {
       mine: teamOf(seat) == myTeam,
       isHakem: g.hakem == seat,
       active: active,
-      frac: active ? frac : null,
+      turnDeadlineMs: turnDeadline,
+      turnSkewMs: widget.skewMs,
+      turnWindowStartMs: turnWindowStart,
+      nowListenable: _nowListenable,
       // Avatar scales continuously with the felt width so seats
       // never crowd the trick area in narrow windows.
       size: (fw * 0.14).clamp(34.0, 46.0),
@@ -1544,7 +1563,13 @@ class _SeatView extends StatelessWidget {
   final bool mine;
   final bool isHakem;
   final bool active;
-  final double? frac;
+  // Turn clock for the drain overlay (server deadline or the
+  // synthesized local window). The fraction is derived locally
+  // from the shared 100ms notifier so seat rebuilds stay rare.
+  final int? turnDeadlineMs;
+  final int turnSkewMs;
+  final int? turnWindowStartMs;
+  final ValueListenable<int>? nowListenable;
   final double size;
   final String? bubble;
   final int? bubbleId;
@@ -1555,7 +1580,10 @@ class _SeatView extends StatelessWidget {
     required this.mine,
     required this.isHakem,
     required this.active,
-    this.frac,
+    this.turnDeadlineMs,
+    this.turnSkewMs = 0,
+    this.turnWindowStartMs,
+    this.nowListenable,
     required this.size,
     this.bubble,
     this.bubbleId,
@@ -1579,8 +1607,13 @@ class _SeatView extends StatelessWidget {
             // only (its top edge sinks downward as the deadline
             // approaches); the frame paints over it and the
             // profile box does not grow.
-            overlay: (active && frac != null)
-                ? _TurnDrain(frac: frac!.clamp(0, 1), size: size)
+            overlay: active
+                ? _TurnDrainClock(
+                    deadlineMs: turnDeadlineMs,
+                    skewMs: turnSkewMs,
+                    windowStartMs: turnWindowStartMs,
+                    nowListenable: nowListenable,
+                    size: size)
                 : null,
           ),
         ],
@@ -1755,6 +1788,46 @@ class _BubblePill extends StatelessWidget {
 /// Clipped to the avatar only (see AvatarWidget.overlay) —
 /// never over the frame, and the profile box does not grow.
 /// The surface is drawn as a slow liquid wave.
+/// Computes the drain fraction from the shared clock notifier
+/// and rebuilds ONLY the drain overlay on each tick (the table
+/// itself rebuilds only on server views).
+class _TurnDrainClock extends StatelessWidget {
+  final int? deadlineMs;
+  final int skewMs;
+  final int? windowStartMs;
+  final ValueListenable<int>? nowListenable;
+  final double size;
+
+  const _TurnDrainClock({
+    this.deadlineMs,
+    this.skewMs = 0,
+    this.windowStartMs,
+    this.nowListenable,
+    required this.size,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final listenable = nowListenable;
+    if (deadlineMs == null && windowStartMs == null) {
+      return const SizedBox.shrink();
+    }
+    if (listenable == null) return const SizedBox.shrink();
+    return ValueListenableBuilder<int>(
+      valueListenable: listenable,
+      builder: (_, nowMs, __) {
+        final double frac;
+        if (deadlineMs != null) {
+          frac = (deadlineMs! - (nowMs + skewMs)) / 15000;
+        } else {
+          frac = (windowStartMs! + 15000 - nowMs) / 15000;
+        }
+        return _TurnDrain(frac: frac.clamp(0.0, 1.0), size: size);
+      },
+    );
+  }
+}
+
 class _TurnDrain extends StatefulWidget {
   final double frac; // remaining 1 -> 0
   final double size;
