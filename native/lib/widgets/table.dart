@@ -1305,7 +1305,13 @@ class _TableViewState extends State<TableView> {
                         // Flight origin: where this card actually sat
                         // in the hand (rect recorder), in felt coords;
                         // seat-direction fallback for unseen hands.
-                        final fromC = _handCenters[p.card.id];
+                        // ONLY my own plays may use a measured center:
+                        // recorder entries for cards I gave away in a
+                        // tek exchange are stale, and trusting them
+                        // launched opponents' cards from MY side
+                        // (device report Dec 28).
+                        final fromC =
+                            p.seat == you ? _handCenters[p.card.id] : null;
                         final fb = _feltKey.currentContext?.findRenderObject()
                             as RenderBox?;
                         final flyFrom = (fromC != null && fb != null)

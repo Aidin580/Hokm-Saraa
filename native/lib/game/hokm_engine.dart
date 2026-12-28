@@ -276,9 +276,10 @@ void startHand(GameState st, [Rng? rng]) {
 //    are all under 10 (ranks 2-9 only) may throw all 5 face-up and
 //    (thrown cards reshuffled into the stock). Repeatable.
 // 2) Tek-kart: when the full hand is dealt (trump just chosen) a
-//    decision window opens. Every non-hakem holding exactly one
-//    trump privately decides DECLARE or PASS (10s driver deadline;
-//    expiry = pass). A DECLARE is PUBLIC — all four seats see who
+//    decision window opens. Every seat (hakem included) holding
+//    exactly one trump privately decides DECLARE or PASS (10s
+//    driver deadline; expiry = pass). A DECLARE is PUBLIC — all
+//    four seats see who
 //    is tek. Then each declarer's partner gives back one card of
 //    their choosing (10s each), then a closing announce shows
 //    before the first trick. Play is gated until the window ends.
@@ -322,8 +323,7 @@ void _openTekWindow(GameState st) {
   final trump = st.trump;
   st.tekEligible = [
     for (var seat = 0; seat < 4; seat++)
-      seat != st.hakem &&
-          trump != null &&
+      trump != null &&
           st.hands[seat].where((c) => c.s == trump).length == 1,
   ];
   if (st.tekEligible.any((e) => e)) {

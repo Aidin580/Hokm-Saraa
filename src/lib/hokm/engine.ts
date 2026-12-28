@@ -98,7 +98,7 @@ export interface GameState {
   pendingExchange: { from: number; card: Card } | null;
   lastExchange: { from: number; to: number; trumpCard: Card; givenCard: Card } | null;
   tekStage: "decide" | "exchange" | "announce" | null; // single-trump window at play start
-  tekEligible: boolean[]; // frozen at chooseTrump: non-hakem holding exactly 1 trump
+  tekEligible: boolean[]; // frozen at chooseTrump: exactly 1 trump (hakem included)
   tekDecisions: ("declare" | "pass" | null)[]; // per seat, private until declared
   tekDeclared: number[]; // PUBLIC: seats who declared tek-kart (all 4 see this)
   tekQueue: number[]; // declared seats still awaiting their exchange, in order
@@ -202,9 +202,10 @@ export function startHand(st: GameState, rng: Rng = secureInt) {
 //    draw 5 fresh ones (thrown cards are reshuffled into the stock).
 //    Repeatable while the fresh five are still all under 10.
 // 2) Tek-kart (single-trump exchange): when the full hand is dealt
-//    (trump just chosen) a decision window opens. Every non-hakem
-//    holding exactly one trump privately decides DECLARE or PASS
-//    (window has a 10s driver deadline; expiry = pass). A DECLARE
+//    (trump just chosen) a decision window opens. Every seat
+//    (hakem included) holding exactly one trump privately decides
+//    DECLARE or PASS (window has a 10s driver deadline; expiry =
+//    pass). A DECLARE
 //    is PUBLIC — all four seats see who is tek. Afterwards each
 //    declarer's partner gives back one card of their choosing
 //    (10s each, weakest card auto-given on expiry), then a closing
@@ -238,7 +239,8 @@ export function redeal(st: GameState, seat: number, rng: Rng = secureInt): Card[
 
 /** Decision prompt is live for this seat right now: the window is
  *  in its decide stage, the seat was eligible when the hand was
- *  dealt (non-hakem, exactly one trump) and has not decided yet. */
+ *  dealt (exactly one trump, hakem included) and has not yet
+ *  decided. */
 export function canTek(st: GameState, seat: number): boolean {
   return (
     st.tekStage === "decide" &&
@@ -259,11 +261,11 @@ function openTekWindow(st: GameState) {
   // to `=== 1` as soon as the Bazaar screenshots are taken):
   // eligibility widened from exactly-one-trump to 1-or-2 so the
   // tek window opens in most hands and both tek screenshots are
-  // a few deals away. Server-only; offline (Dart mirror) keeps
-  // the true rule.
+  // a few deals away. Hakem included (device report Dec 28:
+  // hakem could not tek). Server-only; offline (Dart mirror)
+  // keeps the true rule (exactly 1, hakem included).
   st.tekEligible = [0, 1, 2, 3].map(
     (seat) =>
-      seat !== st.hakem &&
       st.trump !== null &&
       st.hands[seat].filter((c) => c.s === st.trump).length <= 2,
   );
