@@ -16,3 +16,6 @@ keystore.properties
 
 # raw store-screenshot inputs (edited outputs live in bazaar-assets/screenshots)
 bazaar-assets/raw/
+
+__pycache__/
+bazaar-assets/*.zip
