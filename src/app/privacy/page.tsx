@@ -15,7 +15,7 @@ const sections: [string, string[]][] = [
       "حساب کاربری به‌صورت مهمان روی دستگاه شما ساخته می‌شود: یک نام کاربری (که خودتان انتخاب می‌کنید)، یک آواتار و یک شناسه عددی عمومی.",
       "اگر ایمیل خود را در تنظیمات متصل کنید، ایمیل شما فقط برای ورود و بازیابی حساب ذخیره می‌شود.",
       "پیشرفت بازی (سکه، امتیاز تجربه، سطح، آیتم‌های فروشگاه، نتایج بازی‌ها و دوستان) روی سرور بازی ذخیره می‌شود تا روی همه دستگاه‌ها در دسترس باشد.",
-      "در نسخه اندروید، تبلیغات بنری و تبلیغات جایزه‌ای اختیاری (با دیدن تبلیغ سکه دریافت می‌کنید) از طریق شبکه تبلیغاتی تپسل نمایش داده می‌شود؛ این شبکه برای نمایش و اندازه‌گیری تبلیغات از شناسه تبلیغاتی دستگاه و اطلاعات فنی مانند مدل دستگاه و نوع اتصال استفاده می‌کند. پرداخت واقعی هم در حال حاضر فعال نیست.",
+      "در نسخه اندروید، تبلیغات جایزه‌ای اختیاری (با دیدن تبلیغ سکه دریافت می‌کنید) از طریق شبکه تبلیغاتی تپسل نمایش داده می‌شود؛ این شبکه برای نمایش و اندازه‌گیری تبلیغات از شناسه تبلیغاتی دستگاه و اطلاعات فنی مانند مدل دستگاه و نوع اتصال استفاده می‌کند. پرداخت واقعی هم در حال حاضر فعال نیست.",
     ],
   ],
   [
@@ -91,7 +91,7 @@ export default function PrivacyPage() {
           ID), optional e-mail for account linking, and game progress (coins,
           XP, level, inventory, match results, friends) on its game server
           solely to run the game. Data is never sold or shared with third
-          parties; the Android app shows banner and optional rewarded ads via
+          parties; the Android app shows optional rewarded ads via
           the Tapsell ad network, which uses the device advertising ID and
           basic device/connection data to serve and measure ads, and
           real-money payments are not enabled. Contact us via the store
