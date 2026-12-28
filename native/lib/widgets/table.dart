@@ -74,7 +74,17 @@ class TableView extends StatefulWidget {
   final String? tableArt;
   final String matchKey;
   final int startsInMs;
+  /// Local (offline) match. Offline tables are PATIENT: the game
+  /// waits for the player for as long as the match screen is open
+  /// (leaving closes the match), so no countdown is drawn on the
+  /// player's own trick turn. The trump pick is the one offline
+  /// window that really expires (15s auto-pick).
+  final bool offline;
   final int? deadlineMs; // server epoch ms
+  /// Server expiry of the open tek window for THIS seat (decide /
+  /// exchange are both 10s). Null when nothing publishes one
+  /// (offline), where the table latches its own anchor.
+  final int? tekDeadlineMs;
   final int skewMs; // serverNow - clientNow
   final List<ChatMsg>? chat;
   final bool canResume;
@@ -104,7 +114,9 @@ class TableView extends StatefulWidget {
     this.tableArt,
     required this.matchKey,
     required this.startsInMs,
+    this.offline = false,
     this.deadlineMs,
+    this.tekDeadlineMs,
     this.skewMs = 0,
     this.chat,
     this.canResume = false,
@@ -147,12 +159,16 @@ class _TableViewState extends State<TableView> {
   int _trumpFxHand = -1;
   final Set<String> _trumpFxFired = {};
   String? _trumpFxKey;
-  final Set<String> _fxFreshKeys = {}; // trump keys added by the current update (burst gate)
   // Global centers of hand cards (recorded on paint) + felt anchor,
   // for rect-measured card flight into the trick.
   final Map<String, Offset> _handCenters = {};
   final GlobalKey _feltKey = GlobalKey();
-  bool _collecting = false;
+  // Ids of the trick whose sweep is playing. Tied to ids instead of
+  // one table-wide bool: the collect timer could fire 650ms late —
+  // after the FIRST card of the next trick already landed — and that
+  // brand-new card inherited the exit animation and faded away in
+  // front of everyone (device report Dec 28).
+  final Set<String> _collectIds = {};
   Timer? _collectTimer;
   Timer? _tickTimer;
 
@@ -174,6 +190,21 @@ class _TableViewState extends State<TableView> {
   // seat changes (called from initState/didUpdateWidget, never
   // from build).
   void _latchLocalTurn(PlayerView g) {
+    final stage = g.tekStage;
+    if (stage == null) {
+      _tekKey = null;
+      _tekStart = null;
+    } else {
+      // The exchange stage re-arms per declarer (the server resets
+      // exchangeAt after every card), so the key carries the pending
+      // card and not just the stage name.
+      final key =
+          '${g.handNo}|$stage|${g.pendingExchange?.from ?? -1}|${g.pendingExchange?.card.id ?? ''}';
+      if (key != _tekKey) {
+        _tekKey = key;
+        _tekStart = DateTime.now().millisecondsSinceEpoch;
+      }
+    }
     if (widget.deadlineMs != null) return;
     if (g.phase != Phase.play && g.phase != Phase.trump) return;
     final turnKey = g.phase == Phase.trump
@@ -188,6 +219,10 @@ class _TableViewState extends State<TableView> {
   // sends no deadline (offline games, bot turns online).
   int? _localTurnStart;
   String? _localTurnKey;
+  // Tek window anchor (10s decide / 10s exchange): online the view
+  // publishes the real expiry, offline this latch is the clock.
+  int? _tekStart;
+  String? _tekKey;
   bool _showExchangeToast = false;
   String? _exchangeKey;
   int _pRedealSeq = -1;
@@ -250,7 +285,6 @@ class _TableViewState extends State<TableView> {
       // hand would launch an opponent's same-id card from MY hand.
       _handCenters.clear();
     }
-    _fxFreshKeys.clear();
     if (g.trump != null) {
       String? newest;
       for (final p in g.trick) {
@@ -258,7 +292,6 @@ class _TableViewState extends State<TableView> {
           final k = '${g.handNo}-${p.card.id}';
           if (_trumpFxFired.add(k)) {
             newest = k;
-            _fxFreshKeys.add(k);
           }
         }
       }
@@ -266,17 +299,23 @@ class _TableViewState extends State<TableView> {
     }
     // trick collection + sound cues (web useEffect)
     if (g.phase == Phase.trickDone && _pPhase != Phase.trickDone) {
-      setState(() => _collecting = false);
+      // Snapshot which cards this sweep owns, at fire time.
+      final ids = [for (final p in g.trick) p.card.id];
+      setState(() => _collectIds.clear());
       _collectTimer?.cancel();
       _collectTimer = Timer(Duration(milliseconds: 650), () {
         if (!mounted) return;
-        setState(() => _collecting = true);
+        setState(() => _collectIds
+          ..clear()
+          ..addAll(ids));
         GameAudio.collect();
       });
     }
-    if (g.phase != Phase.trickDone && _collecting) {
+    if (g.phase != Phase.trickDone && _collectTimer != null) {
+      // The trick moved on before the sweep ever fired: cancel it,
+      // otherwise it lands mid-next-trick and sweeps a fresh card.
       _collectTimer?.cancel();
-      setState(() => _collecting = false);
+      _collectTimer = null;
     }
     if (g.trick.length > _pTrick) {
       final last = g.trick.isEmpty ? null : g.trick.last;
@@ -423,12 +462,42 @@ class _TableViewState extends State<TableView> {
     // computed inside each seat's overlay from the shared 100ms
     // notifier, so this build never re-runs just for the clock.
     // (Tek stages suppress the drain, as before.)
-    final turnDeadline = g.tekStage == null ? widget.deadlineMs : null;
-    final turnWindowStart = (g.tekStage == null &&
+    // Tek window clock: the real server expiry online, the local
+    // latch offline. The announce hold has no input to time.
+    final tekDeadline = g.tekStage == 'announce'
+        ? null
+        : widget.tekDeadlineMs ??
+            (_tekStart == null
+                ? null
+                : _tekStart! + kTekWindowMs.round());
+    final tekWindowStart =
+        widget.tekDeadlineMs != null ? null : _tekStart;
+    final offlinePatientTurn = widget.offline &&
+        g.tekStage == null &&
+        g.phase == Phase.play &&
+        turnSeat == you;
+    final turnWindowStartRaw = (g.tekStage == null &&
             widget.deadlineMs == null &&
             (g.phase == Phase.play || g.phase == Phase.trump))
         ? _localTurnStart
         : null;
+    final turnWindowStart =
+        offlinePatientTurn ? null : turnWindowStartRaw;
+    // No server deadline still means a known window: server TURN_MS
+    // online, the client's own cap offline. Synthesizing the deadline
+    // from the latched start gives the drain/pick bar the true span
+    // (and both values together let the widgets derive it exactly),
+    // instead of them assuming one length for every mode.
+    final turnDeadline = offlinePatientTurn || g.tekStage != null
+        ? null
+        : widget.deadlineMs ??
+            (turnWindowStart == null
+                ? null
+                : turnWindowStart! +
+                    (widget.offline
+                            ? kTurnWindowOfflineMs
+                            : kTurnWindowOnlineMs)
+                        .round());
 
     // Weak-phone mode (Settings > Reduce effects, or the OS
     // animator setting): shake/pulse/burst effects off, plain
@@ -742,7 +811,8 @@ class _TableViewState extends State<TableView> {
                       Directionality(
                         textDirection: TextDirection.ltr,
                         child: _handFan(g, cw, availW, myTurn, g.handNo, reduceFx,
-                            exchangeMode: exchangePrompt),
+                            exchangeMode: exchangePrompt,
+                            faceDown: showReveal),
                       ),
                     ],
                   ),
@@ -919,7 +989,7 @@ class _TableViewState extends State<TableView> {
 
   Widget _handFan(PlayerView g, double cw, double availW, bool myTurn,
       int handNo, bool reduceFx,
-      {bool exchangeMode = false}) {
+      {bool exchangeMode = false, bool faceDown = false}) {
     final legalSet = myTurn ? g.legal.map((c) => c.id).toSet() : <String>{};
     // Display sort: trump group at the right edge (descending when read
     // right-to-left), then alternating red/black suits. Cyclic order
@@ -985,6 +1055,7 @@ class _TableViewState extends State<TableView> {
           index: i,
           card: c,
           cw: cw,
+          faceDown: faceDown,
           // No halo/glow of any kind in hand (neither for legal
           // cards nor trump): unplayable cards gray out, playable
           // ones stay plain. The trump effect only happens on the
@@ -1308,7 +1379,13 @@ class _TableViewState extends State<TableView> {
                         // Flight origin: where this card actually sat
                         // in the hand (rect recorder), in felt coords;
                         // seat-direction fallback for unseen hands.
-                        final fromC = _handCenters[p.card.id];
+                        // ONLY my own plays may use a measured center:
+                        // recorder entries for cards I gave away in a
+                        // tek exchange are stale, and trusting them
+                        // launched opponents' cards from MY side
+                        // (device report Dec 28).
+                        final fromC =
+                            p.seat == you ? _handCenters[p.card.id] : null;
                         final fb = _feltKey.currentContext?.findRenderObject()
                             as RenderBox?;
                         final flyFrom = (fromC != null && fb != null)
@@ -1329,14 +1406,12 @@ class _TableViewState extends State<TableView> {
                             dx: dx,
                             dy: dy,
                             rot: rot,
-                            collecting: _collecting,
+                            collecting: _collectIds.contains(p.card.id),
                             cx: cdx * 220,
                             cy: cdy * 220,
                             themeId: widget.seats[p.seat].cardBack,
                             // Burst/pulse on every trump played in the hand.
                             isTrump: _trumpFxFired.contains('${g.handNo}-${p.card.id}'),
-                            animateEnter: p.card.s != g.trump ||
-                                _fxFreshKeys.contains('${g.handNo}-${p.card.id}'),
                             flyDx: flyDx,
                             flyDy: flyDy,
                             fxKey: '${widget.matchKey}|${g.handNo}|${p.card.id}',
@@ -1357,7 +1432,8 @@ class _TableViewState extends State<TableView> {
               left: 0,
               right: 0,
               top: fh * 0.44,
-              child: Center(child: _waitingPill()),
+              child: Center(
+                  child: _waitingPill(turnDeadline, turnWindowStart)),
             ),
 
           // Trump selection: dim + diamond picker over the FELT
@@ -1369,6 +1445,10 @@ class _TableViewState extends State<TableView> {
             Positioned.fill(
               child: _TrumpPickerOverlay(
                 reduceFx: reduceFx,
+                deadlineMs: turnDeadline,
+                windowStartMs: turnWindowStart,
+                skewMs: widget.skewMs,
+                nowListenable: _nowListenable,
                 onTrump: (suit) {
                   GameAudio.click();
                   widget.onTrump(suit);
@@ -1420,7 +1500,10 @@ class _TableViewState extends State<TableView> {
               left: 12,
               right: 12,
               top: fh * 0.36,
-              child: Center(child: _tekBanner(g, reduceFx)),
+              child: Center(
+                  child: _tekBanner(g, reduceFx,
+                      clockDeadline: tekDeadline,
+                      clockWindowStart: tekWindowStart)),
             ),
 
         ],
@@ -1428,7 +1511,8 @@ class _TableViewState extends State<TableView> {
     });
   }
 
-  Widget _tekBanner(PlayerView g, bool reduceFx) {
+  Widget _tekBanner(PlayerView g, bool reduceFx,
+      {int? clockDeadline, int? clockWindowStart}) {
     final String text;
     if (g.tekStage == 'announce') {
       text = g.tekOutcome == 'declared'
@@ -1463,30 +1547,63 @@ class _TableViewState extends State<TableView> {
                 offset: Offset(0, 4)),
           ],
         ),
-        child: Text(text,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: (MediaQuery.sizeOf(context).width * 0.041)
-                    .clamp(13.0, 16.0),
-                fontWeight: FontWeight.w900,
-                color: Colors.white)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(text,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: (MediaQuery.sizeOf(context).width * 0.041)
+                        .clamp(13.0, 16.0),
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white)),
+            // The tek windows really do expire (auto-pass, or the
+            // partner auto-giving their weakest card), so they show
+            // their clock too: a timer nobody can see is no timer.
+            if (clockDeadline != null || clockWindowStart != null) ...[
+              const SizedBox(height: 9),
+              _PickCountdownBar(
+                  deadlineMs: clockDeadline,
+                  windowStartMs: clockWindowStart,
+                  skewMs: widget.skewMs,
+                  nowListenable: _nowListenable,
+                  windowMs: kTekWindowMs,
+                  width: (MediaQuery.sizeOf(context).width * 0.34)
+                      .clamp(120.0, 170.0)),
+            ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _waitingPill() {
+  Widget _waitingPill(int? clockDeadline, int? clockWindowStart) {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: Color(0x8C000000),
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Text(sf('choosing_trump', [widget.seats[widget.game.hakem].name]),
-          style: TextStyle(
-              fontSize: (MediaQuery.sizeOf(context).width * 0.036)
-                  .clamp(12.0, 14.0),
-              fontWeight: FontWeight.bold,
-              color: Colors.white)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(sf('choosing_trump', [widget.seats[widget.game.hakem].name]),
+              style: TextStyle(
+                  fontSize: (MediaQuery.sizeOf(context).width * 0.036)
+                      .clamp(12.0, 14.0),
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white)),
+          const SizedBox(height: 5),
+          _PickCountdownBar(
+            deadlineMs: clockDeadline,
+            windowStartMs: clockWindowStart,
+            skewMs: widget.skewMs,
+            nowListenable: _nowListenable,
+            width: (MediaQuery.sizeOf(context).width * 0.34)
+                .clamp(120.0, 170.0),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1818,14 +1935,109 @@ class _TurnDrainClock extends StatelessWidget {
     return ValueListenableBuilder<int>(
       valueListenable: listenable,
       builder: (_, nowMs, __) {
+        final span = _turnSpanMs(deadlineMs, windowStartMs);
         final double frac;
         if (deadlineMs != null) {
-          frac = (deadlineMs! - (nowMs + skewMs)) / 15000;
+          frac = (deadlineMs! - (nowMs + skewMs)) / span;
         } else {
-          frac = (windowStartMs! + 15000 - nowMs) / 15000;
+          frac = (windowStartMs! + span - nowMs) / span;
         }
         return _TurnDrain(frac: frac.clamp(0.0, 1.0), size: size);
       },
+    );
+  }
+}
+
+/// Turn-window lengths for the drain ring and the pick countdown:
+/// online the server moves for you at TURN_MS=20s
+/// (src/server/match.ts), offline the client's own auto-move cap is
+/// 15s (screens/match_screen.dart _tick). Keeping them explicit
+/// stops the bars from emptying before the clock actually fires.
+/// Tek windows: TEK_DECIDE_MS / TEK_EXCHANGE_MS online, and the same
+/// 10s caps in the offline tick.
+const double kTekWindowMs = 10000;
+const double kTurnWindowOnlineMs = 20000;
+const double kTurnWindowOfflineMs = 15000;
+
+/// Length of the window the clocks are measuring. When the table
+/// knows both ends of the window it divides by the real span; with
+/// only a deadline it is a server-capped window (20s), and with only
+/// a local latch it is the offline cap (15s).
+double _turnSpanMs(int? deadlineMs, int? windowStartMs) {
+  if (deadlineMs != null && windowStartMs != null) {
+    final d = (deadlineMs - windowStartMs).toDouble();
+    if (d >= 1000) return d;
+  }
+  return deadlineMs != null ? kTurnWindowOnlineMs : kTurnWindowOfflineMs;
+}
+
+/// Countdown bar for the trump-pick window (hakem's picker and
+/// the waiting pill): same clock source as the avatar drain
+/// (server deadline online, local latch offline), drawn where
+/// the eyes already are during the pick. Gold while time
+/// remains, red in the last quarter.
+class _PickCountdownBar extends StatelessWidget {
+  final int? deadlineMs;
+  final int? windowStartMs;
+  final int skewMs;
+  final ValueListenable<int>? nowListenable;
+  final double width;
+  /// Explicit window length (tek bars: 10s). Null = derive it from
+  /// the two clock ends / the mode defaults.
+  final double? windowMs;
+
+  const _PickCountdownBar(
+      {super.key,
+      this.deadlineMs,
+      this.windowStartMs,
+      this.skewMs = 0,
+      this.nowListenable,
+      this.windowMs,
+      required this.width});
+
+  @override
+  Widget build(BuildContext context) {
+    final listenable = nowListenable;
+    if (listenable == null ||
+        (deadlineMs == null && windowStartMs == null)) {
+      return const SizedBox.shrink();
+    }
+    final barH =
+        (MediaQuery.sizeOf(context).width * 0.015).clamp(4.0, 6.0);
+    return SizedBox(
+      width: width,
+      height: barH,
+      child: ValueListenableBuilder<int>(
+        valueListenable: listenable,
+        builder: (_, nowMs, __) {
+          final span =
+              windowMs ?? _turnSpanMs(deadlineMs, windowStartMs);
+          final double frac;
+          if (deadlineMs != null) {
+            frac = (deadlineMs! - (nowMs + skewMs)) / span;
+          } else {
+            frac = (windowStartMs! + span - nowMs) / span;
+          }
+          final f = frac.clamp(0.0, 1.0);
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(barH),
+            child: Stack(
+              children: [
+                const Positioned.fill(
+                    child: ColoredBox(color: Color(0x33FFFFFF))),
+                FractionallySizedBox(
+                  widthFactor: f,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: ColoredBox(
+                      color: f < 0.25
+                          ? const Color(0xFFF87171)
+                          : const Color(0xFFE8C767)),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -2092,10 +2304,6 @@ class _TrickCard extends StatefulWidget {
   final String themeId;
   final bool isTrump;
   final bool reduceFx;
-  // False when this mount is a remount of a card already settled on
-  // the table: skip the enter animation (and with it the trump
-  // burst) instead of replaying the landing.
-  final bool animateEnter;
   // Flight start offset (slot-relative), measured from the hand.
   final double flyDx;
   final double flyDy;
@@ -2116,7 +2324,6 @@ class _TrickCard extends StatefulWidget {
     required this.themeId,
     required this.reduceFx,
     this.isTrump = false,
-    this.animateEnter = true,
     this.flyDx = 0,
     this.flyDy = 0,
     this.fxKey = '',
@@ -2130,7 +2337,10 @@ class _TrickCardState extends State<_TrickCard>
     with TickerProviderStateMixin {
   late final AnimationController _enter = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: widget.reduceFx ? 140 : 440));
+      // Reduced-FX still flies (280ms): the flight is core play
+      // readability, not decoration; at 140ms it read as a
+      // teleport on device.
+      duration: Duration(milliseconds: widget.reduceFx ? 280 : 480));
   late final AnimationController _collect = AnimationController(
       vsync: this,
       duration: Duration(milliseconds: widget.reduceFx ? 200 : 500));
@@ -2152,13 +2362,14 @@ class _TrickCardState extends State<_TrickCard>
       if (_landedFx.length > 4096) _landedFx.clear();
       _landedFx.add(key);
     }
-    // Only a card that just landed animates in; a settled card
-    // remounted by a parent rebuild starts at rest (no burst replay).
-    if (widget.animateEnter) {
-      _enter.forward();
-    } else {
-      _enter.value = 1;
-    }
+    // First mount of this key in this process = a fresh landing:
+    // ALWAYS fly in from the hand (device report: played cards
+    // teleported straight to the table; the old trump/fresh gate
+    // suppressed the flight whenever its timing missed the
+    // landing frame). Remounts of settled cards are caught by
+    // the landed registry above and start at rest, so settled
+    // cards and their trump bursts never replay.
+    _enter.forward();
   }
 
   @override
@@ -2291,6 +2502,11 @@ class _DealIn extends StatefulWidget {
   final bool reduceFx;
   final double fanAngle;
   final bool selected;
+  // Face-down while the hakem-determination ceremony is still on
+  // screen: in a real coffeehouse the determination cards are
+  // flipped from the deck BEFORE anybody looks at a hand, so the
+  // fan must not be readable until that ceremony ends.
+  final bool faceDown;
   final VoidCallback? onDragPlay;
 
   const _DealIn({
@@ -2303,6 +2519,7 @@ class _DealIn extends StatefulWidget {
     this.themeId,
     this.fanAngle = 0,
     this.selected = false,
+    this.faceDown = false,
     this.onDragPlay,
   });
 
@@ -2364,8 +2581,23 @@ class _DealInState extends State<_DealIn> {
           child: Transform.scale(
             scale: lifted ? 1.06 : 1.0,
             child: RepaintBoundary(
-                child: CardFace(
-                    card: card, w: cw, dim: widget.dim, themeId: widget.themeId)),
+              child: AnimatedSwitcher(
+                duration: Duration(
+                    milliseconds: widget.reduceFx ? 90 : 260),
+                switchInCurve: Curves.easeOut,
+                child: widget.faceDown
+                    ? CardBack(
+                        key: const ValueKey('back'),
+                        w: cw,
+                        backId: widget.themeId ?? 'cb_classic')
+                    : CardFace(
+                        key: const ValueKey('face'),
+                        card: card,
+                        w: cw,
+                        dim: widget.dim,
+                        themeId: widget.themeId),
+              ),
+            ),
           ),
         ),
       ),
@@ -2464,9 +2696,21 @@ class _RedealPile extends StatelessWidget {
 class _TrumpPickerOverlay extends StatelessWidget {
   final bool reduceFx;
   final void Function(Suit) onTrump;
+  // Pick-window clock (server deadline online, local latch
+  // offline) driving the countdown bar under the diamonds.
+  final int? deadlineMs;
+  final int? windowStartMs;
+  final int skewMs;
+  final ValueListenable<int>? nowListenable;
 
   const _TrumpPickerOverlay(
-      {super.key, required this.reduceFx, required this.onTrump});
+      {super.key,
+      required this.reduceFx,
+      required this.onTrump,
+      this.deadlineMs,
+      this.windowStartMs,
+      this.skewMs = 0,
+      this.nowListenable});
 
   @override
   Widget build(BuildContext context) {
@@ -2532,6 +2776,14 @@ class _TrumpPickerOverlay extends StatelessWidget {
                     at(Suit.h, 3, left: o, bottom: 0),
                   ],
                 ),
+              ),
+              const SizedBox(height: 16),
+              _PickCountdownBar(
+                deadlineMs: deadlineMs,
+                windowStartMs: windowStartMs,
+                skewMs: skewMs,
+                nowListenable: nowListenable,
+                width: box,
               ),
             ],
           ),

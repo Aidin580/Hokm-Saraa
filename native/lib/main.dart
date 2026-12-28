@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tapsell_plus/tapsell_plus.dart';
@@ -17,6 +18,13 @@ import 'core/strings.dart';
 Future<void> main() async {
   runZonedGuarded<Future<void>>(() async {
     WidgetsFlutterBinding.ensureInitialized();
+    // Portrait only - the table is portrait-shaped and landscape
+    // auto-rotation mid-hand only ever got in the way (device
+    // report: lock the screen vertical).
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
 
     FlutterError.onError = (details) {
       ErrorStore.report(details.exception);

@@ -62,6 +62,7 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
   late List<TableSeatInfo> _seats;
   Timer? _timer;
   DateTime _pauseUntil = DateTime.now();
+  DateTime? _humanTrumpSince; // human-hakem pick window start (offline cap)
   DateTime? _tekStageAt; // when the current tek stage was entered (offline deadlines)
   String? _tekStageKey;
   bool _finished = false;
@@ -127,6 +128,7 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
     final now = DateTime.now();
     if (now.isBefore(_pauseUntil)) return;
     final s = _st;
+    if (s.phase != Phase.trump) _humanTrumpSince = null;
     final tekKey = s.tekStage == null
         ? null
         : '${s.handNo}|${s.tekStage}|${s.pendingExchange?.from}';
@@ -148,7 +150,20 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
       } else if (s.phase == Phase.matchDone) {
         _finished = true;
       } else if (s.phase == Phase.trump) {
-        if (s.hakem == 0) return; // waiting for the player
+        if (s.hakem == 0) {
+          // Human hakem offline: cap the pick window at 15s (the
+          // drain window the table shows) - an idle hakem used
+          // to stall the offline table forever. Expiry picks the
+          // same suit the bot hakem would.
+          _humanTrumpSince ??= now;
+          if (now.difference(_humanTrumpSince!) >=
+              const Duration(seconds: 15)) {
+            chooseTrump(s, 0, aiTrump(s.hands[0], widget.level));
+            _humanTrumpSince = null;
+            _pauseUntil = now.add(const Duration(milliseconds: 1800));
+          }
+          return;
+        }
         if (canRedeal(s, s.hakem) &&
             aiRedealWants(s.hands[s.hakem], widget.level, s.redealsUsed)) {
           redeal(s, s.hakem);
@@ -379,6 +394,9 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
                   : widget.me.cardBack,
               matchKey: _matchKey,
               startsInMs: startsIn,
+              // Offline is patient: the table never auto-plays the
+              // human's trick turn, so no drain is drawn on it.
+              offline: true,
               onPlay: _playCard,
               onTrump: _chooseTrump,
               onRedeal: _redeal,

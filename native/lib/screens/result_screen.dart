@@ -193,8 +193,11 @@ class _ResultPopupState extends State<ResultPopup>
             ),
           ),
         ),
-        // (confetti now rains inside the card — see _panel)
-        Positioned.fill(
+        // Full-screen confetti: WIN only (device report: colored
+        // paper rained on the loss screen; this layer had missed
+        // the _won gate the in-card confetti already had).
+        if (_won)
+          Positioned.fill(
             child: IgnorePointer(
               child: RepaintBoundary(
                 child: AnimatedBuilder(
@@ -437,11 +440,18 @@ class _ResultPopupState extends State<ResultPopup>
   // device (Dec 28) — the art carries the celebration.
   Widget _headerArt() {
     final rw = MediaQuery.sizeOf(context).width;
-    final artH = (rw * 0.36).clamp(104.0, 150.0);
+    final artH = (rw * 0.34).clamp(100.0, 140.0);
     final art =
         _won ? 'assets/art/result_win.jpg' : 'assets/art/result_lose.jpg';
+    // Medallion width computed once here (its only caller is
+    // below) so the stack height and the medallion can't drift.
+    final mw = math.min(160.0, rw - 64);
+    // The medallion hangs BELOW the photo with only a 6px tuck;
+    // overlapping its center (the old layout) hid the artwork's
+    // focal point on device (cup/loss icon over the face).
+    const tuck = 6.0;
     return SizedBox(
-      height: artH + 30,
+      height: artH + mw * 0.68 - tuck,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -476,28 +486,29 @@ class _ResultPopupState extends State<ResultPopup>
           Positioned(
             left: 0,
             right: 0,
-            bottom: 0,
-            child: Center(child: _medallion()),
+            top: artH - tuck,
+            child: Center(child: _medallion(mw)),
           ),
         ],
       ),
     );
   }
 
-  Widget _medallion() {
+  Widget _medallion(double mw) {
     final glow = _won ? GameColors.gold : const Color(0xFF8FA3BF);
-    // Cap by window width so the medallion fits narrow freeform
-    // windows too (the rays paint past it harmlessly).
-    final mw = math.min(176.0, MediaQuery.sizeOf(context).width - 64);
-    final medS = (mw * 0.59).clamp(52.0, 104.0);
+    // mw is capped by window width in _headerArt so the medallion
+    // fits narrow freeform windows too (the rays paint past it).
+    final medS = (mw * 0.58).clamp(48.0, 94.0);
     return SizedBox(
       width: mw,
-      height: mw * 0.75,
+      height: mw * 0.68,
       child: Stack(
         alignment: Alignment.center,
         clipBehavior: Clip.none,
         children: [
-          if (!_reduceMotion)
+          // Rays celebrate on wins only; the loss medallion
+          // stays plain and somber (no festive motion on defeat).
+          if (_won && !_reduceMotion)
             Positioned.fill(
               child: AnimatedBuilder(
                 animation: _spin,
@@ -547,8 +558,14 @@ class _ResultPopupState extends State<ResultPopup>
                       offset: const Offset(0, 6)),
                 ],
               ),
-              child: Text(_won ? '🏆' : '🎴',
-                  style: TextStyle(fontSize: medS * 0.52)),
+              child: _won
+                  ? Text('🏆', style: TextStyle(fontSize: medS * 0.52))
+                  : SizedBox(
+                      width: medS * 0.68,
+                      height: medS * 0.68,
+                      child: const CustomPaint(
+                          painter: _CrackedCupPainter()),
+                    ),
             ),
           ),
         ],
@@ -834,6 +851,57 @@ class _ResultPopupState extends State<ResultPopup>
 
 /// Falling-confetti rain drawn on canvas: one repaint per frame for
 /// the whole field instead of rebuilding a stack of widgets.
+/// Loss medallion icon: a cracked tea glass, the coffeehouse
+/// counterpart to the win cup (replaces the playing-card emoji,
+/// which rendered as an unrelated red glyph on device). Simple
+/// bold stroke line-art so it reads at medallion size.
+class _CrackedCupPainter extends CustomPainter {
+  const _CrackedCupPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final glass = Paint()
+      ..color = const Color(0xFFC7D3E4)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.075
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    // tea glass body (trapezoid, wide rim)
+    final body = Path()
+      ..moveTo(w * 0.24, h * 0.16)
+      ..lineTo(w * 0.76, h * 0.16)
+      ..lineTo(w * 0.67, h * 0.76)
+      ..lineTo(w * 0.33, h * 0.76)
+      ..close();
+    canvas.drawPath(body, glass);
+    // tea surface line
+    canvas.drawLine(
+        Offset(w * 0.29, h * 0.42), Offset(w * 0.71, h * 0.42), glass);
+    // saucer
+    canvas.drawLine(
+        Offset(w * 0.16, h * 0.90), Offset(w * 0.84, h * 0.90), glass);
+    // crack running down the middle
+    final crack = Paint()
+      ..color = const Color(0xFFE57373)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.05
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final crackPath = Path()
+      ..moveTo(w * 0.53, h * 0.17)
+      ..lineTo(w * 0.45, h * 0.36)
+      ..lineTo(w * 0.59, h * 0.50)
+      ..lineTo(w * 0.49, h * 0.66)
+      ..lineTo(w * 0.55, h * 0.77);
+    canvas.drawPath(crackPath, crack);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
 class _ConfettiPainter extends CustomPainter {
   final double t; // 0..1 loop position
   const _ConfettiPainter(this.t);

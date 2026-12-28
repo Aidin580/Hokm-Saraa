@@ -57,6 +57,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
   int _skew = 0;
   int _turnStart = 0;
   int? _deadline;
+  int? _tekDeadline; // server expiry of an open tek window (10s)
   bool _canResume = false;
   MatchResultData? _result;
   bool _finishing = false;
@@ -579,6 +580,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     _you = (r['you'] as num?)?.toInt() ?? 0;
     _turnStart = (r['turnStart'] as num?)?.toInt() ?? 0;
     _deadline = (r['deadline'] as num?)?.toInt();
+    _tekDeadline = (r['tekDeadline'] as num?)?.toInt();
     _canResume = r['canResume'] == true;
     if (r['result'] != null && !_finishing) {
       _finishing = true;
@@ -1175,6 +1177,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
                   matchKey: '${widget.matchId}',
                   startsInMs: startsIn,
                   deadlineMs: _deadline,
+                  tekDeadlineMs: _tekDeadline,
                   skewMs: _skew,
                   chat: _chat,
                   canResume: _canResume,

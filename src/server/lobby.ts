@@ -94,7 +94,7 @@ async function startLobby(tx: Tx, lobbyId: number, cfg: AppConfig) {
     if (u) {
       seats.push({
         userId: u.id, bot: false, name: u.username, avatar: u.avatar, frame: u.frame, cardBack: u.cardBack,
-        level: u.level, publicId: u.publicId, aiReason: null, timeouts: 0,
+        level: u.level, publicId: u.publicId, aiReason: null, timeouts: 0, presentMs: 0,
       });
     } else {
       // Paired name+portrait pick: the avatar always matches the
@@ -104,7 +104,7 @@ async function startLobby(tx: Tx, lobbyId: number, cfg: AppConfig) {
       usedNames.add(bot.name);
       seats.push({
         userId: null, bot: true, name: bot.name, avatar: bot.avatar,
-        frame: "fr_basic", cardBack: "cb_classic", level: 1, publicId: null, aiReason: null, timeouts: 0,
+        frame: "fr_basic", cardBack: "cb_classic", level: 1, publicId: null, aiReason: null, timeouts: 0, presentMs: 0,
       });
     }
   }
