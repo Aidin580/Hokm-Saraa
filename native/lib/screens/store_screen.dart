@@ -47,6 +47,43 @@ Map<String, String> get _rarityFa => <String, String>{
   'legendary': s('rarity_legendary'),
 };
 
+/// Boastful one-liners for the special-bundle contents popup
+/// (fa/en); keyed by item id.
+const _bundleDesc = <String, (String, String)>{
+  'av_shah': (
+    'پادشاه پادشاهان؛ وقتی سایه‌اش روی میز می‌افتد، حکم دست اوست.',
+    'King of Kings — when his shadow falls on the table, the trump is his.'
+  ),
+  'fr_shah': (
+    'شمشیر از نیام کشیده و پرچم برافراشته؛ قاب میدان جنگ، نه قاب آلبوم.',
+    'Sword drawn, banner raised — a war-frame, not an album frame.'
+  ),
+  'cb_shah': (
+    'پشت‌ورقی از جنس تاج و تخت؛ هر ورق، یک فرمان سلطنتی.',
+    'A card back forged from the throne itself — every card, a royal decree.'
+  ),
+  'bd_shah': (
+    'عقاب دربار که سایه‌اش روی همه میزهای قهوه‌خانه افتاده.',
+    "The court's eagle — its shadow falls over every cafe table."
+  ),
+  'av_pari': (
+    'از باغ افسانه‌ها آمده؛ لبخندش یعنی دستت پر از برگ برنده است.',
+    'Straight out of legend — her smile means your hand is full of winners.'
+  ),
+  'fr_pari': (
+    'قابی از شکوفه‌های جادویی که دور هر عکس، بهار می‌رویاند.',
+    'A frame of magic blossoms that grows spring around any portrait.'
+  ),
+  'cb_pari': (
+    'پشت‌ورقی که بوی گل و جادو می‌دهد؛ ورق‌ها خودشون عاشق بازی‌اند.',
+    'A card back that smells of flowers and magic — the cards love to play.'
+  ),
+  'bd_pari': (
+    'پروانه‌ای که دور میز می‌چرخد و شانس را روی شانه‌ات می‌نشاند.',
+    'A butterfly that circles the table and lands luck on your shoulder.'
+  ),
+};
+
 class _StoreScreenState extends State<StoreScreen> {
   String _tab = 'items'; // items | packs | bundles
   String _type = 'avatar';
@@ -726,130 +763,183 @@ class _StoreScreenState extends State<StoreScreen> {
     );
   }
 
-  Widget _bundleCard(ShopItem b) {
-    // Continuous sizes tied to the window width (390px baseline).
-    final sheetW = MediaQuery.sizeOf(context).width;
-    final nameF = (sheetW * 0.046).clamp(15.0, 18.0);
-    final smallF = (sheetW * 0.031).clamp(10.5, 12.0);
-    final btnF = (sheetW * 0.036).clamp(12.0, 14.0);
-    final pad = (sheetW * 0.041).clamp(11.0, 16.0);
-    // The bundle's own avatar, shown inside the bundle frame
-    // preview (a king in his royal frame reads far better than a
-    // generic portrait in it).
-    final bundleAvatar = b.bundleItems
+  // One bundle item at a shared visual size. The frame preview
+  // draws the bundle's OWN avatar inside its frame at 0.46x (the
+  // frame artwork overflows its portrait box ~2.4x, so 0.46x
+  // lands at the same visual size as its neighbours).
+  Widget _bundlePreview(ShopItem bundleAvatar, ShopItem it, double size) {
+    if (it.type == 'frame') {
+      return AvatarWidget(
+          avatar: bundleAvatar.id, frame: it.id, size: size * 0.46);
+    }
+    if (it.type == 'cardback') {
+      return ItemPreview(item: it, size: size * 0.95);
+    }
+    return ItemPreview(item: it, size: size * 0.9);
+  }
+
+  ShopItem _bundleAvatarOf(ShopItem b) {
+    return b.bundleItems
         .map((id) => shopItemById[id])
         .whereType<ShopItem>()
         .firstWhere((it) => it.type == 'avatar',
             orElse: () => shopItemById['av_fox']!);
-    return PopIn(
-      child: Container(
-        padding: EdgeInsets.all(pad),
-        decoration: panelDecoration(highlighted: true),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // Showcase row: all four previews spread edge-to-edge
-            // inside the card padding at one shared VISUAL size,
-            // each with its name underneath (device report: the
-            // previous FittedBox row shrank everything small and
-            // clustered; bundles are the shop's showcase and must
-            // stand out). `prev` derives continuously from the
-            // card's inner width; the frame preview draws at
-            // 0.46x so its ~2.4x artwork lands at the same visual
-            // size as its neighbours.
-            final innerW = constraints.maxWidth;
-            final prev = (innerW * 0.21).clamp(50.0, 84.0);
-            final boxH = prev * 1.14;
-            final labF = (innerW * 0.033).clamp(9.5, 12.0);
-            Widget previewFor(ShopItem it) {
-              if (it.type == 'frame') {
-                return AvatarWidget(
-                    avatar: bundleAvatar.id,
-                    frame: it.id,
-                    size: prev * 0.46);
-              }
-              return ItemPreview(item: it, size: prev * 0.92);
-            }
+  }
 
-            return Column(
-              children: [
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(b.name,
-                      style: TextStyle(
-                          fontSize: nameF,
-                          fontWeight: FontWeight.w900,
-                          color: GameColors.gold)),
-                ),
-                SizedBox(height: 14),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final id in b.bundleItems)
-                      if (shopItemById[id] != null)
-                        SizedBox(
-                          width: prev * 1.04,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: boxH,
-                                height: boxH,
-                                decoration: const BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: RadialGradient(
-                                    colors: [
-                                      Color(0x2EE8C767),
-                                      Color(0x00E8C767),
-                                    ],
-                                  ),
-                                ),
-                                child: Center(
-                                    child:
-                                        previewFor(shopItemById[id]!)),
-                              ),
-                              SizedBox(height: 6),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  shopItemById[id]!.name,
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                      fontSize: labF,
-                                      fontWeight: FontWeight.w600,
-                                      color: const Color(0xD9F5EAD5)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                  ],
-                ),
-                SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(s('exclusive'),
-                        style: TextStyle(
-                            fontSize: smallF,
-                            color: const Color(0x99FFFFFF))),
-                    GameButton.gold(
-                      padding: EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 8),
-                      minHeight: 0,
-                      fontSize: btnF,
-                      onPressed: () => _purchase(b.id),
-                      child: Text(
-                          sf('toman_n', [faNum(b.premiumPrice ?? 0)])),
-                    ),
-                  ],
-                ),
-              ],
-            );
-          },
-        ),
+  List<ShopItem> _bundleItemsOf(ShopItem b) {
+    return b.bundleItems
+        .map((id) => shopItemById[id])
+        .whereType<ShopItem>()
+        .toList();
+  }
+
+  Widget _bundleCard(ShopItem b) {
+    // Special-bundles showcase (Clash-Royale-style market tile,
+    // device feedback Dec 28): the card is ONE epic full-bleed
+    // artwork with a soft auto-slideshow of the bundle's items
+    // floating on it (padded panel at the right edge, like the
+    // reference). No button, no preview row under it — tapping
+    // the tile opens the invoice-style contents popup.
+    final items = _bundleItemsOf(b);
+    if (items.isEmpty) return const SizedBox.shrink();
+    return PopIn(
+      child: _BundleBanner(
+        bundle: b,
+        items: items,
+        bundleAvatar: _bundleAvatarOf(b),
+        owned: _owned.contains(b.id),
+        onTap: () => _showBundlePopup(b),
       ),
     );
+  }
+
+  // Invoice-style contents popup: every item as a row (1:1
+  // preview, bold name, one boastful line), grand total at the
+  // bottom like a receipt, buy button under the total.
+  Future<void> _showBundlePopup(ShopItem b) async {
+    var alive = true;
+    final items = _bundleItemsOf(b);
+    final bundleAvatar = _bundleAvatarOf(b);
+    await showGameModal<void>(
+      context,
+      title: b.name,
+      child: StatefulBuilder(
+        builder: (ctx, setDlg) {
+          final dlgW = MediaQuery.sizeOf(ctx).width;
+          final nameF = (dlgW * 0.042).clamp(14.5, 17.0);
+          final descF = (dlgW * 0.034).clamp(11.0, 13.0);
+          final totF = (dlgW * 0.046).clamp(15.0, 18.0);
+          final btnF = (dlgW * 0.04).clamp(13.5, 16.0);
+          final prevBox = (dlgW * 0.152).clamp(54.0, 64.0);
+          final owned = _owned.contains(b.id);
+          String descOf(ShopItem it) {
+            final d = _bundleDesc[it.id];
+            if (d != null) return AppLang.isFa ? d.$1 : d.$2;
+            return it.sub ?? '';
+          }
+
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < items.length; i++) ...[
+                PopIn(
+                  delay: Duration(milliseconds: 70 * i),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: prevBox,
+                        height: prevBox,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: const Color(0x14E8C767),
+                          border: Border.all(
+                              color: const Color(0x38E8C767), width: 1),
+                        ),
+                        child: Center(
+                            child: _bundlePreview(
+                                bundleAvatar, items[i], prevBox * 0.92)),
+                      ),
+                      SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(items[i].name,
+                                style: TextStyle(
+                                    fontSize: nameF,
+                                    fontWeight: FontWeight.w800,
+                                    color: const Color(0xFFF5EAD5))),
+                            SizedBox(height: 3),
+                            Text(descOf(items[i]),
+                                style: TextStyle(
+                                    fontSize: descF,
+                                    height: 1.35,
+                                    color: const Color(0xB3FFFFFF))),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (i < items.length - 1)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 11),
+                    child: Divider(height: 1, color: Color(0x1AE8C767)),
+                  ),
+              ],
+              SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0x14E8C767),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0x38E8C767)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(s('bundle_total'),
+                        style: TextStyle(
+                            fontSize: totF,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xD9F5EAD5))),
+                    Text(sf('toman_n', [faNum(b.premiumPrice ?? 0)]),
+                        style: TextStyle(
+                            fontSize: totF,
+                            fontWeight: FontWeight.w900,
+                            color: GameColors.gold)),
+                  ],
+                ),
+              ),
+              SizedBox(height: 14),
+              if (owned)
+                GameButton.ghost(
+                  expand: true,
+                  fontSize: btnF,
+                  minHeight: 0,
+                  onPressed: null,
+                  child: Text(s('owned')),
+                )
+              else
+                GameButton.gold(
+                  expand: true,
+                  fontSize: btnF,
+                  onPressed: () async {
+                    await _purchase(b.id);
+                    if (alive) setDlg(() {});
+                  },
+                  child: Text(
+                      "${s('bundle_buy')} • ${sf('toman_n', [faNum(b.premiumPrice ?? 0)])}"),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+    alive = false;
   }
 
   Future<void> _showPreview(ShopItem item) async {
@@ -946,5 +1036,310 @@ class _StoreScreenState extends State<StoreScreen> {
     );
     dlgAlive = false;
     if (mounted) setState(() => _sel = null);
+  }
+}
+
+
+/// Special-bundle market tile: full-bleed epic artwork with the
+/// bundle's items auto-sliding in a floating panel on the right
+/// edge (Clash-Royale "Legendary Market" reference, Dec 28).
+/// The whole tile is the tap target — the contents/invoice
+/// popup handles price and purchase.
+class _BundleBanner extends StatefulWidget {
+  final ShopItem bundle;
+  final List<ShopItem> items;
+  final ShopItem bundleAvatar;
+  final bool owned;
+  final VoidCallback onTap;
+
+  const _BundleBanner({
+    super.key,
+    required this.bundle,
+    required this.items,
+    required this.bundleAvatar,
+    required this.owned,
+    required this.onTap,
+  });
+
+  @override
+  State<_BundleBanner> createState() => _BundleBannerState();
+}
+
+class _BundleBannerState extends State<_BundleBanner> {
+  int _idx = 0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.items.length > 1) {
+      _timer = Timer.periodic(const Duration(milliseconds: 2600), (_) {
+        if (mounted) {
+          setState(() => _idx = (_idx + 1) % widget.items.length);
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Widget _preview(ShopItem it, double size) {
+    if (it.type == 'frame') {
+      return AvatarWidget(
+          avatar: widget.bundleAvatar.id, frame: it.id, size: size * 0.46);
+    }
+    if (it.type == 'cardback') {
+      return ItemPreview(item: it, size: size * 0.95);
+    }
+    return ItemPreview(item: it, size: size * 0.9);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    LangScope.of(context);
+    final b = widget.bundle;
+    final art = b.id == 'bundle_pari'
+        ? 'assets/art/bundle_pari.jpg'
+        : 'assets/art/bundle_shah.jpg';
+    final it = widget.items[_idx % widget.items.length];
+    return GestureDetector(
+      onTap: widget.onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0x59E8C767), width: 1.4),
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x33000000),
+                blurRadius: 18,
+                offset: Offset(0, 8)),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(17),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final w = constraints.maxWidth;
+              final h = (w * 0.46).clamp(120.0, 230.0);
+              final pad = (w * 0.036).clamp(10.0, 16.0);
+              final panelW = (w * 0.345).clamp(104.0, 176.0);
+              final nameF = (w * 0.056).clamp(18.0, 26.0);
+              final subF = (w * 0.033).clamp(10.5, 13.0);
+              final chipF = (w * 0.029).clamp(9.5, 11.5);
+              final hintF = (w * 0.027).clamp(8.5, 10.5);
+              final dotS = (w * 0.016).clamp(5.0, 7.0);
+              const shadow = [
+                Shadow(
+                    color: Color(0xB3000000),
+                    blurRadius: 8,
+                    offset: Offset(0, 2)),
+              ];
+              return SizedBox(
+                height: h,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Image.asset(art,
+                          fit: BoxFit.cover,
+                          alignment: const Alignment(-0.45, 0),
+                          errorBuilder: (_, __, ___) => const SizedBox.expand(
+                              child: ColoredBox(
+                                  color: Color(0xFF2A1A08)))),
+                    ),
+                    // Bottom scrim for the title block.
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: h * 0.62,
+                      child: const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0x00000000), Color(0x99000000)],
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Title block (physical left: the artwork's
+                    // hero lives on the left, the slideshow panel
+                    // owns the right edge like the CR reference).
+                    Positioned(
+                      left: pad,
+                      bottom: pad,
+                      width: w * 0.56,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 9, vertical: 3),
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      Color(0xFFF3D27A),
+                                      Color(0xFFC99B3F)
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(s('rarity_legendary'),
+                                    style: TextStyle(
+                                        fontSize: chipF,
+                                        fontWeight: FontWeight.w900,
+                                        color: const Color(0xFF3A2503))),
+                              ),
+                              if (widget.owned) ...[
+                                SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 9, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0x66000000),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                        color: const Color(0xAAE8C767)),
+                                  ),
+                                  child: Text(s('owned'),
+                                      style: TextStyle(
+                                          fontSize: chipF,
+                                          fontWeight: FontWeight.w800,
+                                          color: const Color(0xFFF5EAD5))),
+                                ),
+                              ],
+                            ],
+                          ),
+                          SizedBox(height: 6),
+                          Text(b.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: nameF,
+                                  fontWeight: FontWeight.w900,
+                                  shadows: shadow,
+                                  color: const Color(0xFFFFE9B8))),
+                          SizedBox(height: 2),
+                          Text(s('bundle_set'),
+                              style: TextStyle(
+                                  fontSize: subF,
+                                  fontWeight: FontWeight.w600,
+                                  shadows: shadow,
+                                  color: const Color(0xE6FFFFFF))),
+                        ],
+                      ),
+                    ),
+                    // Slideshow panel floating on the artwork,
+                    // padded in from the right/top/bottom edges.
+                    Positioned(
+                      top: pad,
+                      bottom: pad,
+                      right: pad,
+                      width: panelW,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0xB3120B06), Color(0xD9120B06)],
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                              color: const Color(0x73E8C767), width: 1.2),
+                          boxShadow: const [
+                            BoxShadow(
+                                color: Color(0x66000000),
+                                blurRadius: 14,
+                                offset: Offset(0, 5)),
+                          ],
+                        ),
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: LayoutBuilder(
+                                builder: (context, pc) {
+                                  var s2 = pc.maxWidth * 0.84;
+                                  if (s2 > pc.maxHeight * 0.96) {
+                                    s2 = pc.maxHeight * 0.96;
+                                  }
+                                  return Center(
+                                    child: AnimatedSwitcher(
+                                      duration:
+                                          const Duration(milliseconds: 520),
+                                      switchInCurve: Curves.easeOutCubic,
+                                      switchOutCurve: Curves.easeInCubic,
+                                      transitionBuilder: (child, anim) {
+                                        final slide = Tween<Offset>(
+                                          begin: const Offset(0.22, 0),
+                                          end: Offset.zero,
+                                        ).animate(anim);
+                                        return FadeTransition(
+                                          opacity: anim,
+                                          child: SlideTransition(
+                                              position: slide,
+                                              child: ScaleTransition(
+                                                  scale: Tween<double>(
+                                                          begin: 0.92, end: 1.0)
+                                                      .animate(anim),
+                                                  child: child)),
+                                        );
+                                      },
+                                      child: KeyedSubtree(
+                                        key: ValueKey(it.id),
+                                        child: _preview(it, s2),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                for (var i = 0;
+                                    i < widget.items.length;
+                                    i++)
+                                  AnimatedContainer(
+                                    duration:
+                                        const Duration(milliseconds: 300),
+                                    margin: const EdgeInsets.symmetric(
+                                        horizontal: 2.5),
+                                    width: i == _idx ? dotS * 2.6 : dotS,
+                                    height: dotS,
+                                    decoration: BoxDecoration(
+                                      color: i == _idx
+                                          ? GameColors.gold
+                                          : const Color(0x59FFFFFF),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 5),
+                            Text(s('bundle_tap_info'),
+                                style: TextStyle(
+                                    fontSize: hintF,
+                                    color: const Color(0xB3FFFFFF))),
+                            const SizedBox(height: 8),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
   }
 }
