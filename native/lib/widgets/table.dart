@@ -739,7 +739,8 @@ class _TableViewState extends State<TableView> {
                       Directionality(
                         textDirection: TextDirection.ltr,
                         child: _handFan(g, cw, availW, myTurn, g.handNo, reduceFx,
-                            exchangeMode: exchangePrompt),
+                            exchangeMode: exchangePrompt,
+                            faceDown: showReveal),
                       ),
                     ],
                   ),
@@ -916,7 +917,7 @@ class _TableViewState extends State<TableView> {
 
   Widget _handFan(PlayerView g, double cw, double availW, bool myTurn,
       int handNo, bool reduceFx,
-      {bool exchangeMode = false}) {
+      {bool exchangeMode = false, bool faceDown = false}) {
     final legalSet = myTurn ? g.legal.map((c) => c.id).toSet() : <String>{};
     // Display sort: trump group at the right edge (descending when read
     // right-to-left), then alternating red/black suits. Cyclic order
@@ -982,6 +983,7 @@ class _TableViewState extends State<TableView> {
           index: i,
           card: c,
           cw: cw,
+          faceDown: faceDown,
           // No halo/glow of any kind in hand (neither for legal
           // cards nor trump): unplayable cards gray out, playable
           // ones stay plain. The trump effect only happens on the
@@ -1840,15 +1842,28 @@ class _TurnDrainClock extends StatelessWidget {
       builder: (_, nowMs, __) {
         final double frac;
         if (deadlineMs != null) {
-          frac = (deadlineMs! - (nowMs + skewMs)) / 15000;
+          // Online: the server opens every window at TURN_MS=20s, so
+          // the drain must be measured against 20s — with the old
+          // 15s divisor the ring was already empty 5s before the
+          // server actually moved for you.
+          frac = (deadlineMs! - (nowMs + skewMs)) / kTurnWindowOnlineMs;
         } else {
-          frac = (windowStartMs! + 15000 - nowMs) / 15000;
+          frac = (windowStartMs! + kTurnWindowOfflineMs - nowMs) /
+              kTurnWindowOfflineMs;
         }
         return _TurnDrain(frac: frac.clamp(0.0, 1.0), size: size);
       },
     );
   }
 }
+
+/// Turn-window lengths for the drain ring and the pick countdown:
+/// online the server moves for you at TURN_MS=20s
+/// (src/server/match.ts), offline the client's own auto-move cap is
+/// 15s (screens/match_screen.dart _tick). Keeping them explicit
+/// stops the bars from emptying before the clock actually fires.
+const double kTurnWindowOnlineMs = 20000;
+const double kTurnWindowOfflineMs = 15000;
 
 /// Countdown bar for the trump-pick window (hakem's picker and
 /// the waiting pill): same clock source as the avatar drain
@@ -1887,9 +1902,12 @@ class _PickCountdownBar extends StatelessWidget {
         builder: (_, nowMs, __) {
           final double frac;
           if (deadlineMs != null) {
-            frac = (deadlineMs! - (nowMs + skewMs)) / 15000;
+            frac =
+                (deadlineMs! - (nowMs + skewMs)) / kTurnWindowOnlineMs;
           } else {
-            frac = (windowStartMs! + 15000 - nowMs) / 15000;
+            // Offline: 15s, matching the client's own auto-pick cap.
+            frac = (windowStartMs! + kTurnWindowOfflineMs - nowMs) /
+                kTurnWindowOfflineMs;
           }
           final f = frac.clamp(0.0, 1.0);
           return ClipRRect(
@@ -2375,6 +2393,11 @@ class _DealIn extends StatefulWidget {
   final bool reduceFx;
   final double fanAngle;
   final bool selected;
+  // Face-down while the hakem-determination ceremony is still on
+  // screen: in a real coffeehouse the determination cards are
+  // flipped from the deck BEFORE anybody looks at a hand, so the
+  // fan must not be readable until that ceremony ends.
+  final bool faceDown;
   final VoidCallback? onDragPlay;
 
   const _DealIn({
@@ -2387,6 +2410,7 @@ class _DealIn extends StatefulWidget {
     this.themeId,
     this.fanAngle = 0,
     this.selected = false,
+    this.faceDown = false,
     this.onDragPlay,
   });
 
@@ -2448,8 +2472,23 @@ class _DealInState extends State<_DealIn> {
           child: Transform.scale(
             scale: lifted ? 1.06 : 1.0,
             child: RepaintBoundary(
-                child: CardFace(
-                    card: card, w: cw, dim: widget.dim, themeId: widget.themeId)),
+              child: AnimatedSwitcher(
+                duration: Duration(
+                    milliseconds: widget.reduceFx ? 90 : 260),
+                switchInCurve: Curves.easeOut,
+                child: widget.faceDown
+                    ? CardBack(
+                        key: const ValueKey('back'),
+                        w: cw,
+                        backId: widget.themeId ?? 'cb_classic')
+                    : CardFace(
+                        key: const ValueKey('face'),
+                        card: card,
+                        w: cw,
+                        dim: widget.dim,
+                        themeId: widget.themeId),
+              ),
+            ),
           ),
         ),
       ),
