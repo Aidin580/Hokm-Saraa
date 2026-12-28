@@ -730,72 +730,123 @@ class _StoreScreenState extends State<StoreScreen> {
     // Continuous sizes tied to the window width (390px baseline).
     final sheetW = MediaQuery.sizeOf(context).width;
     final nameF = (sheetW * 0.046).clamp(15.0, 18.0);
-    final prevS = (sheetW * 0.164).clamp(44.0, 64.0);
     final smallF = (sheetW * 0.031).clamp(10.5, 12.0);
     final btnF = (sheetW * 0.036).clamp(12.0, 14.0);
+    final pad = (sheetW * 0.041).clamp(11.0, 16.0);
+    // The bundle's own avatar, shown inside the bundle frame
+    // preview (a king in his royal frame reads far better than a
+    // generic portrait in it).
+    final bundleAvatar = b.bundleItems
+        .map((id) => shopItemById[id])
+        .whereType<ShopItem>()
+        .firstWhere((it) => it.type == 'avatar',
+            orElse: () => shopItemById['av_fox']!);
     return PopIn(
       child: Container(
-        padding: EdgeInsets.all(
-            (MediaQuery.sizeOf(context).width * 0.041)
-                .clamp(11.0, 16.0)),
-        decoration: panelDecoration(),
-        child: Column(
-          children: [
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(b.name,
-                  style: TextStyle(
-                      fontSize: nameF,
-                      fontWeight: FontWeight.w900,
-                      color: GameColors.gold)),
-            ),
-            SizedBox(height: 12),
-            // Equal cells sized to each preview's VISUAL bounds,
-            // shrink-to-fit on narrow windows. Frame artwork
-            // overflows its portrait box by ~2.2-2.4x (hole table
-            // in avatar_widget), so frame previews draw at 0.45x
-            // inside the same cell — at full prevS the Shah-frame
-            // medallion ballooned over its neighbours and spilled
-            // vertically out of the row (device report).
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  for (final id in b.bundleItems)
-                    if (shopItemById[id] != null)
-                      SizedBox(
-                        width: prevS * 1.15,
-                        height: prevS * 1.15,
-                        child: Center(
-                          child: ItemPreview(
-                            item: shopItemById[id]!,
-                            size: shopItemById[id]!.type == 'frame'
-                                ? prevS * 0.45
-                                : prevS * 0.95,
+        padding: EdgeInsets.all(pad),
+        decoration: panelDecoration(highlighted: true),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Showcase row: all four previews spread edge-to-edge
+            // inside the card padding at one shared VISUAL size,
+            // each with its name underneath (device report: the
+            // previous FittedBox row shrank everything small and
+            // clustered; bundles are the shop's showcase and must
+            // stand out). `prev` derives continuously from the
+            // card's inner width; the frame preview draws at
+            // 0.46x so its ~2.4x artwork lands at the same visual
+            // size as its neighbours.
+            final innerW = constraints.maxWidth;
+            final prev = (innerW * 0.21).clamp(50.0, 84.0);
+            final boxH = prev * 1.14;
+            final labF = (innerW * 0.033).clamp(9.5, 12.0);
+            Widget previewFor(ShopItem it) {
+              if (it.type == 'frame') {
+                return AvatarWidget(
+                    avatar: bundleAvatar.id,
+                    frame: it.id,
+                    size: prev * 0.46);
+              }
+              return ItemPreview(item: it, size: prev * 0.92);
+            }
+
+            return Column(
+              children: [
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(b.name,
+                      style: TextStyle(
+                          fontSize: nameF,
+                          fontWeight: FontWeight.w900,
+                          color: GameColors.gold)),
+                ),
+                SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final id in b.bundleItems)
+                      if (shopItemById[id] != null)
+                        SizedBox(
+                          width: prev * 1.04,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: boxH,
+                                height: boxH,
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: RadialGradient(
+                                    colors: [
+                                      Color(0x2EE8C767),
+                                      Color(0x00E8C767),
+                                    ],
+                                  ),
+                                ),
+                                child: Center(
+                                    child:
+                                        previewFor(shopItemById[id]!)),
+                              ),
+                              SizedBox(height: 6),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  shopItemById[id]!.name,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                      fontSize: labF,
+                                      fontWeight: FontWeight.w600,
+                                      color: const Color(0xD9F5EAD5)),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                ],
-              ),
-            ),
-            SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(s('exclusive'),
-                    style: TextStyle(fontSize: smallF, color: Color(0x99FFFFFF))),
-                GameButton.gold(
-                  padding:
-                      EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  minHeight: 0,
-                  fontSize: btnF,
-                  onPressed: () => _purchase(b.id),
-                  child: Text(sf('toman_n', [faNum(b.premiumPrice ?? 0)])),
+                  ],
+                ),
+                SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(s('exclusive'),
+                        style: TextStyle(
+                            fontSize: smallF,
+                            color: const Color(0x99FFFFFF))),
+                    GameButton.gold(
+                      padding: EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
+                      minHeight: 0,
+                      fontSize: btnF,
+                      onPressed: () => _purchase(b.id),
+                      child: Text(
+                          sf('toman_n', [faNum(b.premiumPrice ?? 0)])),
+                    ),
+                  ],
                 ),
               ],
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
