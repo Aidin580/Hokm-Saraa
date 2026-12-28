@@ -1358,7 +1358,8 @@ class _TableViewState extends State<TableView> {
               left: 0,
               right: 0,
               top: fh * 0.44,
-              child: Center(child: _waitingPill()),
+              child: Center(
+                  child: _waitingPill(turnDeadline, turnWindowStart)),
             ),
 
           // Trump selection: dim + diamond picker over the FELT
@@ -1370,6 +1371,10 @@ class _TableViewState extends State<TableView> {
             Positioned.fill(
               child: _TrumpPickerOverlay(
                 reduceFx: reduceFx,
+                deadlineMs: turnDeadline,
+                windowStartMs: turnWindowStart,
+                skewMs: widget.skewMs,
+                nowListenable: _nowListenable,
                 onTrump: (suit) {
                   GameAudio.click();
                   widget.onTrump(suit);
@@ -1475,19 +1480,33 @@ class _TableViewState extends State<TableView> {
     );
   }
 
-  Widget _waitingPill() {
+  Widget _waitingPill(int? clockDeadline, int? clockWindowStart) {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: Color(0x8C000000),
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Text(sf('choosing_trump', [widget.seats[widget.game.hakem].name]),
-          style: TextStyle(
-              fontSize: (MediaQuery.sizeOf(context).width * 0.036)
-                  .clamp(12.0, 14.0),
-              fontWeight: FontWeight.bold,
-              color: Colors.white)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(sf('choosing_trump', [widget.seats[widget.game.hakem].name]),
+              style: TextStyle(
+                  fontSize: (MediaQuery.sizeOf(context).width * 0.036)
+                      .clamp(12.0, 14.0),
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white)),
+          const SizedBox(height: 5),
+          _PickCountdownBar(
+            deadlineMs: clockDeadline,
+            windowStartMs: clockWindowStart,
+            skewMs: widget.skewMs,
+            nowListenable: _nowListenable,
+            width: (MediaQuery.sizeOf(context).width * 0.34)
+                .clamp(120.0, 170.0),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1827,6 +1846,71 @@ class _TurnDrainClock extends StatelessWidget {
         }
         return _TurnDrain(frac: frac.clamp(0.0, 1.0), size: size);
       },
+    );
+  }
+}
+
+/// Countdown bar for the trump-pick window (hakem's picker and
+/// the waiting pill): same clock source as the avatar drain
+/// (server deadline online, local latch offline), drawn where
+/// the eyes already are during the pick. Gold while time
+/// remains, red in the last quarter.
+class _PickCountdownBar extends StatelessWidget {
+  final int? deadlineMs;
+  final int? windowStartMs;
+  final int skewMs;
+  final ValueListenable<int>? nowListenable;
+  final double width;
+
+  const _PickCountdownBar(
+      {super.key,
+      this.deadlineMs,
+      this.windowStartMs,
+      this.skewMs = 0,
+      this.nowListenable,
+      required this.width});
+
+  @override
+  Widget build(BuildContext context) {
+    final listenable = nowListenable;
+    if (listenable == null ||
+        (deadlineMs == null && windowStartMs == null)) {
+      return const SizedBox.shrink();
+    }
+    final barH =
+        (MediaQuery.sizeOf(context).width * 0.015).clamp(4.0, 6.0);
+    return SizedBox(
+      width: width,
+      height: barH,
+      child: ValueListenableBuilder<int>(
+        valueListenable: listenable,
+        builder: (_, nowMs, __) {
+          final double frac;
+          if (deadlineMs != null) {
+            frac = (deadlineMs! - (nowMs + skewMs)) / 15000;
+          } else {
+            frac = (windowStartMs! + 15000 - nowMs) / 15000;
+          }
+          final f = frac.clamp(0.0, 1.0);
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(barH),
+            child: Stack(
+              children: [
+                const Positioned.fill(
+                    child: ColoredBox(color: Color(0x33FFFFFF))),
+                FractionallySizedBox(
+                  widthFactor: f,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: ColoredBox(
+                      color: f < 0.25
+                          ? const Color(0xFFF87171)
+                          : const Color(0xFFE8C767)),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -2464,9 +2548,21 @@ class _RedealPile extends StatelessWidget {
 class _TrumpPickerOverlay extends StatelessWidget {
   final bool reduceFx;
   final void Function(Suit) onTrump;
+  // Pick-window clock (server deadline online, local latch
+  // offline) driving the countdown bar under the diamonds.
+  final int? deadlineMs;
+  final int? windowStartMs;
+  final int skewMs;
+  final ValueListenable<int>? nowListenable;
 
   const _TrumpPickerOverlay(
-      {super.key, required this.reduceFx, required this.onTrump});
+      {super.key,
+      required this.reduceFx,
+      required this.onTrump,
+      this.deadlineMs,
+      this.windowStartMs,
+      this.skewMs = 0,
+      this.nowListenable});
 
   @override
   Widget build(BuildContext context) {
@@ -2532,6 +2628,14 @@ class _TrumpPickerOverlay extends StatelessWidget {
                     at(Suit.h, 3, left: o, bottom: 0),
                   ],
                 ),
+              ),
+              const SizedBox(height: 16),
+              _PickCountdownBar(
+                deadlineMs: deadlineMs,
+                windowStartMs: windowStartMs,
+                skewMs: skewMs,
+                nowListenable: nowListenable,
+                width: box,
               ),
             ],
           ),
