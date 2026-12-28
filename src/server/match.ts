@@ -132,6 +132,19 @@ function deadlineFor(m: MatchData, beats: Beats, seat: number, now: number): num
   return base;
 }
 const controlled = (s: SeatMeta) => s.bot || s.aiReason !== null;
+// AI strength for a controlled seat: bots play the table level;
+// a substitute AI covering a HUMAN seat plays at that player's
+// own level (was flat "medium" for every human, so when a strong
+// player dropped, their partner was dragged by a mid AI — the
+// exact harm substitute AIs are meant to prevent).
+const seatAiLevel = (meta: SeatMeta, tableLevel: Level): Level =>
+  meta.bot
+    ? tableLevel
+    : meta.level >= 20
+      ? "hard"
+      : meta.level >= 5
+        ? "medium"
+        : "easy";
 const actor = (g: GameState) => (g.phase === "trump" ? g.hakem : g.turn);
 
 export function computeWake(m: MatchData, beats: Beats, now: number = Date.now()): number {
@@ -241,7 +254,7 @@ function advanceTek(m: MatchData, now: number, level: Level, ev: Ev[]): "continu
     };
     if (controlled(pMeta)) {
       if (now < m.actAt) return "break";
-      const give = aiTekCard(viewFor(g, pSeat), (pMeta.bot ? level : "medium") as Level);
+      const give = aiTekCard(viewFor(g, pSeat), seatAiLevel(pMeta, level));
       respondTek(g, pSeat, give);
       ev.push({ seq: g.seq, type: "tek_done", data: { seat: pSeat, card: cid(give), ai: true } });
       finishExchange();
@@ -331,15 +344,13 @@ export function advance(m: MatchData, beats: Beats, now: number, level: Level, e
       } else if (++meta.timeouts >= 2) meta.aiReason = "afk";
     }
     const wasTrump = g.phase === "trump";
-    aiMove(m, seat, (meta.bot ? level : "medium") as Level, ev);
-    // A substitute AI playing a human's seat moves slower, so
-    // the returning player's remaining cards don't burn away in
-    // seconds while they regain control.
-    const subPace = !meta.bot && meta.aiReason !== null;
+    aiMove(m, seat, seatAiLevel(meta, level), ev);
     if (wasTrump) {
       afterTrump(m, now);
     } else {
-      m.actAt = when + jit((g.phase as string) === "trickDone" ? TRICK_MS : subPace ? Math.round(STEP_MS * 1.6) : STEP_MS);
+      // Substitute AIs play at normal pace too (the old 1.6x
+      // slowdown went away with the flat-medium strength cap).
+      m.actAt = when + jit((g.phase as string) === "trickDone" ? TRICK_MS : STEP_MS);
       m.turnStart = m.actAt;
     }
     changed = true;
@@ -479,18 +490,11 @@ async function settle(tx: Tx, row: Row, m: MatchData, cfg: AppConfig) {
       try {
         const [u0] = await tx.select({ id: users.id }).from(users).where(eq(users.id, uid)).for("update");
         if (!u0) throw new Error(`settle seat user missing match=${row.id} seat=${seat} uid=${uid}`);
-        if (left) {
-          // Seat never came back after leaving: deferred abandonment
-          // penalty (leave itself no longer bans — rejoining must
-          // stay possible for the whole match).
-          const [u] = await tx.select().from(users).where(eq(users.id, uid)).for("update");
-          const v = u.leaveViolations + 1;
-          const mins = cfg.leavePenaltyMinutes[Math.min(v - 1, cfg.leavePenaltyMinutes.length - 1)];
-          await tx
-            .update(users)
-            .set({ leaveViolations: v, onlineBanUntil: new Date(Date.now() + mins * 60000) })
-            .where(eq(users.id, uid));
-        }
+        // No abandonment ban (removed Dec 28): a seat still away
+        // at settlement simply forfeits its entry fee below
+        // (paid=false). Disconnects are mostly network accidents
+        // on mobile — punishing them never helped the opponents,
+        // and the substitute AI now plays at the player's level.
         if (paid) {
           await adjustCoins(tx, uid, prize, "match_prize", `prize:${row.id}:${uid}`, `match:${row.id}`);
           coins = prize;
@@ -786,10 +790,12 @@ export async function matchAction(matchId: number, user: User, body: Record<stri
       case "leave": {
         if (meta.aiReason === "left") return { ok: true };
         meta.aiReason = "left";
-        // Leaving is NOT an instant ban: the seat stays reserved
+        // Leaving carries no ban: the seat stays reserved
         // (activeMatchId kept — lobby can rejoin it, resume can
-        // reclaim it) exactly like a disconnect. The abandonment
-        // penalty lands at settlement for seats still away then.
+        // reclaim it) exactly like a disconnect, and a substitute
+        // AI covers the seat (at the player's own level). At
+        // settlement a seat still away forfeits its entry fee —
+        // that economic consequence is the whole punishment.
         await tx
           .update(matchPlayers)
           .set({ leftVoluntarily: true })

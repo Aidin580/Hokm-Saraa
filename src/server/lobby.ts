@@ -82,7 +82,7 @@ async function startLobby(tx: Tx, lobbyId: number, cfg: AppConfig) {
       .filter(
         (u) =>
           effectiveStatus(u) === "active" && u.coins >= fee && !u.activeMatchId &&
-          !(u.onlineBanUntil && u.onlineBanUntil.getTime() > now) && !(u.restrictedUntil && u.restrictedUntil.getTime() > now)
+          !(u.restrictedUntil && u.restrictedUntil.getTime() > now) // onlineBanUntil (leave-ban) no longer enforced
       )
       .map((u) => [u.id, u])
   );
