@@ -2,7 +2,7 @@ import { db } from "@/db";
 import { friendships, lobbies, lobbyMembers, matchPlayers, matches, notifications, users } from "@/db/schema";
 import { and, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { createGame, secureInt } from "@/lib/hokm/engine";
-import { FREE_ITEMS, ITEM_MAP, SERVER_BOT_NAMES } from "@/lib/catalog";
+import { SERVER_BOTS } from "@/lib/catalog";
 import { AppConfig, getConfig } from "./config";
 import { Tx, adjustCoins, withLockTimeout } from "./economy";
 import { SeatMeta, newMatchData, computeWake, Beats } from "./match";
@@ -97,11 +97,13 @@ async function startLobby(tx: Tx, lobbyId: number, cfg: AppConfig) {
         level: u.level, publicId: u.publicId, aiReason: null, timeouts: 0,
       });
     } else {
-      let name = SERVER_BOT_NAMES[secureInt(SERVER_BOT_NAMES.length)];
-      while (usedNames.has(name)) name = SERVER_BOT_NAMES[secureInt(SERVER_BOT_NAMES.length)];
-      usedNames.add(name);
+      // Paired name+portrait pick: the avatar always matches the
+      // name's gender (see SERVER_BOTS in catalog.ts).
+      let bot = SERVER_BOTS[secureInt(SERVER_BOTS.length)];
+      while (usedNames.has(bot.name)) bot = SERVER_BOTS[secureInt(SERVER_BOTS.length)];
+      usedNames.add(bot.name);
       seats.push({
-        userId: null, bot: true, name, avatar: FREE_ITEMS.filter((i) => ITEM_MAP[i].type === "avatar")[secureInt(FREE_ITEMS.filter((i) => ITEM_MAP[i].type === "avatar").length)],
+        userId: null, bot: true, name: bot.name, avatar: bot.avatar,
         frame: "fr_basic", cardBack: "cb_classic", level: 1, publicId: null, aiReason: null, timeouts: 0,
       });
     }

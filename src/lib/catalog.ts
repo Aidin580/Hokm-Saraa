@@ -119,4 +119,21 @@ export const QUICK_CHAT = [
   { id: "q10", fa: "👍", en: "👍" },
 ];
 
-export const SERVER_BOT_NAMES = ["Bahram", "Shirin", "Arash", "Mehrnoosh", "Kaveh", "Roxana", "Dariush", "Niloufar", "Babak", "Parvaneh"];
+// Server filler bots: name + portrait pairs, gender-matched
+// (male names ↔ male portraits, female names ↔ female ones).
+// Previously the lobby picked a random name and a random free
+// avatar independently, so e.g. "Shirin" could wear the male
+// portrait and "Dariush" the female one (device report).
+export const SERVER_BOTS: { name: string; avatar: string }[] = [
+  { name: "Bahram", avatar: "av_wolf" },
+  { name: "Arash", avatar: "av_bear" },
+  { name: "Kaveh", avatar: "av_lion" },
+  { name: "Dariush", avatar: "av_dragon" },
+  { name: "Babak", avatar: "av_fox" },
+  { name: "Shirin", avatar: "av_tiger" },
+  { name: "Mehrnoosh", avatar: "av_khanom2" },
+  { name: "Roxana", avatar: "av_artemis" },
+  { name: "Niloufar", avatar: "av_cat" },
+  { name: "Parvaneh", avatar: "av_pari" },
+];
+export const SERVER_BOT_NAMES = SERVER_BOTS.map((b) => b.name);

@@ -12,13 +12,15 @@ export interface MatchResult {
   players: { seat: number; name: string; avatar: string; frame: string; bot: boolean; team: number; won: boolean; coins: number; xp: number; levelBefore: number; levelAfter: number; left?: boolean }[];
 }
 
+// Gender-matched name/portrait pairs (see native match_screen):
+// female names get female portraits — av_owl/av_eagle are men.
 const BOTS = [
   { fa: "بهرام", en: "Bahram", avatar: "av_wolf" },
-  { fa: "شیرین", en: "Shirin", avatar: "av_owl" },
+  { fa: "شیرین", en: "Shirin", avatar: "av_tiger" },
   { fa: "آرش", en: "Arash", avatar: "av_bear" },
   { fa: "نیلوفر", en: "Niloufar", avatar: "av_cat" },
   { fa: "کاوه", en: "Kaveh", avatar: "av_lion" },
-  { fa: "مهرناز", en: "Mehrnaz", avatar: "av_eagle" },
+  { fa: "مهرناز", en: "Mehrnaz", avatar: "av_khanom2" },
 ];
 
 /** Offline match: one human (seat 0) + 3 AI. Same rules engine as the server; AI only sees its own PlayerView. */
