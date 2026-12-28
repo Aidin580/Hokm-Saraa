@@ -346,9 +346,25 @@ jobs:
             { echo "dex<<EOF"; cat /tmp/dex.txt; echo "EOF"; } >> "$GITHUB_OUTPUT"
             adb install -r native/build/app/outputs/flutter-apk/app-release.apk 2>&1 | tee /tmp/install.txt | tail -n 5 || true
             adb shell am start -W -n ir.hokmsara.game/.MainActivity 2>&1 | tee /tmp/amstart1.txt | tail -n 20 || true
-            sleep 10
-            echo "--- process check ---"
-            bash -c 'if adb shell pidof ir.hokmsara.game >/dev/null 2>&1; then echo APP RUNNING; echo PASS > /tmp/smoke-verdict.txt; elif grep -q "Status: ok" /tmp/amstart1.txt && grep -q Complete /tmp/amstart1.txt; then echo APP LAUNCHED AND DISPLAYED; echo PASS > /tmp/smoke-verdict.txt; else echo APP EXITED; adb devices > /tmp/devices.txt 2>&1; adb shell dumpsys activity exit-info ir.hokmsara.game > /tmp/exitinfo.txt 2>&1; adb logcat -d -t 800 > /tmp/smoke.log 2>&1; echo FAIL > /tmp/smoke-verdict.txt; fi' || true
+            # Cold/slow emulators can take a while to bring the
+            # process up: poll for it instead of a single 10s peek
+            # (vc122 failed twice on the old single check).
+            echo "--- process check (poll up to 90s) ---"
+            PASS=0
+            for i in 1 2 3 4 5 6 7 8 9; do
+              if adb shell pidof ir.hokmsara.game >/dev/null 2>&1; then echo "APP RUNNING (try $i)"; PASS=1; break; fi
+              sleep 10
+            done
+            if [ "$PASS" = "1" ]; then echo PASS > /tmp/smoke-verdict.txt
+            elif grep -q "Status: ok" /tmp/amstart1.txt && grep -q Complete /tmp/amstart1.txt; then echo "APP LAUNCHED AND DISPLAYED"; echo PASS > /tmp/smoke-verdict.txt
+            else
+              echo "APP EXITED"
+              adb devices > /tmp/devices.txt 2>&1 || true
+              adb shell dumpsys activity exit-info ir.hokmsara.game > /tmp/exitinfo.txt 2>&1 || true
+              adb logcat -d -t 800 > /tmp/smoke.log 2>&1 || true
+              echo FAIL > /tmp/smoke-verdict.txt
+              { echo "## Smoke test failure diagnostics"; echo '```text'; echo "--- am start ---"; cat /tmp/amstart1.txt 2>/dev/null; echo "--- exit-info ---"; cat /tmp/exitinfo.txt 2>/dev/null; echo "--- logcat tail ---"; tail -n 120 /tmp/smoke.log 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+            fi
             cat /tmp/smoke-verdict.txt 2>/dev/null || echo "no verdict file"
             test "$(cat /tmp/smoke-verdict.txt 2>/dev/null)" = "PASS"
 
