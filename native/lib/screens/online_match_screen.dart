@@ -212,6 +212,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
       // the stacks; repeats at most every 20s.
       final gNow = _game;
       if (gNow != null &&
+          !_awaitingMe(gNow) &&
           (gNow.phase == Phase.play || gNow.phase == Phase.trump) &&
           _seqChangedMs > 0 &&
           nowMs - _seqChangedMs > 25000 &&
@@ -379,7 +380,13 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     } else if (type == 'closing') {
       _wsGone();
     } else if (type == 'pong') {
-      // Ping watchdog answered — liveness already stamped above.
+      // Ping watchdog answered. Stamp liveness proper: while the
+      // socket is live, HTTP polls are suppressed, so on the local
+      // player's own turn (server legitimately idle, no views
+      // pushed) the 5s pongs are the only proof of life — without
+      // this the stale banner fired ~6s into every think.
+      _lastOkMs = DateTime.now().millisecondsSinceEpoch;
+      _pollFails = 0;
     } else if (type == 'ack') {
       // Any server frame proves the socket is alive end-to-end;
       // stamp liveness so the _act safety timer (which watches
@@ -394,6 +401,20 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
   void _scheduleRetry() {
     _retryTimer?.cancel();
     _retryTimer = Timer(const Duration(milliseconds: 900), _load);
+  }
+
+  // True while the SERVER is waiting on the local player (their
+  // trump pick, their card, or a tek decision): silence then is
+  // normal, never a dead connection — the stale banner and the
+  // seq-stagnation rescue must stay quiet in that window (device
+  // report: the "connecting" banner fired seconds into every
+  // own turn).
+  bool _awaitingMe(PlayerView g) {
+    if (g.phase == Phase.trump) return g.hakem == _you;
+    if (g.phase == Phase.play) {
+      return g.turn == _you || g.tekStage != null;
+    }
+    return false;
   }
 
   Future<void> _load({bool bustEtag = false}) async {
@@ -979,8 +1000,10 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
     // view is on screen: the table is stale — tell the player
     // instead of freezing silently. (Hanging polls never raise
     // _pollFails, so _lastOkMs liveness is the honest signal.)
-    final stale =
-        (_lastOkMs > 0 && nowMs - _lastOkMs > 6000) || seqStagnant;
+    // While the server waits on ME (my card / my trump pick),
+    // silence is expected — never banner "connecting" then.
+    final stale = !_awaitingMe(game) &&
+        ((_lastOkMs > 0 && nowMs - _lastOkMs > 6000) || seqStagnant);
     if (!stale && !confirming) return const SizedBox.shrink();
     return Stack(
       fit: StackFit.expand,
