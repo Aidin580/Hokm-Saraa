@@ -10,7 +10,6 @@ import '../core/shop_catalog.dart';
 import '../core/theme.dart';
 import '../game/hokm_engine.dart';
 import 'avatar_widget.dart';
-import 'rewarded_ad.dart';
 import '../core/strings.dart';
 
 /// Shared game UI primitives ported 1:1 from web src/components/ui.tsx
@@ -1314,13 +1313,6 @@ class ScreenScaffold extends StatelessWidget {
           children: [
             header,
             Expanded(child: body),
-            // Anchored banner strip on every menu screen: reserves
-            // its strip below the body while filled, so page content
-            // ends above the banner instead of sliding under it.
-            // bottomOffset lifts the native banner (and Tapsell's
-            // bottom-left "Ad" badge) clear of the screen edge —
-            // flush-bottom clips the badge (device report).
-            const BannerAdSlot(bottomOffset: 12),
           ],
         ),
       ),
