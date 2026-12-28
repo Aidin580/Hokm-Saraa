@@ -397,7 +397,9 @@ jobs:
 
       # Diagnostics channel: publish log tails as a release body
       # (readable via the GitHub API even when run logs are not).
+      # always(): must run precisely when the smoke step failed.
       - name: Publish diagnostics release
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
