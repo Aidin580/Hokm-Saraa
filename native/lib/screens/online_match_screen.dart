@@ -157,7 +157,16 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen>
       // Socket live: views arrive pushed. Poll only as a safety
       // net (auth death / missed push) when nothing landed lately;
       // when the socket is down this stays the transport.
+      // Exception: while the AI covers MY seat (left / disconnect /
+      // afk), keep polling regardless — every poll is a heartbeat
+      // for my seat server-side, and 3 stable beats unlock the
+      // take-back button / auto-restore. Suppressing polls here
+      // starved that counter indefinitely on WS-live returns
+      // (device report Dec 28: no reclaim button, endless
+      // disconnect/retry banner).
+      final mySeatAi = _you < _seats.length && _seats[_you].ai;
       if (_wsLive &&
+          !mySeatAi &&
           DateTime.now().millisecondsSinceEpoch - _lastOkMs < 15000) {
         return;
       }
