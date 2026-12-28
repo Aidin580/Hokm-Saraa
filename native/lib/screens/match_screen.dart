@@ -394,6 +394,9 @@ class _OfflineMatchScreenState extends State<OfflineMatchScreen> {
                   : widget.me.cardBack,
               matchKey: _matchKey,
               startsInMs: startsIn,
+              // Offline is patient: the table never auto-plays the
+              // human's trick turn, so no drain is drawn on it.
+              offline: true,
               onPlay: _playCard,
               onTrump: _chooseTrump,
               onRedeal: _redeal,

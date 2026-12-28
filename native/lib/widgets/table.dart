@@ -74,6 +74,12 @@ class TableView extends StatefulWidget {
   final String? tableArt;
   final String matchKey;
   final int startsInMs;
+  /// Local (offline) match. Offline tables are PATIENT: the game
+  /// waits for the player for as long as the match screen is open
+  /// (leaving closes the match), so no countdown is drawn on the
+  /// player's own trick turn. The trump pick is the one offline
+  /// window that really expires (15s auto-pick).
+  final bool offline;
   final int? deadlineMs; // server epoch ms
   final int skewMs; // serverNow - clientNow
   final List<ChatMsg>? chat;
@@ -104,6 +110,7 @@ class TableView extends StatefulWidget {
     this.tableArt,
     required this.matchKey,
     required this.startsInMs,
+    this.offline = false,
     this.deadlineMs,
     this.skewMs = 0,
     this.chat,
@@ -431,12 +438,32 @@ class _TableViewState extends State<TableView> {
     // computed inside each seat's overlay from the shared 100ms
     // notifier, so this build never re-runs just for the clock.
     // (Tek stages suppress the drain, as before.)
-    final turnDeadline = g.tekStage == null ? widget.deadlineMs : null;
-    final turnWindowStart = (g.tekStage == null &&
+    final offlinePatientTurn = widget.offline &&
+        g.tekStage == null &&
+        g.phase == Phase.play &&
+        turnSeat == you;
+    final turnWindowStartRaw = (g.tekStage == null &&
             widget.deadlineMs == null &&
             (g.phase == Phase.play || g.phase == Phase.trump))
         ? _localTurnStart
         : null;
+    final turnWindowStart =
+        offlinePatientTurn ? null : turnWindowStartRaw;
+    // No server deadline still means a known window: server TURN_MS
+    // online, the client's own cap offline. Synthesizing the deadline
+    // from the latched start gives the drain/pick bar the true span
+    // (and both values together let the widgets derive it exactly),
+    // instead of them assuming one length for every mode.
+    final turnDeadline = offlinePatientTurn || g.tekStage != null
+        ? null
+        : widget.deadlineMs ??
+            (turnWindowStart == null
+                ? null
+                : turnWindowStart! +
+                    (widget.offline
+                            ? kTurnWindowOfflineMs
+                            : kTurnWindowOnlineMs)
+                        .round());
 
     // Weak-phone mode (Settings > Reduce effects, or the OS
     // animator setting): shake/pulse/burst effects off, plain
@@ -1851,16 +1878,12 @@ class _TurnDrainClock extends StatelessWidget {
     return ValueListenableBuilder<int>(
       valueListenable: listenable,
       builder: (_, nowMs, __) {
+        final span = _turnSpanMs(deadlineMs, windowStartMs);
         final double frac;
         if (deadlineMs != null) {
-          // Online: the server opens every window at TURN_MS=20s, so
-          // the drain must be measured against 20s — with the old
-          // 15s divisor the ring was already empty 5s before the
-          // server actually moved for you.
-          frac = (deadlineMs! - (nowMs + skewMs)) / kTurnWindowOnlineMs;
+          frac = (deadlineMs! - (nowMs + skewMs)) / span;
         } else {
-          frac = (windowStartMs! + kTurnWindowOfflineMs - nowMs) /
-              kTurnWindowOfflineMs;
+          frac = (windowStartMs! + span - nowMs) / span;
         }
         return _TurnDrain(frac: frac.clamp(0.0, 1.0), size: size);
       },
@@ -1875,6 +1898,18 @@ class _TurnDrainClock extends StatelessWidget {
 /// stops the bars from emptying before the clock actually fires.
 const double kTurnWindowOnlineMs = 20000;
 const double kTurnWindowOfflineMs = 15000;
+
+/// Length of the window the clocks are measuring. When the table
+/// knows both ends of the window it divides by the real span; with
+/// only a deadline it is a server-capped window (20s), and with only
+/// a local latch it is the offline cap (15s).
+double _turnSpanMs(int? deadlineMs, int? windowStartMs) {
+  if (deadlineMs != null && windowStartMs != null) {
+    final d = (deadlineMs - windowStartMs).toDouble();
+    if (d >= 1000) return d;
+  }
+  return deadlineMs != null ? kTurnWindowOnlineMs : kTurnWindowOfflineMs;
+}
 
 /// Countdown bar for the trump-pick window (hakem's picker and
 /// the waiting pill): same clock source as the avatar drain
@@ -1911,14 +1946,12 @@ class _PickCountdownBar extends StatelessWidget {
       child: ValueListenableBuilder<int>(
         valueListenable: listenable,
         builder: (_, nowMs, __) {
+          final span = _turnSpanMs(deadlineMs, windowStartMs);
           final double frac;
           if (deadlineMs != null) {
-            frac =
-                (deadlineMs! - (nowMs + skewMs)) / kTurnWindowOnlineMs;
+            frac = (deadlineMs! - (nowMs + skewMs)) / span;
           } else {
-            // Offline: 15s, matching the client's own auto-pick cap.
-            frac = (windowStartMs! + kTurnWindowOfflineMs - nowMs) /
-                kTurnWindowOfflineMs;
+            frac = (windowStartMs! + span - nowMs) / span;
           }
           final f = frac.clamp(0.0, 1.0);
           return ClipRRect(
