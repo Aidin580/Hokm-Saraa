@@ -750,8 +750,13 @@ class _StoreScreenState extends State<StoreScreen> {
                       color: GameColors.gold)),
             ),
             SizedBox(height: 12),
-            // Previews shrink-to-fit on narrow windows instead of
-            // overflowing the card (4 × 64dp exceeds min widths).
+            // Equal cells sized to each preview's VISUAL bounds,
+            // shrink-to-fit on narrow windows. Frame artwork
+            // overflows its portrait box by ~2.2-2.4x (hole table
+            // in avatar_widget), so frame previews draw at 0.45x
+            // inside the same cell — at full prevS the Shah-frame
+            // medallion ballooned over its neighbours and spilled
+            // vertically out of the row (device report).
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Row(
@@ -759,7 +764,18 @@ class _StoreScreenState extends State<StoreScreen> {
                 children: [
                   for (final id in b.bundleItems)
                     if (shopItemById[id] != null)
-                      ItemPreview(item: shopItemById[id]!, size: prevS),
+                      SizedBox(
+                        width: prevS * 1.15,
+                        height: prevS * 1.15,
+                        child: Center(
+                          child: ItemPreview(
+                            item: shopItemById[id]!,
+                            size: shopItemById[id]!.type == 'frame'
+                                ? prevS * 0.45
+                                : prevS * 0.95,
+                          ),
+                        ),
+                      ),
                 ],
               ),
             ),

@@ -60,10 +60,11 @@ class _BootScreenState extends State<BootScreen> {
   @override
   void initState() {
     super.initState();
-    // Rehydrate the previous session's persisted boot error (if the
-    // app died before it could be read): it stays on screen under the
-    // progress text until this boot succeeds and clears it.
-    ErrorStore.load();
+    // Wipe any persisted error from a previous session: resurfacing
+    // it here made a stale pre-banner-removal StandardBanner error
+    // look like a fresh login failure (device report). Errors from
+    // THIS session still report live and persist for diagnostics.
+    unawaited(ErrorStore.clear());
     // Background music already on the loading screen.
     GameAudio.syncMusic();
     _splashTimer = Timer.periodic(Duration(milliseconds: 80), (_) {
