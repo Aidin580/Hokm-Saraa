@@ -22,13 +22,18 @@ final _aiRng = Random();
 /// as tuned, but no two bot actions land on the same beat.
 int _aiPause(int base) => (base * (0.75 + _aiRng.nextDouble() * 0.5)).round();
 
+// Bot name/avatar pairs are GENDER-MATCHED (portraits verified
+// against assets): male names get male portraits, female names
+// get female ones. av_cat's portrait (02.webp) is a hooded woman,
+// while av_owl/av_eagle are men — Shirin/Mehrnaz previously drew
+// those male portraits (device report).
 List<(String, String)> get _botPool => <(String, String)>[
   (s('name_bahram'), 'av_wolf'),
-  (s('name_shirin'), 'av_owl'),
+  (s('name_shirin'), 'av_tiger'),
   (s('name_arash'), 'av_bear'),
   (s('name_niloufar'), 'av_cat'),
   (s('name_kaveh'), 'av_lion'),
-  (s('name_mehrnaz'), 'av_eagle'),
+  (s('name_mehrnaz'), 'av_khanom2'),
 ];
 
 /// Offline match vs 3 AI (web OfflineMatch + useOfflineMatch): human is
