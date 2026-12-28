@@ -255,17 +255,11 @@ function openTekWindow(st: GameState) {
   st.tekDeclared = [];
   st.tekQueue = [];
   st.tekOutcome = null;
-  // TEMPORARY BOOST (Dec 28, owner screenshot session — REVERT
-  // to `=== 1` as soon as the Bazaar screenshots are taken):
-  // eligibility widened from exactly-one-trump to 1-or-2 so the
-  // tek window opens in most hands and both tek screenshots are
-  // a few deals away. Server-only; offline (Dart mirror) keeps
-  // the true rule.
   st.tekEligible = [0, 1, 2, 3].map(
     (seat) =>
       seat !== st.hakem &&
       st.trump !== null &&
-      st.hands[seat].filter((c) => c.s === st.trump).length <= 2,
+      st.hands[seat].filter((c) => c.s === st.trump).length === 1,
   );
   if (st.tekEligible.some(Boolean)) {
     st.tekStage = "decide";

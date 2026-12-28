@@ -13,3 +13,6 @@ keystore.properties
 .DS_Store
 # transient stash used by scripts/mobile-build.mjs (restored automatically)
 .mobile-excluded/
+
+# raw store-screenshot inputs (edited outputs live in bazaar-assets/screenshots)
+bazaar-assets/raw/
