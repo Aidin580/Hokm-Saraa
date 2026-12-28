@@ -41,10 +41,12 @@ const TEK_DECIDE_MS = T(10000); // single-trump decision window
 const TEK_EXCHANGE_MS = T(10000); // partner's give-a-card deadline
 const TEK_ANNOUNCE_MS = T(3000); // closing banner before first trick
 // Regain control after 3 consecutive heartbeats; a gap of up
-// to 8s between beats doesn't reset the counter (flaky links
-// often gap 5-7s right when they come back).
+// to 15s between beats doesn't reset the counter (flaky links
+// often gap 5-12s right when they come back, and the realtime
+// heartbeat runs every 5s — an 8s window was reset by ordinary
+// DB latency, so returning players never accumulated 3).
 const STABLE_BEATS = 3;
-const BEAT_GAP_MS = T(8000);
+const BEAT_GAP_MS = T(15000);
 
 export type Beats = Record<string, { seen: number; beat: number; stable: number }>;
 export interface SeatMeta {
@@ -600,9 +602,14 @@ function buildView(row: Row, seat: number, now: number): MatchViewOut {
     })),
     chat: m.chat,
     result: row.settled ? row.result : null,
+    // A voluntary-leave seat can be taken back immediately (the
+    // resume POST itself is the proof of return); afk/disconnect
+    // seats still need 3 stable beats first.
     canResume:
-      (m.seats[seat].aiReason === "afk" || m.seats[seat].aiReason === "disconnect" || m.seats[seat].aiReason === "left") &&
-      (beats[String(seat)]?.stable ?? 0) >= 3,
+      m.seats[seat].aiReason === "left" ||
+      ((m.seats[seat].aiReason === "afk" ||
+        m.seats[seat].aiReason === "disconnect") &&
+        (beats[String(seat)]?.stable ?? 0) >= 3),
   };
 }
 
@@ -780,7 +787,11 @@ export async function matchAction(matchId: number, user: User, body: Record<stri
       }
       case "resume": {
         if (meta.aiReason !== "afk" && meta.aiReason !== "disconnect" && meta.aiReason !== "left") throw new HttpError(409, "cannot_resume");
-        if ((beats[String(seat)]?.stable ?? 0) < 3) throw new HttpError(409, "unstable_connection");
+        // Voluntary-leave returns need no stability proof (the
+        // take-back button must show the moment they rejoin —
+        // device report Dec 28: it never appeared while WS-live
+        // poll suppression starved the beat counter).
+        if (meta.aiReason !== "left" && (beats[String(seat)]?.stable ?? 0) < 3) throw new HttpError(409, "unstable_connection");
         meta.aiReason = null;
         meta.timeouts = 0;
         return { ok: true };
