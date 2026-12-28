@@ -23,9 +23,8 @@ export const DEFAULT_CONFIG = {
   usernameChangeCost: 400,
   usernameChangeFreeDays: 7,
   adReward: 150,
-  adMode: "sandbox" as "sandbox" | "server_callback", // sandbox = dev only; production must use server_callback
+  adMode: "sandbox" as "sandbox" | "server_callback", // Tapsell offers no S2S/callback (support confirmed): sandbox is the production mode
   adMinSeconds: 12,
-  adDailyCap: 10, // max credited rewarded ads per user per Tehran day
   paymentsEnabled: false,
   daily: [
     { coins: 100 },

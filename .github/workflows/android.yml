@@ -362,20 +362,22 @@ jobs:
             native/build/app/outputs/flutter-apk/app-release.apk
             native/build/app/outputs/bundle/release/app-release.aab
 
-      # Direct APK download: artifact zips proved unreliable to
+      # Direct downloads: artifact zips proved unreliable to
       # extract on the test phone (truncated downloads), so also
-      # publish the APK itself as a Release asset (tag vc<N>) —
-      # one tap downloads the .apk, no unzip step involved.
-      - name: Publish APK release asset
+      # publish the APK (one-tap install) and the AAB (store
+      # upload, e.g. Cafe Bazaar) as Release assets (tag vc<N>).
+      - name: Publish APK + AAB release assets
         if: success()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
           ASSET="hokm-saraa-${{ inputs.version_name }}-${{ inputs.version_code }}${{ env.SIGNED_RELEASE == 'true' && '-signed' || '-unsigned' }}.apk"
+          AAB="hokm-saraa-${{ inputs.version_name }}-${{ inputs.version_code }}${{ env.SIGNED_RELEASE == 'true' && '-signed' || '-unsigned' }}.aab"
           cp native/build/app/outputs/flutter-apk/app-release.apk "$ASSET"
+          cp native/build/app/outputs/bundle/release/app-release.aab "$AAB"
           TAG="vc${{ inputs.version_code }}"
-          gh release create "$TAG" "$ASSET" --target "$GITHUB_SHA" --title "Hokm Saraa vc${{ inputs.version_code }}" --notes "Signed release APK (version ${{ inputs.version_name }}+${{ inputs.version_code }}). Installs directly — no extraction needed." || gh release upload "$TAG" "$ASSET" --clobber
+          gh release create "$TAG" "$ASSET" "$AAB" --target "$GITHUB_SHA" --title "Hokm Saraa vc${{ inputs.version_code }}" --notes "Signed release (version ${{ inputs.version_name }}+${{ inputs.version_code }}): APK installs directly; AAB is for store upload (e.g. Cafe Bazaar)." || gh release upload "$TAG" "$ASSET" "$AAB" --clobber
 
       # Diagnostics channel: publish log tails as a release body
       # (readable via the GitHub API even when run logs are not).

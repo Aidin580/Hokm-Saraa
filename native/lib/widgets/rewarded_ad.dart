@@ -19,10 +19,10 @@ import '../core/strings.dart';
 ///  - sandbox server mode: the reward is confirmed via adComplete
 ///    (the server enforces min watch time + daily cap) — this is also
 ///    how the Tapsell TEST zones are exercised on device;
-///  - server_callback mode: the client never credits itself; coins are
-///    granted only by the verified network postback to /api/ads/callback
-///    (see ad_config.dart for the go-live checklist), so we just wait a
-///    moment for the postback to land and let the caller refresh.
+///  - server_callback mode: reserved for a future network postback
+///    (/api/ads/callback). Tapsell has no S2S/callback product
+///    (support confirmed), so production runs in sandbox mode and
+///    this path stays unused (see ad_config.dart).
 /// If no ad can be loaded and the server is in sandbox mode, the old
 /// countdown overlay is shown so the dev flow still works offline. A
 /// skipped ad (impression happened, no reward) never falls back.

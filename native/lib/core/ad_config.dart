@@ -7,13 +7,16 @@
 /// key/zones (vc64 on-device check: mediation requested with
 /// Plus key/zones returned no fill for banner or rewarded).
 ///
-/// Go-live hardening still pending before *public* release: enable
-/// the postback script (S2S ticket filed with Tapsell support),
-/// adapt /api/ads/callback to the Tapsell postback payload, then
-/// switch the server config adMode to server_callback so coins are
-/// only ever granted by the verified postback. Until then the
-/// server runs in sandbox mode (nonce + min-watch + daily cap) —
-/// fine for closed testing.
+/// Bottom banner: REMOVED at the owner's request (vc118) — the
+/// BannerAdSlot widget, its screen placements and this zone id
+/// are all deleted; rewarded ads are the only ad format now.
+///
+/// Server-to-server reward verification (callback/postback):
+/// Tapsell support confirmed this capability does not currently
+/// exist on their platform, so the server stays in sandbox mode
+/// (one-time nonce + minimum watch time before crediting). The
+/// per-minute start rate-limit remains as the anti-abuse brake;
+/// there is no daily cap on credited rewards (owner request).
 class AdConfig {
   AdConfig._();
 
@@ -25,12 +28,9 @@ class AdConfig {
       ? 'alsoatsrtrotpqacegkehkaiieckldhrgsbspqtgqnbrrfccrtbdomgjtahflchkqtqosa'
       : 'btrjgstofnoiikcahodooqlsasnjqnggprdacmkerhmfflkahftdpbroiogqjgteckihbf';
 
-  /// Plus test zones (official sample, Tapsell network) vs the real
-  /// zones created in the panel.
+  /// Plus test zone (official sample, Tapsell network) vs the real
+  /// rewarded zone created in the panel.
   static const String rewardedZoneId = useTestAds
       ? '5cfaa802e8d17f0001ffb28e'
       : '6b2bf1a79ad10c590cd593b3';
-  static const String bannerZoneId = useTestAds
-      ? '5cfaaa30e8d17f0001ffb294'
-      : '6b2bf1c8c3e91a3aecf09f80';
 }
