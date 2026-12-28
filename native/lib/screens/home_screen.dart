@@ -326,9 +326,17 @@ class _HomeScreenState extends State<HomeScreen>
                             // report: below the old 0.6 floor the
                             // block jumped back to full size and
                             // overflowed/clipped instead of fitting).
+                            // Centered (not top-pinned): on tall
+                            // phones the leftover space splits
+                            // above/below the logo+buttons instead
+                            // of leaving one dead void under them
+                            // (device report: block sat too high,
+                            // previous placement restored). When
+                            // the window is short the block fills
+                            // the space and centering is a no-op.
                             return FittedBox(
                               fit: BoxFit.scaleDown,
-                              alignment: Alignment.topCenter,
+                              alignment: Alignment.center,
                               child: SizedBox(
                                 width: constraints.maxWidth,
                                 child: _scrollContent(),
@@ -338,13 +346,6 @@ class _HomeScreenState extends State<HomeScreen>
                         ),
                       ),
                       _bottomNav(),
-                      // Anchored banner strip BELOW the tab bar: as
-                      // the last column child it reserves its 58dp
-                      // here while filled, pushing tabs/content up;
-                      // the native banner (bottom margin = system
-                      // inset + 16dp outer padding) fills the strip
-                      // with zero overlap.
-                      BannerAdSlot(bottomOffset: 16),
                     ],
                   ),
                 ),

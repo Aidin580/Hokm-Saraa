@@ -12,7 +12,6 @@ import 'core/game_audio.dart';
 import 'core/theme.dart';
 import 'screens/boot_screen.dart';
 import 'widgets/ui_kit.dart';
-import 'widgets/rewarded_ad.dart';
 import 'core/strings.dart';
 
 Future<void> main() async {
@@ -155,7 +154,7 @@ class _HokmSaraaAppState extends State<HokmSaraaApp>
           ),
         );
       },
-      navigatorObservers: [_musicRouteObserver, adRouteObserver],
+      navigatorObservers: [_musicRouteObserver],
       home: BootScreen(api: widget.api),
     );
   }

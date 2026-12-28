@@ -73,6 +73,12 @@ class _StoreScreenState extends State<StoreScreen> {
   void initState() {
     super.initState();
     _me = widget.me;
+    // Seed owned from the equipped set: an equipped item is owned
+    // by definition, so its card button renders "equipped" from
+    // the first frame. Without this the button flashed the
+    // Buy/Equip label for a moment until _load() landed, then
+    // jumped to "equipped" (device report).
+    _owned = {..._equipped};
     _load();
   }
 
@@ -594,7 +600,7 @@ class _StoreScreenState extends State<StoreScreen> {
     final btn14 = (sheetW * 0.036).clamp(12.0, 14.0);
     final btn15 = (sheetW * 0.038).clamp(12.5, 15.0);
     final btn13 = (sheetW * 0.033).clamp(11.0, 13.0);
-    final owned = _owned.contains(item.id);
+    final owned = _owned.contains(item.id) || equipped;
     if (owned) {
       if (equipped) {
         return GameButton.ghost(
@@ -796,7 +802,7 @@ class _StoreScreenState extends State<StoreScreen> {
           final subF = (dlgW * 0.033).clamp(11.0, 13.0);
           final endF = (dlgW * 0.036).clamp(12.0, 14.0);
           final equipped = _equipped.contains(item.id);
-          final owned = _owned.contains(item.id);
+          final owned = _owned.contains(item.id) || equipped;
           void act(String action) => _act(action, item, onDone: () {
                 if (dlgAlive) setDlg(() {});
               });
