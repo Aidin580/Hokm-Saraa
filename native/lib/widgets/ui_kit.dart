@@ -1315,9 +1315,12 @@ class ScreenScaffold extends StatelessWidget {
             header,
             Expanded(child: body),
             // Anchored banner strip on every menu screen: reserves
-            // its 58dp below the body while filled, so page content
+            // its strip below the body while filled, so page content
             // ends above the banner instead of sliding under it.
-            const BannerAdSlot(),
+            // bottomOffset lifts the native banner (and Tapsell's
+            // bottom-left "Ad" badge) clear of the screen edge —
+            // flush-bottom clips the badge (device report).
+            const BannerAdSlot(bottomOffset: 12),
           ],
         ),
       ),

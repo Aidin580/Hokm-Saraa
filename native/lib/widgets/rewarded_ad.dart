@@ -276,10 +276,14 @@ final adRouteObserver = RouteObserver<ModalRoute<dynamic>>();
 /// Banner slot (Tapsell Plus standard banner 320x50): the native
 /// banner is anchored at the bottom of the screen ([bottomOffset]
 /// logical pixels above the bottom edge, on top of the system
-/// inset), and this widget reserves a 58dp strip wherever it is
-/// placed in the layout while filled. Place it as the LAST element
-/// (below the Home tab bar / as the ScreenScaffold footer) so the
-/// strip pushes content up instead of the banner overlapping it.
+/// inset), and this widget reserves a (58 + bottomOffset)dp strip
+/// wherever it is placed in the layout while filled. Place it as
+/// the LAST element (below the Home tab bar / as the
+/// ScreenScaffold footer) so the strip pushes content up instead
+/// of the banner overlapping it. The offset matters beyond
+/// spacing: Tapsell's own "Ad" badge sits below the creative at
+/// the banner's bottom-left, so a flush-bottom anchor (offset 0)
+/// leaves it half-clipped by the screen edge (device report).
 /// Collapses to nothing when no ad is filled.
 class BannerAdSlot extends StatefulWidget {
   final double bottomOffset;
@@ -417,7 +421,10 @@ class _BannerAdSlotState extends State<BannerAdSlot> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(height: _filled ? 58 : 0);
+    // Strip = creative (50dp) + breathing room (8dp) + the lift
+    // offset, so the raised native banner (badge included) never
+    // overlaps the reserved area's top edge.
+    return SizedBox(height: _filled ? 58 + widget.bottomOffset : 0);
   }
 }
 
