@@ -40,6 +40,19 @@ const TRUMP_MS = T(1800);
 const TEK_DECIDE_MS = T(10000); // single-trump decision window
 const TEK_EXCHANGE_MS = T(10000); // partner's give-a-card deadline
 const TEK_ANNOUNCE_MS = T(3000); // closing banner before first trick
+// Presence gate (owner ruling Dec 28): finishing a match you barely
+// attended used to pay a full prize — rejoining for the last seconds
+// was enough. A seat now has to have controlled its own cards for at
+// least this share of the match clock to collect prize + XP.
+const MIN_PRESENT_SHARE = 0.6;
+// Never gate until this much play has been on the clock, so old
+// match rows (created before presence tracking) and matches that
+// ended almost instantly are paid exactly as before.
+const PRESENCE_MIN_SAMPLE_MS = T(90000);
+// One accumulate pass can never credit more than this: a row that
+// sat unswept (deploy, restart, external-cron gap) must not hand a
+// seat minutes of free presence.
+const PRESENCE_MAX_STEP_MS = T(45000);
 // Regain control after 3 consecutive heartbeats; a gap of up
 // to 15s between beats doesn't reset the counter (flaky links
 // often gap 5-12s right when they come back, and the realtime
@@ -60,6 +73,9 @@ export interface SeatMeta {
   publicId: number | null;
   aiReason: "disconnect" | "afk" | "left" | null;
   timeouts: number;
+  /** Wall-clock ms this seat was played by its own human (AI cover
+   * time excluded) — the numerator of the settlement presence gate. */
+  presentMs: number;
 }
 export interface MatchData {
   game: GameState;
@@ -72,6 +88,8 @@ export interface MatchData {
   done: string[]; // recent action ids per match (idempotency)
   exchangeAt: number; // tek-kart partner-response deadline (epoch ms)
   tekAt: number; // tek window deadline: decide expiry / announce end (epoch ms)
+  presenceAt: number; // last presence checkpoint (epoch ms)
+  playedMs: number; // match clock accumulated across checkpoints
 }
 type Row = typeof matches.$inferSelect;
 
@@ -105,7 +123,7 @@ function sanitizeForView(m: MatchData) {
   while (m.seats.length < 4)
     m.seats.push({
       userId: null, bot: true, name: "?", avatar: "av_cyrus", frame: "fr_basic",
-      cardBack: "cb_classic", level: 1, publicId: null, aiReason: null, timeouts: 0,
+      cardBack: "cb_classic", level: 1, publicId: null, aiReason: null, timeouts: 0, presentMs: 0,
     });
 }
 
@@ -114,7 +132,7 @@ interface Ev { seq: number; type: string; data: unknown }
 export function newMatchData(game: GameState, seats: SeatMeta[], now: number): MatchData {
   const reveal = game.hakemReveal?.length ?? 0;
   const actAt = now + T(reveal * 160 + 3200);
-  return { game, seats, turnStart: actAt, actAt, chat: [], chatSeq: 0, lastChat: [0, 0, 0, 0], done: [], exchangeAt: 0, tekAt: 0 };
+  return { game, seats, turnStart: actAt, actAt, chat: [], chatSeq: 0, lastChat: [0, 0, 0, 0], done: [], exchangeAt: 0, tekAt: 0, presenceAt: now, playedMs: 0 };
 }
 
 function deadlineFor(m: MatchData, beats: Beats, seat: number, now: number): number {
@@ -360,6 +378,27 @@ export function advance(m: MatchData, beats: Beats, now: number, level: Level, e
   return changed;
 }
 
+/** Credit the wall time since the previous checkpoint: to the match
+ * clock always, and to every seat whose human was actually in
+ * control of it (a seat under AI cover — left, disconnected, AFK —
+ * earns nothing). Numerator and denominator grow in the same pass,
+ * so a match that goes unswept for a while stays ratio-neutral. */
+function accumulatePresence(m: MatchData, now: number) {
+  if (typeof m.presenceAt !== "number") m.presenceAt = now;
+  if (typeof m.playedMs !== "number") m.playedMs = 0;
+  const prev = m.presenceAt;
+  m.presenceAt = now;
+  if (!prev) return;
+  const dt = Math.max(0, Math.min(now - prev, PRESENCE_MAX_STEP_MS));
+  if (!dt) return;
+  m.playedMs += dt;
+  for (const s of m.seats) {
+    if (typeof s.presentMs !== "number") s.presentMs = 0;
+    if (s.bot || !s.userId || s.aiReason !== null) continue;
+    s.presentMs += dt;
+  }
+}
+
 function restoreControl(m: MatchData, beats: Beats) {
   m.seats.forEach((s, i) => {
     if (s.aiReason === "disconnect" && (beats[String(i)]?.stable ?? 0) >= STABLE_BEATS) {
@@ -395,6 +434,7 @@ async function mutate<T>(
     let settleDue = false;
     if (row.status === "running") {
       const now = Date.now();
+      accumulatePresence(m, now);
       const level = cfg.botLevel as Level;
       const playerFirst = opts?.playerFirst?.({ m, row, beats, now }) ?? false;
       if (!playerFirst) advance(m, beats, now, level, ev);
@@ -483,8 +523,14 @@ async function settle(tx: Tx, row: Row, m: MatchData, cfg: AppConfig) {
     // nothing even if the team won — a substitute AI played the
     // seat, not the player (device report Dec 28: a player who
     // was never in the match collected prize + XP). Reclaimed
-    // seats have aiReason cleared, so brief dips still pay.
-    const away = meta.aiReason !== null;
+    // seats have aiReason cleared, so brief dips still pay —
+    // UNLESS they spent most of the match away: reclaiming the
+    // seat for the last few seconds is not having played (the
+    // presence gate below, owner ruling Dec 28).
+    const played = typeof m.playedMs === "number" ? m.playedMs : 0;
+    const present = typeof meta.presentMs === "number" ? meta.presentMs : null;
+    const share = played >= PRESENCE_MIN_SAMPLE_MS && present !== null ? present / played : 1;
+    const away = meta.aiReason !== null || share < MIN_PRESENT_SHARE;
     const paid = teamWon && !away && !!meta.userId;
     let coins = 0, xp = 0, levelBefore = meta.level, levelAfter = meta.level;
     if (meta.userId) {
@@ -536,6 +582,9 @@ async function settle(tx: Tx, row: Row, m: MatchData, cfg: AppConfig) {
     players.push({
       seat, name: meta.name, avatar: meta.avatar, frame: meta.frame, bot: meta.bot, publicId: meta.publicId,
       team: teamOf(seat), won: teamWon, left, away, coins, xp, levelBefore, levelAfter,
+      // Presence diagnostics (support/debug): share of the match clock
+      // this seat actually played, and the gate result.
+      presentShare: Math.round(share * 100) / 100, minPresentShare: MIN_PRESENT_SHARE,
       entryFee: meta.userId ? row.entryFee : 0,
     });
   }

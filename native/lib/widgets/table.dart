@@ -151,7 +151,12 @@ class _TableViewState extends State<TableView> {
   // for rect-measured card flight into the trick.
   final Map<String, Offset> _handCenters = {};
   final GlobalKey _feltKey = GlobalKey();
-  bool _collecting = false;
+  // Ids of the trick whose sweep is playing. Tied to ids instead of
+  // one table-wide bool: the collect timer could fire 650ms late —
+  // after the FIRST card of the next trick already landed — and that
+  // brand-new card inherited the exit animation and faded away in
+  // front of everyone (device report Dec 28).
+  final Set<String> _collectIds = {};
   Timer? _collectTimer;
   Timer? _tickTimer;
 
@@ -263,17 +268,23 @@ class _TableViewState extends State<TableView> {
     }
     // trick collection + sound cues (web useEffect)
     if (g.phase == Phase.trickDone && _pPhase != Phase.trickDone) {
-      setState(() => _collecting = false);
+      // Snapshot which cards this sweep owns, at fire time.
+      final ids = [for (final p in g.trick) p.card.id];
+      setState(() => _collectIds.clear());
       _collectTimer?.cancel();
       _collectTimer = Timer(Duration(milliseconds: 650), () {
         if (!mounted) return;
-        setState(() => _collecting = true);
+        setState(() => _collectIds
+          ..clear()
+          ..addAll(ids));
         GameAudio.collect();
       });
     }
-    if (g.phase != Phase.trickDone && _collecting) {
+    if (g.phase != Phase.trickDone && _collectTimer != null) {
+      // The trick moved on before the sweep ever fired: cancel it,
+      // otherwise it lands mid-next-trick and sweeps a fresh card.
       _collectTimer?.cancel();
-      setState(() => _collecting = false);
+      _collectTimer = null;
     }
     if (g.trick.length > _pTrick) {
       final last = g.trick.isEmpty ? null : g.trick.last;
@@ -1334,7 +1345,7 @@ class _TableViewState extends State<TableView> {
                             dx: dx,
                             dy: dy,
                             rot: rot,
-                            collecting: _collecting,
+                            collecting: _collectIds.contains(p.card.id),
                             cx: cdx * 220,
                             cy: cdy * 220,
                             themeId: widget.seats[p.seat].cardBack,
