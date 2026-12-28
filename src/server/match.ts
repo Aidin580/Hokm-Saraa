@@ -476,7 +476,14 @@ async function settle(tx: Tx, row: Row, m: MatchData, cfg: AppConfig) {
     const meta = m.seats[seat];
     const teamWon = teamOf(seat) === win;
     const left = meta.aiReason === "left";
-    const paid = teamWon && !left && !!meta.userId;
+    // Away at settlement (AI still covering the seat: voluntary
+    // leave, disconnect or AFK takeover never reclaimed) earns
+    // nothing even if the team won — a substitute AI played the
+    // seat, not the player (device report Dec 28: a player who
+    // was never in the match collected prize + XP). Reclaimed
+    // seats have aiReason cleared, so brief dips still pay.
+    const away = meta.aiReason !== null;
+    const paid = teamWon && !away && !!meta.userId;
     let coins = 0, xp = 0, levelBefore = meta.level, levelAfter = meta.level;
     if (meta.userId) {
       const uid = meta.userId;
@@ -526,7 +533,7 @@ async function settle(tx: Tx, row: Row, m: MatchData, cfg: AppConfig) {
     }
     players.push({
       seat, name: meta.name, avatar: meta.avatar, frame: meta.frame, bot: meta.bot, publicId: meta.publicId,
-      team: teamOf(seat), won: teamWon, left, coins, xp, levelBefore, levelAfter,
+      team: teamOf(seat), won: teamWon, left, away, coins, xp, levelBefore, levelAfter,
       entryFee: meta.userId ? row.entryFee : 0,
     });
   }

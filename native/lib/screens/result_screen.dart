@@ -25,6 +25,8 @@ class ResultPlayer {
   final int levelBefore;
   final int levelAfter;
   final bool left;
+  final int entryFee;
+  final bool away;
 
   ResultPlayer({
     required this.seat,
@@ -38,6 +40,8 @@ class ResultPlayer {
     this.levelBefore = 1,
     this.levelAfter = 1,
     this.left = false,
+    this.entryFee = 0,
+    this.away = false,
   });
 
   static ResultPlayer fromJson(Map<String, dynamic> j) {
@@ -53,6 +57,8 @@ class ResultPlayer {
       levelBefore: (j['levelBefore'] as num?)?.toInt() ?? 1,
       levelAfter: (j['levelAfter'] as num?)?.toInt() ?? 1,
       left: j['left'] == true,
+      entryFee: (j['entryFee'] as num?)?.toInt() ?? 0,
+      away: j['away'] == true,
     );
   }
 }
@@ -187,8 +193,8 @@ class _ResultPopupState extends State<ResultPopup>
             ),
           ),
         ),
-        if (_won && !_reduceMotion)
-          Positioned.fill(
+        // (confetti now rains inside the card — see _panel)
+        Positioned.fill(
             child: IgnorePointer(
               child: RepaintBoundary(
                 child: AnimatedBuilder(
@@ -317,11 +323,27 @@ class _ResultPopupState extends State<ResultPopup>
                 width: 1.5,
               ),
             ),
-            child: Column(
+            child: Stack(
+              children: [
+                if (_won && !_reduceMotion)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: RepaintBoundary(
+                        child: AnimatedBuilder(
+                          animation: _spin,
+                          builder: (_, __) => CustomPaint(
+                            painter: _ConfettiPainter(_spin.value),
+                            child: const SizedBox.expand(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _medallion(),
-          const SizedBox(height: 12),
+          _headerArt(),
+          const SizedBox(height: 10),
           Text(_won ? s('victory') : s('defeat'),
               style: TextStyle(
                   fontSize: winF,
@@ -401,8 +423,63 @@ class _ResultPopupState extends State<ResultPopup>
           ),
         ],
             ),
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+
+  // Graphic header: epic win/lose artwork (bundled portraits of
+  // the moment) with the floating medallion overlapping its
+  // bottom edge. The old medallion-only top read as plain on
+  // device (Dec 28) — the art carries the celebration.
+  Widget _headerArt() {
+    final rw = MediaQuery.sizeOf(context).width;
+    final artH = (rw * 0.36).clamp(104.0, 150.0);
+    final art =
+        _won ? 'assets/art/result_win.jpg' : 'assets/art/result_lose.jpg';
+    return SizedBox(
+      height: artH + 30,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: artH,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.asset(art,
+                      fit: BoxFit.cover,
+                      alignment: Alignment.center,
+                      errorBuilder: (_, __, ___) =>
+                          const ColoredBox(color: Color(0xFF3A2A12))),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x00000000), Color(0x59000000)],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Center(child: _medallion()),
+          ),
+        ],
       ),
     );
   }
@@ -513,7 +590,10 @@ class _ResultPopupState extends State<ResultPopup>
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: const Color(0x40000000),
-                    border: Border.all(color: Colors.white24),
+                    border: Border.all(
+                        color: _won
+                            ? GameColors.gold.withAlpha(170)
+                            : Colors.white24),
                   ),
                   child: Text('VS',
                       style: TextStyle(
@@ -537,7 +617,12 @@ class _ResultPopupState extends State<ResultPopup>
                     Container(
                         height: barH,
                         width: c.maxWidth * myShare,
-                        color: GameColors.gold),
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(colors: [
+                            Color(0xFFF3D27A),
+                            Color(0xFFC99B3F),
+                          ]),
+                        )),
                     Container(
                         height: barH,
                         width: c.maxWidth * (1 - myShare),
@@ -577,7 +662,14 @@ class _ResultPopupState extends State<ResultPopup>
                   fontSize: numF,
                   fontWeight: FontWeight.w900,
                   height: 1.1,
-                  color: lead ? GameColors.gold : Colors.white)),
+                  color: lead ? GameColors.gold : Colors.white,
+                  shadows: lead
+                      ? [
+                          Shadow(
+                              color: GameColors.gold.withAlpha(90),
+                              blurRadius: 16)
+                        ]
+                      : const [])),
         ),
       ],
     );
@@ -601,7 +693,7 @@ class _ResultPopupState extends State<ResultPopup>
         borderRadius: BorderRadius.circular(16),
         border: p.won
             ? Border.all(color: GameColors.gold.withAlpha(128))
-            : null,
+            : Border.all(color: Colors.white.withAlpha(18)),
       ),
       child: Row(
         children: [
@@ -649,7 +741,7 @@ class _ResultPopupState extends State<ResultPopup>
                 ),
                 Text(
                   sf('level_n', [faNum(p.levelAfter)]) +
-                      '${p.levelAfter > p.levelBefore ? '  ⬆ ارتقای سطح!' : ''}',
+                      '${p.levelAfter > p.levelBefore ? '  ${s('level_up_arrow')}' : ''}',
                   style: TextStyle(
                     fontSize: lvlF,
                     color: p.levelAfter > p.levelBefore
@@ -663,32 +755,60 @@ class _ResultPopupState extends State<ResultPopup>
               ],
             ),
           ),
-          if (!widget.offline && !p.bot)
+          // The end slot is always occupied so no row reads as a
+          // hollow empty bar (device report Dec 28): reward
+          // chips for a present winner, the absent note for a
+          // seat the AI covered all match, the entry-fee loss
+          // for a present loser, a quiet dash otherwise.
+          if (p.bot)
+            Text('—',
+                style: TextStyle(
+                    fontSize: smallF, color: const Color(0x66FFFFFF)))
+          else if (!widget.offline && p.away)
+            Text(s('result_absent'),
+                style: TextStyle(
+                    fontSize: smallF,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xB3FFFFFF)))
+          else if (!widget.offline && p.won && (p.coins > 0 || p.xp > 0))
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                if (p.won && !p.left) ...[
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('+${faNum(p.coins)}',
-                          style: TextStyle(
-                              fontSize: smallF,
-                              fontWeight: FontWeight.w900,
-                              color: GameColors.gold)),
-                      const SizedBox(width: 4),
-                      Coin(size: smallF + 2),
-                    ],
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('+${faNum(p.coins)}',
+                        style: TextStyle(
+                            fontSize: smallF,
+                            fontWeight: FontWeight.w900,
+                            color: GameColors.gold)),
+                    const SizedBox(width: 4),
+                    Coin(size: smallF + 2),
+                  ],
+                ),
+                if (p.xp > 0)
                   Text(sf('xp_gain', [faNum(p.xp)]),
                       style: TextStyle(
                           fontSize: smallF, color: const Color(0xFF7BE0A8))),
-                ] else
-                  Text('—',
-                      style: TextStyle(
-                          fontSize: smallF, color: const Color(0x66FFFFFF))),
               ],
-            ),
+            )
+          else if (!widget.offline && !p.won && p.entryFee > 0)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('−${faNum(p.entryFee)}',
+                    style: TextStyle(
+                        fontSize: smallF,
+                        fontWeight: FontWeight.w900,
+                        color: const Color(0xFFFF8A8A))),
+                const SizedBox(width: 4),
+                Opacity(opacity: 0.65, child: Coin(size: smallF + 2)),
+              ],
+            )
+          else if (!widget.offline)
+            Text('—',
+                style: TextStyle(
+                    fontSize: smallF, color: const Color(0x66FFFFFF))),
           if (p.won)
             Padding(
               padding: const EdgeInsetsDirectional.only(start: 8),
