@@ -19,7 +19,6 @@ export const DEFAULT_CONFIG = {
   xpWin: { "3": 50, "5": 90, "7": 130 } as Record<string, number>,
   matchmakingWaitSec: 5,
   botLevel: "medium",
-  leavePenaltyMinutes: [3, 10, 30, 60, 180, 720, 1440],
   usernameChangeCost: 400,
   usernameChangeFreeDays: 7,
   adReward: 150,

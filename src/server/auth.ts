@@ -86,8 +86,9 @@ export async function requireOnlineAccess(req: Request, u: User) {
   const v = req.headers.get("x-app-version") || "0.0.0";
   if (cmpVersion(v, cfg.minVersion) < 0) throw new HttpError(426, "update_required", { minVersion: cfg.minVersion });
   const now = Date.now();
-  if (u.onlineBanUntil && u.onlineBanUntil.getTime() > now)
-    throw new HttpError(403, "online_restricted", { until: u.onlineBanUntil.toISOString(), reason: "leave" });
+  // No leave-ban anymore (removed Dec 28): onlineBanUntil is
+  // legacy data, intentionally neither enforced nor exposed.
+  // Moderation restrictions (restrictedUntil) still gate below.
   if (u.restrictedUntil && u.restrictedUntil.getTime() > now)
     throw new HttpError(403, "online_restricted", { until: u.restrictedUntil.toISOString(), reason: "moderation" });
 }
@@ -157,7 +158,7 @@ export async function meJson(u: User) {
     lang: u.lang,
     notifPrefs: u.notifPrefs,
     activeMatchId: await liveActiveMatchId(u.id, u.activeMatchId),
-    onlineBanUntil: u.onlineBanUntil && u.onlineBanUntil.getTime() > now ? u.onlineBanUntil.toISOString() : null,
+    onlineBanUntil: null, // leave-ban removed Dec 28; field kept for client compat
     restrictedUntil: u.restrictedUntil && u.restrictedUntil.getTime() > now ? u.restrictedUntil.toISOString() : null,
     linked: !!u.email,
     email: u.email,
