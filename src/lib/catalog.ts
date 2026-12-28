@@ -109,16 +109,16 @@ export const COIN_PACKS = [
 // Trendy Iranian community slang (owner request), mirrored in
 // native/lib/core/shop_catalog.dart. Ids unchanged (protocol).
 export const QUICK_CHAT = [
-  { id: "q1", fa: "ترکوندی! 🔥", en: "You crushed it! 🔥" },
-  { id: "q2", fa: "GG رفیق 🤝", en: "GG mate 🤝" },
-  { id: "q3", fa: "منتظرم 👀", en: "Waiting... 👀" },
-  { id: "q4", fa: "حکم خفنی بود 👑", en: "Sick trump 👑" },
-  { id: "q5", fa: "+۱۰۰۰ اورا 😎", en: "+1000 aura 😎" },
-  { id: "q6", fa: "ببخشیدا 🙏", en: "My bad 🙏" },
-  { id: "q7", fa: "سمّی 😂", en: "Too funny 😂" },
-  { id: "q8", fa: "وایبش خوبه ✨", en: "Good vibes ✨" },
-  { id: "q9", fa: "چشم نخوری 🧿", en: "Touch wood 🧿" },
-  { id: "q10", fa: "حله 👌", en: "Bet 👌" },
+  { id: "q1", fa: "دمت گرم 🔥", en: "Nice play! 🔥" },
+  { id: "q2", fa: "دست مریزاد 👏", en: "Well done 👏" },
+  { id: "q3", fa: "چاییت یخ کرد 🍵", en: "Your tea went cold 🍵" },
+  { id: "q4", fa: "چه حکمی کردی 👑", en: "What a trump choice 👑" },
+  { id: "q5", fa: "ورق باهات یار بود 😎", en: "Cards were with you 😎" },
+  { id: "q6", fa: "چاکریم 🙏", en: "Pardon me 🙏" },
+  { id: "q7", fa: "قهوه‌خونه ترکید 😂", en: "Cafe's cracking up 😂" },
+  { id: "q8", fa: "صفا داره ☕", en: "Cozy vibes ☕" },
+  { id: "q9", fa: "مرام داری 🌹", en: "Pure class 🌹" },
+  { id: "q10", fa: "رو چشمه 👌", en: "Gladly 👌" },
 ];
 
 // Server filler bots: name + portrait pairs, gender-matched
