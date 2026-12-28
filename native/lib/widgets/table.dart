@@ -81,6 +81,10 @@ class TableView extends StatefulWidget {
   /// window that really expires (15s auto-pick).
   final bool offline;
   final int? deadlineMs; // server epoch ms
+  /// Server expiry of the open tek window for THIS seat (decide /
+  /// exchange are both 10s). Null when nothing publishes one
+  /// (offline), where the table latches its own anchor.
+  final int? tekDeadlineMs;
   final int skewMs; // serverNow - clientNow
   final List<ChatMsg>? chat;
   final bool canResume;
@@ -112,6 +116,7 @@ class TableView extends StatefulWidget {
     required this.startsInMs,
     this.offline = false,
     this.deadlineMs,
+    this.tekDeadlineMs,
     this.skewMs = 0,
     this.chat,
     this.canResume = false,
@@ -185,6 +190,21 @@ class _TableViewState extends State<TableView> {
   // seat changes (called from initState/didUpdateWidget, never
   // from build).
   void _latchLocalTurn(PlayerView g) {
+    final stage = g.tekStage;
+    if (stage == null) {
+      _tekKey = null;
+      _tekStart = null;
+    } else {
+      // The exchange stage re-arms per declarer (the server resets
+      // exchangeAt after every card), so the key carries the pending
+      // card and not just the stage name.
+      final key =
+          '${g.handNo}|$stage|${g.pendingExchange?.from ?? -1}|${g.pendingExchange?.card.id ?? ''}';
+      if (key != _tekKey) {
+        _tekKey = key;
+        _tekStart = DateTime.now().millisecondsSinceEpoch;
+      }
+    }
     if (widget.deadlineMs != null) return;
     if (g.phase != Phase.play && g.phase != Phase.trump) return;
     final turnKey = g.phase == Phase.trump
@@ -199,6 +219,10 @@ class _TableViewState extends State<TableView> {
   // sends no deadline (offline games, bot turns online).
   int? _localTurnStart;
   String? _localTurnKey;
+  // Tek window anchor (10s decide / 10s exchange): online the view
+  // publishes the real expiry, offline this latch is the clock.
+  int? _tekStart;
+  String? _tekKey;
   bool _showExchangeToast = false;
   String? _exchangeKey;
   int _pRedealSeq = -1;
@@ -438,6 +462,16 @@ class _TableViewState extends State<TableView> {
     // computed inside each seat's overlay from the shared 100ms
     // notifier, so this build never re-runs just for the clock.
     // (Tek stages suppress the drain, as before.)
+    // Tek window clock: the real server expiry online, the local
+    // latch offline. The announce hold has no input to time.
+    final tekDeadline = g.tekStage == 'announce'
+        ? null
+        : widget.tekDeadlineMs ??
+            (_tekStart == null
+                ? null
+                : _tekStart! + kTekWindowMs.round());
+    final tekWindowStart =
+        widget.tekDeadlineMs != null ? null : _tekStart;
     final offlinePatientTurn = widget.offline &&
         g.tekStage == null &&
         g.phase == Phase.play &&
@@ -1466,7 +1500,10 @@ class _TableViewState extends State<TableView> {
               left: 12,
               right: 12,
               top: fh * 0.36,
-              child: Center(child: _tekBanner(g, reduceFx)),
+              child: Center(
+                  child: _tekBanner(g, reduceFx,
+                      clockDeadline: tekDeadline,
+                      clockWindowStart: tekWindowStart)),
             ),
 
         ],
@@ -1474,7 +1511,8 @@ class _TableViewState extends State<TableView> {
     });
   }
 
-  Widget _tekBanner(PlayerView g, bool reduceFx) {
+  Widget _tekBanner(PlayerView g, bool reduceFx,
+      {int? clockDeadline, int? clockWindowStart}) {
     final String text;
     if (g.tekStage == 'announce') {
       text = g.tekOutcome == 'declared'
@@ -1509,13 +1547,32 @@ class _TableViewState extends State<TableView> {
                 offset: Offset(0, 4)),
           ],
         ),
-        child: Text(text,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: (MediaQuery.sizeOf(context).width * 0.041)
-                    .clamp(13.0, 16.0),
-                fontWeight: FontWeight.w900,
-                color: Colors.white)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(text,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: (MediaQuery.sizeOf(context).width * 0.041)
+                        .clamp(13.0, 16.0),
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white)),
+            // The tek windows really do expire (auto-pass, or the
+            // partner auto-giving their weakest card), so they show
+            // their clock too: a timer nobody can see is no timer.
+            if (clockDeadline != null || clockWindowStart != null) ...[
+              const SizedBox(height: 9),
+              _PickCountdownBar(
+                  deadlineMs: clockDeadline,
+                  windowStartMs: clockWindowStart,
+                  skewMs: widget.skewMs,
+                  nowListenable: _nowListenable,
+                  windowMs: kTekWindowMs,
+                  width: (MediaQuery.sizeOf(context).width * 0.34)
+                      .clamp(120.0, 170.0)),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -1896,6 +1953,9 @@ class _TurnDrainClock extends StatelessWidget {
 /// (src/server/match.ts), offline the client's own auto-move cap is
 /// 15s (screens/match_screen.dart _tick). Keeping them explicit
 /// stops the bars from emptying before the clock actually fires.
+/// Tek windows: TEK_DECIDE_MS / TEK_EXCHANGE_MS online, and the same
+/// 10s caps in the offline tick.
+const double kTekWindowMs = 10000;
 const double kTurnWindowOnlineMs = 20000;
 const double kTurnWindowOfflineMs = 15000;
 
@@ -1922,6 +1982,9 @@ class _PickCountdownBar extends StatelessWidget {
   final int skewMs;
   final ValueListenable<int>? nowListenable;
   final double width;
+  /// Explicit window length (tek bars: 10s). Null = derive it from
+  /// the two clock ends / the mode defaults.
+  final double? windowMs;
 
   const _PickCountdownBar(
       {super.key,
@@ -1929,6 +1992,7 @@ class _PickCountdownBar extends StatelessWidget {
       this.windowStartMs,
       this.skewMs = 0,
       this.nowListenable,
+      this.windowMs,
       required this.width});
 
   @override
@@ -1946,7 +2010,8 @@ class _PickCountdownBar extends StatelessWidget {
       child: ValueListenableBuilder<int>(
         valueListenable: listenable,
         builder: (_, nowMs, __) {
-          final span = _turnSpanMs(deadlineMs, windowStartMs);
+          final span =
+              windowMs ?? _turnSpanMs(deadlineMs, windowStartMs);
           final double frac;
           if (deadlineMs != null) {
             frac = (deadlineMs! - (nowMs + skewMs)) / span;

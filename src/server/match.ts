@@ -135,6 +135,22 @@ export function newMatchData(game: GameState, seats: SeatMeta[], now: number): M
   return { game, seats, turnStart: actAt, actAt, chat: [], chatSeq: 0, lastChat: [0, 0, 0, 0], done: [], exchangeAt: 0, tekAt: 0, presenceAt: now, playedMs: 0 };
 }
 
+/** Real expiry of an open tek window for THIS seat: the 20s turn cap
+ * does not apply there — the tek stage runs its own 10s decide and
+ * 10s exchange timers (and the 3s announce needs no clock because
+ * nobody acts in it). Published so the client can show the window it
+ * is actually inside instead of guessing. */
+function tekDeadlineFor(m: MatchData, g: GameState, seat: number): number | null {
+  const meta = m.seats[seat];
+  if (!meta || meta.bot || controlled(meta)) return null;
+  if (g.tekStage === "decide") return canTek(g, seat) ? m.tekAt || null : null;
+  if (g.tekStage === "exchange") {
+    const p = g.pendingExchange;
+    return p && partnerOf(p.from) === seat ? m.exchangeAt || null : null;
+  }
+  return null;
+}
+
 function deadlineFor(m: MatchData, beats: Beats, seat: number, now: number): number {
   const base = m.turnStart + TURN_MS;
   const seen = beats[String(seat)]?.seen ?? 0;
@@ -618,6 +634,7 @@ export interface MatchViewOut {
   turnStart: number;
   actAt: number;
   deadline: number | null;
+  tekDeadline: number | null;
   game: Omit<PlayerView, "history">;
   seats: { seat: number; name: string; avatar: string; frame: string; level: number; publicId: number | null; bot: boolean; ai: boolean; cardBack: string }[];
   chat: { id: number; seat: number; code: string }[];
@@ -644,6 +661,7 @@ function buildView(row: Row, seat: number, now: number): MatchViewOut {
     turnStart: m.turnStart,
     actAt: m.actAt,
     deadline: human ? deadlineFor(m, beats, a, now) : null,
+    tekDeadline: tekDeadlineFor(m, g, seat),
     game: pv,
     seats: m.seats.map((s, i) => ({
       seat: i, name: s.name, avatar: s.avatar, frame: s.frame, level: s.level, publicId: s.publicId, bot: s.bot,
