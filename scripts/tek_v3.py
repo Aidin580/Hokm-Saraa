@@ -185,21 +185,25 @@ def compose(panel, box, out_path):
                               fill=(255, 226, 150, 235), width=6)
     canvas.alpha_composite(rule)
 
-    # 3. upper side of the fold — the teammate declared tek and the table
-    #    asks for a card in exchange (bubble + tray + «بده» + the fan)
-    # one honest frame of the exchange moment (announce bubble at the top,
-    # the tray and «بده» just above the fan) instead of a stitched strip
-    A = panel.crop((6, 0, bw - 6, 1086))
-    aw = 430
-    a = A.resize((aw, int(aw * A.height / A.width)), Image.LANCZOS)
-    S.device_card(canvas, a, px + 660, py + 52, aw + 16, tilt=-5, radius=30)
+    # 3. two photos that are the same frame from opposite seats: the upper
+    #    half is the lower half rotated 180 degrees, so the fold really does
+    #    separate two different views. Only the controls are shown (the
+    #    exchange tray + «بده», the fan, «مهم نیست» / «تک‌کارت اعلام کن ✦»),
+    #    not the whole screen.
+    band = panel.crop((8, 756, bw - 8, 1246))
 
-    # 4. lower side — your own tek ask: the fan with «مهم نیست» and
-    #    «تک‌کارت اعلام کن ✦»
-    B = panel.crop((4, 986, 706, bh - 10))
-    bwd = 622
-    b = B.resize((bwd, int(bwd * B.height / B.width)), Image.LANCZOS)
-    S.device_card(canvas, b, px + 332, py + 922, bwd + 16, tilt=-7, radius=30)
+    def photo(turn):
+        im = band
+        if turn:
+            im = band.transpose(Image.ROTATE_180)
+        return im.resize((560, int(560 * im.height / im.width)), Image.LANCZOS)
+
+    # mirror positions about the panel centre, sized so both stay inside the
+    # ring and clear of the fold
+    S.device_card(canvas, photo(False), px + 296, py + 802, 574, tilt=-4,
+                  radius=26)
+    S.device_card(canvas, photo(True), px + (bw - 296), py + 152, 574, tilt=-4,
+                  radius=26)
 
     # 5. labels + the keystone badge back on the fold
     # accents in the two empty corners + a vignette so the panel keeps depth
@@ -220,7 +224,7 @@ def compose(panel, box, out_path):
     layer.alpha_composite(dark, (px, py))
     canvas.alpha_composite(layer)
 
-    cx, cy = px + 502, py + 686
+    cx, cy = px + bw // 2, py + bh // 2
     disc = Image.new("RGBA", (196, 196), (0, 0, 0, 0))
     dd = ImageDraw.Draw(disc)
     dd.ellipse([6, 6, 190, 190], fill=(26, 15, 10, 255), outline=S.GOLD,
