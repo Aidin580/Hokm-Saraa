@@ -1124,7 +1124,9 @@ class _BundleBannerState extends State<_BundleBanner> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final w = constraints.maxWidth;
-              final h = (w * 0.46).clamp(120.0, 230.0);
+              // Tall tile (0.62 of width, like the CR reference):
+              // a skinny banner starved the slideshow panel.
+              final h = (w * 0.62).clamp(150.0, 300.0);
               final pad = (w * 0.036).clamp(10.0, 16.0);
               final panelW = (w * 0.345).clamp(104.0, 176.0);
               final nameF = (w * 0.056).clamp(18.0, 26.0);
