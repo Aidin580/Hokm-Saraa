@@ -338,13 +338,34 @@ jobs:
           arch: x86_64
           profile: pixel_6
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-snapshot-save -wipe-data
           script: |
             echo "--- dex check for MainActivity ---"
             "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" dex packages native/build/app/outputs/flutter-apk/app-release.apk 2>/dev/null | grep -i MainActivity > /tmp/dex.txt || echo "no MainActivity in dex" > /tmp/dex.txt
             cat /tmp/dex.txt
             { echo "dex<<EOF"; cat /tmp/dex.txt; echo "EOF"; } >> "$GITHUB_OUTPUT"
             adb install -r native/build/app/outputs/flutter-apk/app-release.apk 2>&1 | tee /tmp/install.txt | tail -n 5 || true
+            # If the composite action booted no device (adb shows
+            # none) or the app isn't there, launch the emulator
+            # ourselves before giving up — the action's boot stage
+            # is what kept dying inside reactivecircus' scripts.
+            echo "--- devices before fallback ---"
+            adb devices || true
+            if ! adb devices 2>/dev/null | grep -qw device; then
+              echo "no emulator device: launching raw emulator"
+              EMU=$(ls "$ANDROID_HOME"/emulator/emulator 2>/dev/null || which emulator 2>/dev/null || true)
+              echo "emulator bin: $EMU"
+              if [ -n "$EMU" ]; then
+                nohup "$EMU" -avd test -no-window -gpu swiftshader_indirect -no-snapshot -no-snapshot-save -wipe-data -noaudio -no-boot-anim > /tmp/emulator.log 2>&1 &
+                adb wait-for-device
+                for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+                  B=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+                  echo "boot_completed=$B (try $i)"
+                  [ "$B" = "1" ] && break
+                  sleep 15
+                done
+              fi
+            fi
             adb shell am start -W -n ir.hokmsara.game/.MainActivity 2>&1 | tee /tmp/amstart1.txt | tail -n 20 || true
             # Cold/slow emulators can take a while to bring the
             # process up: poll for it instead of a single 10s peek
