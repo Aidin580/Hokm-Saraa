@@ -277,8 +277,8 @@ Future<bool> showLeaveConfirm(
     // Builder: handlers must use the modal route's own context
     // so safePop can tell when the dialog is already closing
     // (a double-tap would otherwise pop the page underneath).
-    child: Builder(
-      builder: (ctx) => Column(
+    child: StatefulBuilder(
+      builder: (ctx, setDlgState) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -291,6 +291,44 @@ Future<bool> showLeaveConfirm(
                     .clamp(12.0, 14.0),
                 height: 1.8,
                 color: Colors.white),
+          ),
+          SizedBox(height: 16),
+          // In-match sound toggles (device request): same prefs
+          // as Settings, applied live via GameAudio.
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(s('sound_label'),
+                  style: TextStyle(
+                      fontSize: (MediaQuery.sizeOf(ctx).width * 0.036)
+                          .clamp(12.0, 14.0),
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white)),
+              ToggleSwitch(
+                  value: GameAudio.sfxOn,
+                  onChanged: (v) {
+                    GameAudio.setSfx(v);
+                    setDlgState(() {});
+                  }),
+            ],
+          ),
+          SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(s('music'),
+                  style: TextStyle(
+                      fontSize: (MediaQuery.sizeOf(ctx).width * 0.036)
+                          .clamp(12.0, 14.0),
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white)),
+              ToggleSwitch(
+                  value: GameAudio.musicOn,
+                  onChanged: (v) {
+                    GameAudio.setMusic(v);
+                    setDlgState(() {});
+                  }),
+            ],
           ),
           SizedBox(height: 16),
           Row(

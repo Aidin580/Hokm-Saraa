@@ -147,7 +147,6 @@ class _TableViewState extends State<TableView> {
   int _trumpFxHand = -1;
   final Set<String> _trumpFxFired = {};
   String? _trumpFxKey;
-  final Set<String> _fxFreshKeys = {}; // trump keys added by the current update (burst gate)
   // Global centers of hand cards (recorded on paint) + felt anchor,
   // for rect-measured card flight into the trick.
   final Map<String, Offset> _handCenters = {};
@@ -250,7 +249,6 @@ class _TableViewState extends State<TableView> {
       // hand would launch an opponent's same-id card from MY hand.
       _handCenters.clear();
     }
-    _fxFreshKeys.clear();
     if (g.trump != null) {
       String? newest;
       for (final p in g.trick) {
@@ -258,7 +256,6 @@ class _TableViewState extends State<TableView> {
           final k = '${g.handNo}-${p.card.id}';
           if (_trumpFxFired.add(k)) {
             newest = k;
-            _fxFreshKeys.add(k);
           }
         }
       }
@@ -1335,8 +1332,6 @@ class _TableViewState extends State<TableView> {
                             themeId: widget.seats[p.seat].cardBack,
                             // Burst/pulse on every trump played in the hand.
                             isTrump: _trumpFxFired.contains('${g.handNo}-${p.card.id}'),
-                            animateEnter: p.card.s != g.trump ||
-                                _fxFreshKeys.contains('${g.handNo}-${p.card.id}'),
                             flyDx: flyDx,
                             flyDy: flyDy,
                             fxKey: '${widget.matchKey}|${g.handNo}|${p.card.id}',
@@ -2092,10 +2087,6 @@ class _TrickCard extends StatefulWidget {
   final String themeId;
   final bool isTrump;
   final bool reduceFx;
-  // False when this mount is a remount of a card already settled on
-  // the table: skip the enter animation (and with it the trump
-  // burst) instead of replaying the landing.
-  final bool animateEnter;
   // Flight start offset (slot-relative), measured from the hand.
   final double flyDx;
   final double flyDy;
@@ -2116,7 +2107,6 @@ class _TrickCard extends StatefulWidget {
     required this.themeId,
     required this.reduceFx,
     this.isTrump = false,
-    this.animateEnter = true,
     this.flyDx = 0,
     this.flyDy = 0,
     this.fxKey = '',
@@ -2130,7 +2120,10 @@ class _TrickCardState extends State<_TrickCard>
     with TickerProviderStateMixin {
   late final AnimationController _enter = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: widget.reduceFx ? 140 : 440));
+      // Reduced-FX still flies (280ms): the flight is core play
+      // readability, not decoration; at 140ms it read as a
+      // teleport on device.
+      duration: Duration(milliseconds: widget.reduceFx ? 280 : 480));
   late final AnimationController _collect = AnimationController(
       vsync: this,
       duration: Duration(milliseconds: widget.reduceFx ? 200 : 500));
@@ -2152,13 +2145,14 @@ class _TrickCardState extends State<_TrickCard>
       if (_landedFx.length > 4096) _landedFx.clear();
       _landedFx.add(key);
     }
-    // Only a card that just landed animates in; a settled card
-    // remounted by a parent rebuild starts at rest (no burst replay).
-    if (widget.animateEnter) {
-      _enter.forward();
-    } else {
-      _enter.value = 1;
-    }
+    // First mount of this key in this process = a fresh landing:
+    // ALWAYS fly in from the hand (device report: played cards
+    // teleported straight to the table; the old trump/fresh gate
+    // suppressed the flight whenever its timing missed the
+    // landing frame). Remounts of settled cards are caught by
+    // the landed registry above and start at rest, so settled
+    // cards and their trump bursts never replay.
+    _enter.forward();
   }
 
   @override
