@@ -157,17 +157,22 @@ const coinPacks = <CoinPack>[
   CoinPack('pack_6', 50000, 375000, 500000, 0.25),
 ];
 
+// Quick-chat phrases (owner request): current Iranian community
+// slang instead of plain formal lines — aura/vibe memes, gamer
+// GG/ترکوندی, plus table classics (چشم نخوری، حله). Kept short
+// (<=3 words) so bubbles never letter-wrap. Mirror in
+// src/lib/catalog.ts QUICK_CHAT (server validates ids only).
 const quickChat = <(String, String)>[
-  ('q1', 'آفرین! 👏'),
-  ('q2', 'بازی خوبی بود'),
-  ('q3', 'عجله نکن 😅'),
-  ('q4', 'حکم خوبی بود'),
-  ('q5', 'شانس آوردی 😎'),
-  ('q6', 'ببخشید 🙏'),
-  ('q7', '😂'),
-  ('q8', '🔥'),
-  ('q9', '😮'),
-  ('q10', '👍'),
+  ('q1', 'ترکوندی! 🔥'),
+  ('q2', 'GG رفیق 🤝'),
+  ('q3', 'منتظرم 👀'),
+  ('q4', 'حکم خفنی بود 👑'),
+  ('q5', '+۱۰۰۰ اورا 😎'),
+  ('q6', 'ببخشیدا 🙏'),
+  ('q7', 'سمّی 😂'),
+  ('q8', 'وایبش خوبه ✨'),
+  ('q9', 'چشم نخوری 🧿'),
+  ('q10', 'حله 👌'),
 ];
 
 String quickChatText(String code) {

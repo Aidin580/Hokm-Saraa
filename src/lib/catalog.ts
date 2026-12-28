@@ -106,17 +106,19 @@ export const COIN_PACKS = [
   { id: "pack_6", coins: 50000, discount: 0.25 }, // largest pack: 50k coins, always 25% off
 ].map((p) => ({ ...p, undiscounted: p.coins * COIN_PACK_BASE_RATE, price: Math.round(p.coins * COIN_PACK_BASE_RATE * (1 - p.discount)) }));
 
+// Trendy Iranian community slang (owner request), mirrored in
+// native/lib/core/shop_catalog.dart. Ids unchanged (protocol).
 export const QUICK_CHAT = [
-  { id: "q1", fa: "آفرین! 👏", en: "Well played! 👏" },
-  { id: "q2", fa: "بازی خوبی بود", en: "Good game" },
-  { id: "q3", fa: "عجله نکن 😅", en: "Take your time 😅" },
-  { id: "q4", fa: "حکم خوبی بود", en: "Nice trump choice" },
-  { id: "q5", fa: "شانس آوردی 😎", en: "Lucky one 😎" },
-  { id: "q6", fa: "ببخشید 🙏", en: "Sorry 🙏" },
-  { id: "q7", fa: "😂", en: "😂" },
-  { id: "q8", fa: "🔥", en: "🔥" },
-  { id: "q9", fa: "😮", en: "😮" },
-  { id: "q10", fa: "👍", en: "👍" },
+  { id: "q1", fa: "ترکوندی! 🔥", en: "You crushed it! 🔥" },
+  { id: "q2", fa: "GG رفیق 🤝", en: "GG mate 🤝" },
+  { id: "q3", fa: "منتظرم 👀", en: "Waiting... 👀" },
+  { id: "q4", fa: "حکم خفنی بود 👑", en: "Sick trump 👑" },
+  { id: "q5", fa: "+۱۰۰۰ اورا 😎", en: "+1000 aura 😎" },
+  { id: "q6", fa: "ببخشیدا 🙏", en: "My bad 🙏" },
+  { id: "q7", fa: "سمّی 😂", en: "Too funny 😂" },
+  { id: "q8", fa: "وایبش خوبه ✨", en: "Good vibes ✨" },
+  { id: "q9", fa: "چشم نخوری 🧿", en: "Touch wood 🧿" },
+  { id: "q10", fa: "حله 👌", en: "Bet 👌" },
 ];
 
 // Server filler bots: name + portrait pairs, gender-matched
