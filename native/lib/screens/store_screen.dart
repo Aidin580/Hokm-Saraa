@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
+import '../core/bazaar_pay.dart';
 import '../core/game_audio.dart';
 import '../core/models.dart';
 import '../core/shop_catalog.dart';
@@ -117,6 +118,11 @@ class _StoreScreenState extends State<StoreScreen> {
     // jumped to "equipped" (device report).
     _owned = {..._equipped};
     _load();
+    // A purchase whose receipt never reached us (killed app, no network) is
+    // still sitting in the user's Bazaar inventory — settle it on open.
+    if (BazaarPay.wired) {
+      unawaited(BazaarPay.sync(widget.api, _me.publicId));
+    }
   }
 
   Future<void> _load() async {
@@ -157,7 +163,13 @@ class _StoreScreenState extends State<StoreScreen> {
     }
   }
 
+  bool _buying = false;
+
+  /// Coin packs go through Café Bazaar when this build is wired for it; every
+  /// other product (and every unwired build) stays on the coin-only server path.
   Future<void> _purchase(String productId) async {
+    final isPack = coinPacks.any((pc) => pc.id == productId);
+    if (isPack && BazaarPay.wired) return _buyPack(productId);
     try {
       await widget.api
           .postJson('/api/store', {'action': 'purchase', 'productId': productId});
@@ -167,6 +179,26 @@ class _StoreScreenState extends State<StoreScreen> {
     } catch (_) {
       if (mounted) toastErr(errorFa('network'));
     }
+  }
+
+  Future<void> _buyPack(String productId) async {
+    if (_buying) return;
+    setState(() => _buying = true);
+    final out = await BazaarPay.buyPack(widget.api,
+        productId: productId, payload: _me.publicId);
+    if (!mounted) return;
+    setState(() => _buying = false);
+    if (out.credited) {
+      GameAudio.coin();
+      toastOk(s('pay_success'));
+    } else if (out.reason == 'canceled') {
+      toastAd(s('pay_canceled'));
+    } else if (out.reason == 'unverified') {
+      toastErr(s('pay_unverified'));
+    } else {
+      toastErr(s('pay_failed'));
+    }
+    await Future.wait([_refreshMe(), _load()]);
   }
 
   List<ShopItem> get _items {
@@ -323,7 +355,7 @@ class _StoreScreenState extends State<StoreScreen> {
                   ],
                 ),
                 SizedBox(height: 12),
-                Text(s('paymentsOff'),
+                Text(BazaarPay.wired ? s('paymentsLive') : s('paymentsOff'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: payF, color: Color(0x80FFFFFF))),
               ],

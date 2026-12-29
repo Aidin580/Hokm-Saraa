@@ -27,10 +27,12 @@ export const POST = handler(async (req) => {
   const b = await readJson(req);
   const action = b.action;
   if (action === "purchase") {
-    // Real-money coin packs / bundles: intentionally disabled until marketplace integration + server-side receipt validation exist.
+    // Real-money packs no longer go through here: the client must run the marketplace
+    // purchase and post the signed receipt to POST /api/store/bazaar, which is the only
+    // place coins are credited. Bundles stay coin-only until Bazaar products exist for them.
     const cfg = await getConfig();
     if (!cfg.paymentsEnabled) throw new HttpError(403, "payments_disabled");
-    throw new HttpError(501, "receipt_validation_not_configured");
+    throw new HttpError(409, "bazaar_flow_required");
   }
   const itemId = str(b.itemId, 40);
   const item = ITEM_MAP[itemId];

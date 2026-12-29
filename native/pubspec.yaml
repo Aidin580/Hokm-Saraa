@@ -25,6 +25,13 @@ dependencies:
   # product and do not recognise these key/zones (verified on
   # device with vc64: no fill at all).
   tapsell_plus: ^2.3.2
+  # Cafe Bazaar in-app billing — vendored fork of the official wrapper
+  # (plugins/flutter_poolakey, upstream tag 2.2.0+1.0.0, Apache-2.0). A path
+  # dependency because the published copy still carries a pre-AGP-8 gradle
+  # buildscript and jcenter(); see plugins/flutter_poolakey/README.md.
+  # Nothing talks to Bazaar unless BAZAAR_BILLING_KEY is set at build time.
+  flutter_poolakey:
+    path: plugins/flutter_poolakey
 
 dev_dependencies:
   flutter_test:

@@ -1,0 +1,19 @@
+name: flutter_poolakey
+description: Vendored fork of cafebazaar/flutter_poolakey (Apache-2.0) - In-App Billing for Cafe Bazaar. Android only.
+version: 2.2.0+1.0.0
+homepage: https://github.com/cafebazaar/flutter_poolakey
+
+environment:
+  sdk: ">=3.0.6 <4.0.0"
+  flutter: ">=3.3.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: ir.cafebazaar.flutter_poolakey
+        pluginClass: FlutterPoolakeyPlugin

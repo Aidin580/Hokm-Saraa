@@ -1,0 +1,60 @@
+// Vendored fork of https://github.com/cafebazaar/flutter_poolakey 2.2.0+1.0.0
+// (Apache-2.0, see LICENSE-upstream.txt).
+//
+// Only the build files are rewritten; the Kotlin and Dart sources are upstream's.
+// Upstream's android/build.gradle carries its own buildscript block pinning
+// com.android.tools.build:gradle:7.4.2 and resolves everything through
+// jcenter(), which (a) fights the host project's AGP 8.3.2 / Gradle 8 toolchain
+// and (b) points at a repository that has been shut down. Both are dropped here:
+// the plugins block picks up the versions the app's root project already put on
+// the classpath, and the repositories (google, mavenCentral, JitPack) come from
+// native/android/build.gradle.kts.
+
+group 'ir.cafebazaar.flutter_poolakey'
+version '2.2.0+1.0.0'
+
+plugins {
+    id "com.android.library"
+    id "kotlin-android"
+}
+
+android {
+    namespace 'ir.cafebazaar.flutter_poolakey'
+    compileSdk 34
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = '1.8'
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    sourceSets {
+        main.java.srcDirs += 'src/main/kotlin'
+    }
+
+    defaultConfig {
+        minSdkVersion 16
+        versionCode 2002001000
+        versionName "2.2.0+1.0.0"
+    }
+
+    buildTypes {
+        debug {
+            buildConfigField "String", "POOLAKEY_VERSION", '"2.2.0"'
+        }
+        release {
+            buildConfigField "String", "POOLAKEY_VERSION", '"2.2.0"'
+        }
+    }
+}
+
+dependencies {
+    implementation "com.github.cafebazaar.Poolakey:poolakey:2.2.0"
+}

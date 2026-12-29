@@ -2,6 +2,13 @@ import { db } from "@/db";
 import { appConfig } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
+/**
+ * Café Bazaar's in-app-billing RSA public key (پیشخان ← برنامه ← پرداخت درون‌برنامه‌ای).
+ * Deployment config, never user config: it is what makes receipts verifiable, so
+ * payments switch on the day this env exists and stay dark before that.
+ */
+export const BAZAAR_BILLING_PUBLIC_KEY = (process.env.BAZAAR_BILLING_PUBLIC_KEY ?? "").trim();
+
 /** All critical economic/operational parameters. Overridable at runtime via app_config (admin API). */
 export const DEFAULT_CONFIG = {
   // Keep marketplace update enforcement disabled until the app is actually published.
@@ -24,7 +31,21 @@ export const DEFAULT_CONFIG = {
   adReward: 150,
   adMode: "sandbox" as "sandbox" | "server_callback", // Tapsell offers no S2S/callback (support confirmed): sandbox is the production mode
   adMinSeconds: 12,
-  paymentsEnabled: false,
+  // Real-money coin packs. `paymentsEnabled` follows the billing key, so shipping
+  // the code before the panel is configured changes nothing for players.
+  paymentsEnabled: BAZAAR_BILLING_PUBLIC_KEY.length > 0,
+  // The package Bazaar must name inside a signed receipt.
+  bazaarPackageName: "ir.hokmsara.game",
+  // panel product id -> coins. These ids have to be created in پیشخان exactly as
+  // they are here (and match native/lib/core/shop_catalog.dart coinPacks).
+  bazaarProducts: {
+    pack_1: 1000,
+    pack_2: 2500,
+    pack_3: 5500,
+    pack_4: 12000,
+    pack_5: 26000,
+    pack_6: 50000,
+  } as Record<string, number>,
   daily: [
     { coins: 100 },
     { coins: 150 },
