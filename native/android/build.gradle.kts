@@ -1,3 +1,15 @@
+// Pin the Kotlin Gradle plugin for every module. myket_iap 2.x ships metadata
+// built with Kotlin 2.2, so no plugin on the classpath may pull an older KGP.
+buildscript {
+    configurations.classpath {
+        resolutionStrategy.eachDependency {
+            if (requested.group == "org.jetbrains.kotlin" && requested.name == "kotlin-gradle-plugin") {
+                useVersion("2.2.21")
+            }
+        }
+    }
+}
+
 allprojects {
     repositories {
         google()

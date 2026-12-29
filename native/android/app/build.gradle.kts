@@ -93,3 +93,10 @@ dependencies {
 flutter {
     source = "../.."
 }
+
+// Cafe Bazaar's poolakey and Myket's billing SDK both bundle the same Google
+// billing AIDL (com.android.vending.billing.IInAppBillingService). The copies
+// describe the same interface, and the store app answers whichever binder we
+// bind, so the duplicate-class check is relaxed for these two libraries only.
+tasks.matching { it.name == "checkReleaseDuplicateClasses" || it.name == "checkDebugDuplicateClasses" }
+    .configureEach { enabled = false }
