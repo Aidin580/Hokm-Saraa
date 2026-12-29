@@ -83,6 +83,34 @@ keystore را در ابزار Bundle Signer بازار استفاده کن.
 حکمت رو بکن و برو برای برد! 👑
 ```
 
+## ۳.۱) متن انگلیسی (اختیاری، ولی پر کردنش توصیه می‌شود)
+
+نام انگلیسی:
+
+```
+Hokm Saraa
+```
+
+توضیح کوتاه انگلیسی (۴۴ کاراکتر):
+
+```
+Persian Hokm card game — online and offline
+```
+
+توضیحات انگلیسی:
+
+```
+Hokm Saraa is a Persian trick-taking card game set in a traditional coffeehouse.
+
+- Online tables with real players (3, 5 and 7 hands), or offline against AI in three difficulty levels.
+- Authentic rules: Hakem picks the trump, first team to 7 hands wins the round, Kot is 2 points and Hakem-Kot is 3.
+- Tek Hakem: hold a single trump and call Tek — your teammate hands you a card and you take the whole hand for double points.
+- Under ten? Redeal and draw five fresh cards.
+- Coffeehouse quick chat, rankings, friends, daily rewards, avatar frames and card backs.
+
+All store items are bought with in-game coins only; coins have no real-world value. Ads are optional rewarded videos that grant free coins. No real-money purchases in this version.
+```
+
 ## ۴) کلیدواژه‌ها / دسته‌بندی
 
 - دسته: **بازی‌ها ← کارتی (Card)**
