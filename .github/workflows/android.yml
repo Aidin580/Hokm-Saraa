@@ -361,7 +361,7 @@ jobs:
               print("  GOOGLE", n, w)
           if b:
               print("::error::Bazaar-family reference found in the Myket APK")
-PY
+          PY
           cat /tmp/inspect.txt | tail -n 45 || true
           exit 0
 
