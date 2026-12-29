@@ -44,6 +44,19 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: flutter.versionCode
         versionName = System.getenv("VERSION_NAME") ?: flutter.versionName
+
+        // myket_iap declares its billing service through these placeholders. Only
+        // the Myket build (HOKM_STORE=myket, set by CI from the `store` input)
+        // points them at Myket; the Bazaar build gets inert values, so its
+        // manifest never names another market.
+        val myketStore = System.getenv("HOKM_STORE") == "myket"
+        manifestPlaceholders.putAll(
+            mapOf(
+                "marketApplicationId" to (if (myketStore) "ir.mservices.market" else "none.invalid.market"),
+                "marketBindAddress" to (if (myketStore) "ir.mservices.market.InAppBillingService.BIND" else "none.invalid.market.BIND"),
+                "marketPermission" to (if (myketStore) "ir.mservices.market.BILLING" else "none.invalid.market.BILLING"),
+            )
+        )
     }
 
     signingConfigs {

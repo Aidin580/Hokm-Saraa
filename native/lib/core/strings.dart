@@ -294,6 +294,7 @@ const _fa = <String, String>{
       'حساب تو و همهٔ سکه‌ها و آیتم‌هایت برای همیشه حذف می‌شود و قابل برگشت نیست.',
   'paymentsOff': 'پرداخت واقعی هنوز فعال نشده است',
   'paymentsLive': 'خرید با پرداخت درون‌برنامه‌ای کافه بازار — امن و درون بازی',
+  'paymentsLiveMyket': 'خرید با پرداخت درون‌برنامه‌ای مایکت — امن و درون بازی',
   'pay_success': '🎉 سکه‌ها اضافه شد',
   'pay_canceled': 'پرداخت لغو شد',
   'pay_unverified':
@@ -668,6 +669,7 @@ const _en = <String, String>{
       'Your account and all your coins and items will be permanently deleted. This cannot be undone.',
   'paymentsOff': 'Real-money purchases are not active yet',
   'paymentsLive': 'Paid through Café Bazaar in-app billing — safe, inside the game',
+  'paymentsLiveMyket': 'Paid through Myket in-app billing — safe, inside the game',
   'pay_success': '🎉 Coins added',
   'pay_canceled': 'Payment canceled',
   'pay_unverified':

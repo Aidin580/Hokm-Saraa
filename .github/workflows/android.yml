@@ -284,6 +284,8 @@ jobs:
         env:
           VERSION_CODE: ${{ inputs.version_code }}
           VERSION_NAME: ${{ inputs.version_name }}
+          # Read by app/build.gradle.kts to pick the myket_iap manifest placeholders.
+          HOKM_STORE: ${{ inputs.store }}
         run: |
           set -o pipefail
           flutter pub get
@@ -291,8 +293,8 @@ jobs:
           # BAZAAR_BILLING_KEY is the panel's RSA public key (in-app billing).
           # Unset -> empty -> BazaarPay.wired stays false and the store keeps the
           # coin-only path, so builds before the panel is configured are unchanged.
-          flutter build apk --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=WS_URL=${{ inputs.ws_url }} --dart-define=BAZAAR_BILLING_KEY=${{ secrets.BAZAAR_BILLING_KEY }} --dart-define=STORE=${{ inputs.store }} 2>&1 | tee /tmp/apk-build.log
-          flutter build appbundle --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=WS_URL=${{ inputs.ws_url }} --dart-define=BAZAAR_BILLING_KEY=${{ secrets.BAZAAR_BILLING_KEY }} --dart-define=STORE=${{ inputs.store }} 2>&1 | tee /tmp/aab-build.log
+          flutter build apk --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=WS_URL=${{ inputs.ws_url }} --dart-define=BAZAAR_BILLING_KEY=${{ secrets.BAZAAR_BILLING_KEY }} --dart-define=MYKET_BILLING_KEY=${{ secrets.MYKET_BILLING_KEY }} --dart-define=STORE=${{ inputs.store }} 2>&1 | tee /tmp/apk-build.log
+          flutter build appbundle --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=WS_URL=${{ inputs.ws_url }} --dart-define=BAZAAR_BILLING_KEY=${{ secrets.BAZAAR_BILLING_KEY }} --dart-define=MYKET_BILLING_KEY=${{ secrets.MYKET_BILLING_KEY }} --dart-define=STORE=${{ inputs.store }} 2>&1 | tee /tmp/aab-build.log
 
       - name: Report build errors
         if: failure()

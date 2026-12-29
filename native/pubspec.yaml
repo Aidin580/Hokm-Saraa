@@ -32,6 +32,10 @@ dependencies:
   # Nothing talks to Bazaar unless BAZAAR_BILLING_KEY is set at build time.
   flutter_poolakey:
     path: plugins/flutter_poolakey
+  # Myket in-app billing (official plugin, verified publisher myket.ir, BSD-3).
+  # Used only by the STORE=myket build (MyketPay.wired); the Bazaar build never
+  # calls it. Its manifest placeholders are set per store in app/build.gradle.kts.
+  myket_iap: ^2.0.1
 
 dev_dependencies:
   flutter_test:

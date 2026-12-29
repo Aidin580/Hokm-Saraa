@@ -6,6 +6,8 @@ allprojects {
         // on JitPack only. Last in the list: Gradle still resolves everything
         // else from the usual mirrors before reaching out to jitpack.io.
         maven { url = uri("https://jitpack.io") }
+        // Myket publishes its billing SDK (myket_iap) on its own Maven host.
+        maven { url = uri("https://maven.myket.ir") }
     }
 }
 

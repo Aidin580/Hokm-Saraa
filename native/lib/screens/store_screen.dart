@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
 import '../core/bazaar_pay.dart';
+import '../core/myket_pay.dart';
 import '../core/game_audio.dart';
 import '../core/models.dart';
 import '../core/shop_catalog.dart';
@@ -123,6 +124,9 @@ class _StoreScreenState extends State<StoreScreen> {
     if (BazaarPay.wired) {
       unawaited(BazaarPay.sync(widget.api, _me.publicId));
     }
+    if (MyketPay.wired) {
+      unawaited(MyketPay.sync(widget.api, coinPacks.map((pc) => pc.id).toSet()));
+    }
   }
 
   Future<void> _load() async {
@@ -169,7 +173,7 @@ class _StoreScreenState extends State<StoreScreen> {
   /// other product (and every unwired build) stays on the coin-only server path.
   Future<void> _purchase(String productId) async {
     final isPack = coinPacks.any((pc) => pc.id == productId);
-    if (isPack && BazaarPay.wired) return _buyPack(productId);
+    if (isPack && (BazaarPay.wired || MyketPay.wired)) return _buyPack(productId);
     try {
       await widget.api
           .postJson('/api/store', {'action': 'purchase', 'productId': productId});
@@ -184,8 +188,11 @@ class _StoreScreenState extends State<StoreScreen> {
   Future<void> _buyPack(String productId) async {
     if (_buying) return;
     setState(() => _buying = true);
-    final out = await BazaarPay.buyPack(widget.api,
-        productId: productId, payload: _me.publicId);
+    final out = BazaarPay.wired
+        ? await BazaarPay.buyPack(widget.api,
+            productId: productId, payload: _me.publicId)
+        : await MyketPay.buyPack(widget.api,
+            productId: productId, payload: _me.publicId);
     if (!mounted) return;
     setState(() => _buying = false);
     if (out.credited) {
@@ -355,7 +362,10 @@ class _StoreScreenState extends State<StoreScreen> {
                   ],
                 ),
                 SizedBox(height: 12),
-                Text(BazaarPay.wired ? s('paymentsLive') : s('paymentsOff'),
+                Text(
+                    (BazaarPay.wired || MyketPay.wired)
+                        ? s(MyketPay.wired ? 'paymentsLiveMyket' : 'paymentsLive')
+                        : s('paymentsOff'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: payF, color: Color(0x80FFFFFF))),
               ],
