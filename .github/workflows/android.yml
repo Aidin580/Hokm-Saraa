@@ -301,7 +301,7 @@ jobs:
         run: |
           for f in /tmp/apk-build.log /tmp/aab-build.log; do
             [ -f "$f" ] || continue
-            grep -E "Error|FAILURE|What went wrong|Execution failed|Could not|Failed to|error:" "$f" 2>/dev/null | head -n 25 | while IFS= read -r line; do
+            grep -E "^e: |^w: |Error|FAILURE|What went wrong|Execution failed|Could not|Failed to|error:|Compilation error|Unresolved|> " "$f" 2>/dev/null | head -n 40 | while IFS= read -r line; do
               printf '::error::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
             done
           done
