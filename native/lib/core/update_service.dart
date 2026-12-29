@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'api_client.dart';
+
 /// Which update situation the device reports, mirroring the four answers of
 /// Bazaar's `getNewVersionState` plus the states this app needs around them.
 enum UpdateStatus {
@@ -103,6 +105,31 @@ class UpdateService {
 
   bool get _isAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  /// Sets the global [appVersion] from the package the OS actually installed.
+  ///
+  /// Called once in `main()` before the first request: the server compares
+  /// `x-app-version` with the minimum supported version to decide
+  /// `updateRequired`, so a stale hardcoded literal would silently disable the
+  /// forced-update gate on every build after the first. Short timeout — boot
+  /// never waits on it.
+  Future<void> syncAppVersion() async {
+    try {
+      final r = await _updater
+          .invokeMethod('packageInfo')
+          .timeout(const Duration(seconds: 2));
+      if (r is! Map) return;
+      final name = (r['versionName'] ?? '') as String;
+      if (name.isEmpty) return;
+      appVersion = name;
+      info.value = info.value.copyWith(
+        installedVersion: name,
+        installedCode: (r['versionCode'] as num?)?.toInt() ?? 0,
+      );
+    } catch (_) {
+      // No channel (web/capacitor flavor) — keep the literal.
+    }
+  }
 
   /// Reads the installed version, then asks Bazaar for the update state.
   /// [force] skips the cooldown (the "check again" button).

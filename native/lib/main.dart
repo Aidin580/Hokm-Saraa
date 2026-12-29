@@ -11,6 +11,7 @@ import 'core/api_client.dart';
 import 'core/error_store.dart';
 import 'core/game_audio.dart';
 import 'core/theme.dart';
+import 'core/update_service.dart';
 import 'screens/boot_screen.dart';
 import 'widgets/ui_kit.dart';
 import 'core/strings.dart';
@@ -47,6 +48,8 @@ Future<void> main() async {
     unawaited(TapsellPlus.instance.setGDPRConsent(true));
     await AppLang.init(prefs);
     final api = ApiClient(prefs: prefs);
+    // Real versionName before the first /config call (updateRequired reads it).
+    await UpdateService.instance.syncAppVersion();
     runApp(HokmSaraaApp(api: api));
   }, (error, stack) {
     ErrorStore.report(error);

@@ -11,8 +11,14 @@ import 'error_store.dart';
 import 'models.dart';
 import 'strings.dart';
 
-/// Mirrors web APP_VERSION (src/lib/client.ts). Bump together with store releases.
-const appVersion = '1.7.0';
+/// Mirrors web APP_VERSION (src/lib/client.ts).
+///
+/// The installed build's real `versionName` overwrites this at startup
+/// (UpdateService.syncAppVersion in main), so the literal below is only the
+/// fallback for the first frame and for non-Android runs. It must stay in the
+/// same order of magnitude as the store version: the server derives
+/// `updateRequired` from the `x-app-version` header (/api/config).
+String appVersion = '1.7.0';
 
 class ApiException implements Exception {
   final int status;
