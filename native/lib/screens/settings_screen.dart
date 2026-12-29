@@ -6,6 +6,7 @@ import '../core/api_client.dart';
 import '../core/game_audio.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../core/update_service.dart';
 import '../widgets/game_background.dart';
 import '../widgets/ui_kit.dart';
 import 'onboarding_screen.dart';
@@ -51,7 +52,8 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends State<SettingsScreen>
+    with WidgetsBindingObserver {
   late Me _me;
   bool _sfx = true;
   bool _music = true;
@@ -69,10 +71,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _music = GameAudio.musicOn;
     _reduceFx = GameAudio.reduceFx;
     _volume = GameAudio.volume;
+    // Ask Bazaar once when the screen opens (throttled inside the service):
+    // fire-and-forget, the section rebuilds from the ValueNotifier.
+    unawaited(UpdateService.instance.refresh());
+    unawaited(UpdateService.instance.refreshAuto());
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// Coming back from Bazaar (the user enabled auto-update there, or the
+  /// download finished) has to re-read the state — otherwise this screen keeps
+  /// showing the answer from before they left.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final hadWork = UpdateService.instance.info.value.hasUpdate;
+    unawaited(UpdateService.instance.refresh(force: hadWork));
+    unawaited(UpdateService.instance.refreshAuto());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _nameCtrl.dispose();
     _emailCtrl.dispose();
     _pwCtrl.dispose();
@@ -310,6 +329,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
+              // In-app update (Café Bazaar SDK). Works offline from our server —
+              // it only ever talks to the Bazaar app on the device.
+              SizedBox(height: 16),
+              ValueListenableBuilder<UpdateInfo>(
+                valueListenable: UpdateService.instance.info,
+                builder: (context, info, _) => _updateSection(info),
+              ),
               if (widget.online) ...[
                 SizedBox(height: 16),
                 _section(
@@ -379,6 +405,155 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ToggleSwitch(value: value, onChanged: onChanged),
       ],
     );
+  }
+
+  bool _updating = false;
+
+  Future<void> _doUpdate() async {
+    if (_updating) return;
+    setState(() => _updating = true);
+    await UpdateService.instance.startUpdate();
+    if (mounted) setState(() => _updating = false);
+  }
+
+  /// In-app update block (BazaarUpdater): state line, the action button the
+  /// gear badge points to, and the daily auto-update switch.
+  Widget _updateSection(UpdateInfo info) {
+    if (info.status == UpdateStatus.unsupported) {
+      // iOS/web builds: nothing to offer, do not render an empty panel.
+      return const SizedBox.shrink();
+    }
+    final sheetW = MediaQuery.sizeOf(context).width;
+    final bodyF = (sheetW * 0.036).clamp(12.0, 14.0);
+    final smallF = (sheetW * 0.031).clamp(10.5, 12.0);
+
+    final (mark, statusText, hint, actionLabel, isPrimary) = switch (info.status) {
+      UpdateStatus.latest => ('✓', s('update_latest'), null, s('update_recheck'), false),
+      UpdateStatus.available => ('⬇', s('update_available'), null, s('update_now'), true),
+      UpdateStatus.downloaded => (
+          '⬇',
+          s('update_downloaded'),
+          s('update_downloaded_hint'),
+          s('update_install'),
+          true,
+        ),
+      UpdateStatus.checking => ('⏳', s('update_checking'), null, null, false),
+      UpdateStatus.unknown => ('⚠', s('update_unknown'), s('update_unknown_hint'), null, false),
+      _ => ('⏳', s('update_checking'), null, null, false),
+    };
+
+    return _section(
+      title: s('update_section'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(mark,
+                  style: TextStyle(
+                      fontSize: bodyF,
+                      color: isPrimary ? GameColors.gold : Color(0x99FFFFFF))),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(statusText,
+                    style: TextStyle(
+                        fontSize: bodyF, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+          if (hint != null) ...[
+            SizedBox(height: 6),
+            Text(hint!,
+                style: TextStyle(
+                    fontSize: smallF, color: Color(0x80FFFFFF), height: 1.7)),
+          ],
+          if (actionLabel != null) ...[
+            SizedBox(height: 12),
+            if (isPrimary)
+              GameButton.red(
+                expand: true,
+                fontSize: bodyF,
+                onPressed: _updating ? null : _doUpdate,
+                // The badge the gear dot promised: a download mark on the button.
+                child: Text('$actionLabel  ⬇'),
+              )
+            else
+              GameButton.ghost(
+                expand: true,
+                fontSize: bodyF,
+                onPressed: () =>
+                    unawaited(UpdateService.instance.refresh(force: true)),
+                child: Text(actionLabel!),
+              ),
+          ],
+          SizedBox(height: 8),
+          GameButton.ghost(
+            expand: true,
+            fontSize: smallF,
+            onPressed: () => unawaited(UpdateService.instance.openStorePage()),
+            child: Text(s('update_bazaar_page')),
+          ),
+          if (info.installedVersion.isNotEmpty) ...[
+            SizedBox(height: 10),
+            Text(
+              sf('update_installed_version', [
+                info.installedVersion +
+                    (info.installedCode > 0
+                        ? ' (${faNum(info.installedCode)})'
+                        : ''),
+              ]),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: smallF, color: Color(0x66FFFFFF)),
+            ),
+          ],
+          ..._autoUpdateRows(info, bodyF, smallF),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _autoUpdateRows(UpdateInfo info, double bodyF, double smallF) {
+    // Only drawn once Bazaar has answered; unknown means the call was never
+    // made (or the device has no Bazaar client) and there is nothing to offer.
+    if (info.auto == AutoUpdateStatus.unknown) return const [];
+    final on = info.auto == AutoUpdateStatus.enabled;
+    final na = info.auto == AutoUpdateStatus.unsupported;
+    return [
+      SizedBox(height: 14),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(s('update_auto'),
+              style:
+                  TextStyle(fontSize: bodyF, fontWeight: FontWeight.bold)),
+          Text(
+            na ? s('update_auto_na') : (on ? s('update_auto_on') : s('update_auto_off')),
+            style: TextStyle(
+                fontSize: bodyF,
+                fontWeight: FontWeight.bold,
+                color: na
+                    ? Color(0x99FFFFFF)
+                    : (on ? GameColors.gold : Color(0xFFFF8A80))),
+          ),
+        ],
+      ),
+      if (!na) ...[
+        SizedBox(height: 4),
+        Text(s('update_auto_hint'),
+            style: TextStyle(
+                fontSize: smallF, color: Color(0x80FFFFFF), height: 1.7)),
+      ],
+      if (info.auto == AutoUpdateStatus.disabled) ...[
+        SizedBox(height: 10),
+        GameButton.ghost(
+          expand: true,
+          fontSize: bodyF,
+          onPressed: () =>
+              unawaited(UpdateService.instance.enableAutoUpdate()),
+          child: Text(s('update_auto_enable')),
+        ),
+      ],
+    ];
   }
 
   Widget _accountSection() {

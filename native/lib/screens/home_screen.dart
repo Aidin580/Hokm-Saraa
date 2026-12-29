@@ -7,6 +7,7 @@ import '../core/api_client.dart';
 import '../core/game_audio.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../core/update_service.dart';
 import '../game/hokm_ai.dart';
 import '../widgets/avatar_widget.dart';
 import '../widgets/dialogs.dart';
@@ -70,6 +71,10 @@ class _HomeScreenState extends State<HomeScreen>
     _me = widget.me;
     _unread = widget.unread;
     GameAudio.syncMusic();
+    // Bazaar update check (local binder call to the Bazaar app, nothing to do
+    // with our server, so it also runs in offline mode). Throttled inside the
+    // service; a red dot appears on the gear when a newer build is out.
+    unawaited(UpdateService.instance.refresh());
     if (widget.online) {
       _loadOnlineCount();
       _loadDaily(autoShow: true);
@@ -571,18 +576,23 @@ class _HomeScreenState extends State<HomeScreen>
       size: iconSize,
       child: Text('🔔', style: iconFont),
     );
-    final gearBtn = CircleIconButton(
-      onPressed: () => _open(SettingsScreen(
-        api: widget.api,
-        me: _me,
-        online: widget.online,
-        onMeChanged: (m) {
-          if (mounted) setState(() => _me = m);
-        },
-        onLoggedOut: _handleLoggedOut,
-      )),
-      size: iconSize,
-      child: Text('⚙️', style: iconFont),
+    final gearBtn = ValueListenableBuilder<UpdateInfo>(
+      valueListenable: UpdateService.instance.info,
+      builder: (context, upd, _) => CircleIconButton(
+        onPressed: () => _open(SettingsScreen(
+          api: widget.api,
+          me: _me,
+          online: widget.online,
+          onMeChanged: (m) {
+            if (mounted) setState(() => _me = m);
+          },
+          onLoggedOut: _handleLoggedOut,
+        )),
+        // A dot, not a number: the bell already owns the counter look.
+        ping: upd.hasUpdate,
+        size: iconSize,
+        child: Text('⚙️', style: iconFont),
+      ),
     );
     return Column(
       children: [
