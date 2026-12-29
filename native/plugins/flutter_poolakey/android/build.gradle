@@ -57,10 +57,6 @@ android {
             main.java.srcDirs += 'src/main/kotlin'
         }
     }
-        } else {
-            main.java.srcDirs = ['src/bazaar/kotlin']
-        }
-    }
 
     defaultConfig {
         minSdkVersion 16
