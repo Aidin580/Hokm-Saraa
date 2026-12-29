@@ -1,4 +1,4 @@
-package ir.cafebazaar.flutter_poolakey
+package ir.hokmsara.poolakey
 
 import android.app.Activity
 import androidx.annotation.NonNull
@@ -37,7 +37,7 @@ class FlutterPoolakeyPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activityBinding = binding
         channel =
-            MethodChannel(flutterPluginBinding.binaryMessenger, "ir.cafebazaar.flutter_poolakey")
+            MethodChannel(flutterPluginBinding.binaryMessenger, "hokm_saraa.poolakey")
         channel.setMethodCallHandler(this)
     }
 

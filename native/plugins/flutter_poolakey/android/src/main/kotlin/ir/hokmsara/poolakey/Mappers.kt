@@ -1,4 +1,4 @@
-package ir.cafebazaar.flutter_poolakey
+package ir.hokmsara.poolakey
 
 import ir.cafebazaar.poolakey.entity.PurchaseInfo
 import ir.cafebazaar.poolakey.entity.SkuDetails

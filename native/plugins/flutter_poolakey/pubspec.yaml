@@ -15,5 +15,5 @@ flutter:
   plugin:
     platforms:
       android:
-        package: ir.cafebazaar.flutter_poolakey
+        package: ir.hokmsara.poolakey
         pluginClass: FlutterPoolakeyPlugin

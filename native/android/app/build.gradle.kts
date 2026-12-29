@@ -88,13 +88,25 @@ android {
     }
 }
 
+android {
+    // The store-update implementation is per store: src/bazaar (BazaarUpdater
+    // SDK) or src/myket (none). Only the matching one is compiled in.
+    sourceSets {
+        getByName("main") {
+            java.srcDir(if (myketStore) "src/myket/kotlin" else "src/bazaar/kotlin")
+        }
+    }
+}
+
 dependencies {
-    // Cafe Bazaar in-app updater: com.github.cafebazaar:bazaarUpdater.
-    // A thin AIDL client for the installed Bazaar app (no network code of its
-    // own, no extra permissions), used by the "hokm_saraa/updater" channel in
-    // MainActivity. Its <queries> entry for com.farsitel.bazaar merges into our
-    // manifest on its own.
-    implementation("com.github.cafebazaar:bazaarUpdater:1.2.1")
+    // Cafe Bazaar in-app updater: com.github.cafebazaar:bazaarUpdater. A thin
+    // AIDL client for the installed Bazaar app (no network code of its own, no
+    // extra permissions), used by src/bazaar StoreUpdate. Its <queries> entry
+    // for com.farsitel.bazaar merges into the manifest. Bazaar builds only:
+    // the Myket APK must not carry it.
+    if (!myketStore) {
+        implementation("com.github.cafebazaar:bazaarUpdater:1.2.1")
+    }
 }
 
 flutter {
