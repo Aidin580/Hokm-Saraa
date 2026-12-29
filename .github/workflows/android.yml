@@ -288,7 +288,7 @@ jobs:
           HOKM_STORE: ${{ inputs.store }}
         run: |
           set -o pipefail
-          flutter pub get
+          flutter pub get 2>&1 | tee /tmp/pub-get.log
           # Splash video enabled (no-VPN entry on Vercel confirmed in v0.3.42).
           # BAZAAR_BILLING_KEY is the panel's RSA public key (in-app billing).
           # Unset -> empty -> BazaarPay.wired stays false and the store keeps the
@@ -299,7 +299,7 @@ jobs:
       - name: Report build errors
         if: failure()
         run: |
-          for f in /tmp/apk-build.log /tmp/aab-build.log; do
+          for f in /tmp/pub-get.log /tmp/apk-build.log /tmp/aab-build.log; do
             [ -f "$f" ] || continue
             grep -E "^e: |^w: |Error|FAILURE|What went wrong|Execution failed|Could not|Failed to|error:|Compilation error|Unresolved|> " "$f" 2>/dev/null | head -n 40 | while IFS= read -r line; do
               printf '::error::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
@@ -464,6 +464,7 @@ jobs:
             echo "--- smoke logcat (tail) ---"; tail -n 60 /tmp/smoke.log 2>/dev/null || true
             echo "--- all dart errors ---"; grep -n "Error:" /tmp/apk-build.log 2>/dev/null | head -120 || true
             echo "--- apk build tail ---"; tail -n 40 /tmp/apk-build.log 2>/dev/null || true
+            echo "--- pub get ---"; tail -n 60 /tmp/pub-get.log 2>/dev/null || true
           } > /tmp/diag.txt
           gh release create "diag-${{ github.run_id }}" --repo "${{ github.repository }}" --title "CI diagnostics run ${{ github.run_id }}" --notes-file /tmp/diag.txt || true
 
