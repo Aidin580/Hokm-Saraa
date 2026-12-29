@@ -68,6 +68,15 @@ android {
     }
 }
 
+dependencies {
+    // Cafe Bazaar in-app updater: com.github.cafebazaar:bazaarUpdater.
+    // A thin AIDL client for the installed Bazaar app (no network code of its
+    // own, no extra permissions), used by the "hokm_saraa/updater" channel in
+    // MainActivity. Its <queries> entry for com.farsitel.bazaar merges into our
+    // manifest on its own.
+    implementation("com.github.cafebazaar:bazaarUpdater:1.2.1")
+}
+
 flutter {
     source = "../.."
 }

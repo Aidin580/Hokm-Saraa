@@ -2,6 +2,10 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // Cafe Bazaar publishes its BazaarUpdater SDK (in-app update flow)
+        // on JitPack only. Last in the list: Gradle still resolves everything
+        // else from the usual mirrors before reaching out to jitpack.io.
+        maven { url = uri("https://jitpack.io") }
     }
 }
 
