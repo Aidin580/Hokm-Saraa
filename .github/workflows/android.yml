@@ -361,6 +361,28 @@ jobs:
               print("  GOOGLE", n, w)
           if b:
               print("::error::Bazaar-family reference found in the Myket APK")
+              import re
+              for n in sorted(b)[:8]:
+                  raw = z.read(n)
+                  for w in ['bazaar', 'farsitel', 'cafebazaar', 'poolakey']:
+                      for enc in ('ascii', 'utf-16-le'):
+                          pat = re.escape(w.encode(enc))
+                          txt = raw if enc == 'ascii' else raw
+                          ctx = set()
+                          for m in re.finditer(pat, txt, re.I):
+                              lo = max(0, m.start() - 60)
+                              hi = min(len(raw), m.end() + 60)
+                              chunk = raw[lo:hi]
+                              if enc == 'utf-16-le':
+                                  chunk = chunk.decode('utf-16-le', 'ignore')
+                              else:
+                                  chunk = chunk.decode('latin-1')
+                              chunk = re.sub(r'[^\x20-\x7e\u0600-\u06ff]+', ' | ', chunk)
+                              ctx.add(chunk.strip(' |'))
+                              if len(ctx) >= 3:
+                                  break
+                          for c in list(ctx)[:3]:
+                              print("  CTX", n, w, enc, "::", c[:160])
           PY
           cat /tmp/inspect.txt | tail -n 45 || true
           exit 0
