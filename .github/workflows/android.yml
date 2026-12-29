@@ -329,6 +329,42 @@ jobs:
             stat -c '%n %s bytes' "$APK"
           } | tee /tmp/inspect.txt
 
+      - name: Scan Myket APK for other-store references
+        if: ${{ inputs.store == 'myket' }}
+        run: |
+          set +e
+          APK=native/build/app/outputs/flutter-apk/app-release.apk
+          python3 - "$APK" >> /tmp/inspect.txt 2>&1 <<'PY'
+          import sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1])
+          bazaar = ['cafebazaar', 'farsitel', 'bazaar', 'poolakey']
+          google = ['com.android.vending', 'play.google']
+          def variants(w):
+              return [w.encode(), w.encode('utf-16-le')]
+          found = {}
+          for n in z.namelist():
+              d = z.read(n).lower()
+              for w in bazaar + google:
+                  for v in variants(w):
+                      if v.lower() in d:
+                          found.setdefault(n, set()).add(w)
+          print("== other-store scan (Myket APK) ==")
+          b = {n: sorted(set(w for w in ws if w in bazaar)) for n, ws in found.items()}
+          b = {n: w for n, w in b.items() if w}
+          g = {n: sorted(set(w for w in ws if w in google)) for n, ws in found.items()}
+          g = {n: w for n, w in g.items() if w}
+          print("Bazaar-family hits:", len(b))
+          for n, w in sorted(b.items())[:30]:
+              print("  BAZAAR", n, w)
+          print("Google-store hits (informational, SDK manifests):", len(g))
+          for n, w in sorted(g.items())[:15]:
+              print("  GOOGLE", n, w)
+          if b:
+              print("::error::Bazaar-family reference found in the Myket APK")
+PY
+          cat /tmp/inspect.txt | tail -n 45 || true
+          exit 0
+
       - name: Stop Gradle daemons (free RAM for emulator)
         run: |
           cd native/android && ./gradlew --stop || true
