@@ -10,13 +10,16 @@
 // the classpath, and the repositories (google, mavenCentral, JitPack) come from
 // native/android/build.gradle.kts.
 
-group 'ir.cafebazaar.flutter_poolakey'
-version '2.2.0+1.0.0'
-
+// Gradle allows nothing but comments (and buildscript/pluginManagement)
+// before the plugins {} block, so this comes first — upstream had a buildscript
+// block above it, which is exactly what is being dropped.
 plugins {
     id "com.android.library"
     id "kotlin-android"
 }
+
+group 'ir.cafebazaar.flutter_poolakey'
+version '2.2.0+1.0.0'
 
 android {
     namespace 'ir.cafebazaar.flutter_poolakey'
