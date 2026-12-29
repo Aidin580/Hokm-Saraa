@@ -12,6 +12,9 @@ if (hasReleaseKeystore) {
     keystoreProperties.load(FileInputStream(keystorePropsFile))
 }
 
+// Store of this build (CI sets HOKM_STORE from the `store` input; default Bazaar).
+val myketStore = System.getenv("HOKM_STORE") == "myket"
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -49,7 +52,6 @@ android {
         // the Myket build (HOKM_STORE=myket, set by CI from the `store` input)
         // points them at Myket; the Bazaar build gets inert values, so its
         // manifest never names another market.
-        val myketStore = System.getenv("HOKM_STORE") == "myket"
         manifestPlaceholders.putAll(
             mapOf(
                 "marketApplicationId" to (if (myketStore) "ir.mservices.market" else "none.invalid.market"),
@@ -72,11 +74,6 @@ android {
 
     buildTypes {
         release {
-            // R8 refuses to merge the two billing SDKs (Bazaar's poolakey and
-            // Myket's both ship com.android.vending.billing.IInAppBillingService).
-            // Shrinking is off for release; the APK is larger but unobfuscated.
-            isMinifyEnabled = false
-            isShrinkResources = false
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
             } else {
@@ -99,9 +96,16 @@ flutter {
     source = "../.."
 }
 
-// Cafe Bazaar's poolakey and Myket's billing SDK both bundle the same Google
-// billing AIDL (com.android.vending.billing.IInAppBillingService). The copies
-// describe the same interface, and the store app answers whichever binder we
-// bind, so the duplicate-class check is relaxed for these two libraries only.
-tasks.matching { it.name == "checkReleaseDuplicateClasses" || it.name == "checkDebugDuplicateClasses" }
-    .configureEach { enabled = false }
+// Each store build ships only its own billing SDK. Cafe Bazaar's poolakey and
+// Myket's billing both bundle the same Google billing AIDL
+// (com.android.vending.billing.IInAppBillingService), which dex merging rejects,
+// and a store build should not carry the other market's SDK at all. Excluded
+// from this module's runtime classpaths only (the plugins still compile).
+val otherBillingSdk = if (myketStore) {
+    Pair("com.github.cafebazaar.Poolakey", "poolakey")
+} else {
+    Pair("ir.myket", "billing")
+}
+configurations.matching { it.name.endsWith("RuntimeClasspath") }.configureEach {
+    exclude(group = otherBillingSdk.first, module = otherBillingSdk.second)
+}
