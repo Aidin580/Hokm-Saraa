@@ -78,6 +78,7 @@ android {
             // the newer kotlin-stdlib carry, so release is not minified. The APK is
             // larger and unobfuscated; revisit when AGP is upgraded.
             isMinifyEnabled = false
+            isShrinkResources = false
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
             } else {
