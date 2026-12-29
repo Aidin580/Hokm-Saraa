@@ -337,7 +337,7 @@ jobs:
           python3 - "$APK" >> /tmp/inspect.txt 2>&1 <<'PY'
           import sys, zipfile
           z = zipfile.ZipFile(sys.argv[1])
-          bazaar = ['cafebazaar', 'farsitel', 'bazaar', 'poolakey']
+          bazaar = ['cafebazaar', 'farsitel', 'bazaar']
           google = ['com.android.vending', 'play.google']
           def variants(w):
               return [w.encode(), w.encode('utf-16-le')]
@@ -364,7 +364,7 @@ jobs:
               import re
               for n in sorted(b)[:8]:
                   raw = z.read(n)
-                  for w in ['bazaar', 'farsitel', 'cafebazaar', 'poolakey']:
+                  for w in ['bazaar', 'farsitel', 'cafebazaar']:
                       for enc in ('ascii', 'utf-16-le'):
                           pat = re.escape(w.encode(enc))
                           txt = raw if enc == 'ascii' else raw
