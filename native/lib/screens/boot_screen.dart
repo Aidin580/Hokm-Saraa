@@ -10,6 +10,7 @@ import '../core/error_store.dart';
 import '../core/game_audio.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../core/store_config.dart';
 import '../widgets/game_background.dart';
 import '../widgets/ui_kit.dart';
 import 'home_screen.dart';
@@ -606,20 +607,25 @@ class _BootScreenState extends State<BootScreen> {
         title: s('updateTitle'),
         body: s('updateBody'),
         actions: [
-          GameButton.gold(
-            expand: true,
-            onPressed: urls['cafebazaar'] == null
-                ? null
-                : () => openExternalUrl(urls['cafebazaar']!),
-            child: Text(s('update_bazaar')),
-          ),
-          GameButton.green(
-            expand: true,
-            onPressed: urls['myket'] == null
-                ? null
-                : () => openExternalUrl(urls['myket']!),
-            child: Text(s('update_myket')),
-          ),
+          // One store per build: Myket rejects an app that points its users at
+          // another marketplace (and vice versa), so the forced-update panel only
+          // ever offers the store this flavor was published to.
+          if (StoreConfig.isBazaar)
+            GameButton.gold(
+              expand: true,
+              onPressed: urls['cafebazaar'] == null
+                  ? null
+                  : () => openExternalUrl(urls['cafebazaar']!),
+              child: Text(s('update_bazaar')),
+            ),
+          if (StoreConfig.isMyket)
+            GameButton.gold(
+              expand: true,
+              onPressed: urls['myket'] == null
+                  ? null
+                  : () => openExternalUrl(urls['myket']!),
+              child: Text(s('update_myket')),
+            ),
           GameButton.ghost(
             expand: true,
             onPressed: canOffline

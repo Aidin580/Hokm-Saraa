@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_poolakey/flutter_poolakey.dart';
 
 import 'api_client.dart';
+import 'store_config.dart';
 
 /// Outcome of a Bazaar purchase attempt, already reduced to what the store UI
 /// needs to say.
@@ -41,8 +42,14 @@ class BazaarPay {
   static const String billingKey =
       String.fromEnvironment('BAZAAR_BILLING_KEY');
 
+  // Store flavor matters: Myket rule 13 wants its own billing for virtual
+  // goods, so a `STORE=myket` build must never reach for the Bazaar gateway
+  // even if the billing secret happens to be set.
   static bool get wired =>
-      !kIsWeb && Platform.isAndroid && billingKey.isNotEmpty;
+      !kIsWeb &&
+      Platform.isAndroid &&
+      StoreConfig.isBazaar &&
+      billingKey.isNotEmpty;
 
   static bool _connected = false;
 

@@ -7,6 +7,7 @@ import '../core/game_audio.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../core/update_service.dart';
+import '../core/store_config.dart';
 import '../widgets/game_background.dart';
 import '../widgets/ui_kit.dart';
 import 'onboarding_screen.dart';
@@ -418,14 +419,46 @@ class _SettingsScreenState extends State<SettingsScreen>
 
   /// In-app update block (BazaarUpdater): state line, the action button the
   /// gear badge points to, and the daily auto-update switch.
+  String _installedLine(UpdateInfo info) => sf('update_installed_version', [
+        info.installedVersion +
+            (info.installedCode > 0 ? ' (${faNum(info.installedCode)})' : ''),
+      ]);
+
   Widget _updateSection(UpdateInfo info) {
-    if (info.status == UpdateStatus.unsupported) {
-      // iOS/web builds: nothing to offer, do not render an empty panel.
-      return const SizedBox.shrink();
-    }
     final sheetW = MediaQuery.sizeOf(context).width;
     final bodyF = (sheetW * 0.036).clamp(12.0, 14.0);
     final smallF = (sheetW * 0.031).clamp(10.5, 12.0);
+
+    if (info.status == UpdateStatus.unsupported) {
+      // Myket/iOS/web builds: BazaarUpdater means nothing here, but the player
+      // still deserves a way to the store page — of *this* build's store, which
+      // is exactly what Myket's rules require (no other marketplace, no direct
+      // APK download links inside the app).
+      return _section(
+        title: s('update_section'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(s('update_store_only'),
+                style: TextStyle(
+                    fontSize: smallF, color: Color(0x80FFFFFF), height: 1.7)),
+            SizedBox(height: 12),
+            GameButton.ghost(
+              expand: true,
+              fontSize: bodyF,
+              onPressed: () => unawaited(UpdateService.instance.openStorePage()),
+              child: Text(sf('update_store_page', [s(StoreConfig.nameKey)])),
+            ),
+            if (info.installedVersion.isNotEmpty) ...[
+              SizedBox(height: 10),
+              Text(_installedLine(info),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: smallF, color: Color(0x66FFFFFF))),
+            ],
+          ],
+        ),
+      );
+    }
 
     final (mark, statusText, hint, actionLabel, isPrimary) = switch (info.status) {
       UpdateStatus.latest => ('✓', s('update_latest'), null, s('update_recheck'), false),
@@ -491,20 +524,13 @@ class _SettingsScreenState extends State<SettingsScreen>
             expand: true,
             fontSize: smallF,
             onPressed: () => unawaited(UpdateService.instance.openStorePage()),
-            child: Text(s('update_bazaar_page')),
+            child: Text(sf('update_store_page', [s(StoreConfig.nameKey)])),
           ),
           if (info.installedVersion.isNotEmpty) ...[
             SizedBox(height: 10),
-            Text(
-              sf('update_installed_version', [
-                info.installedVersion +
-                    (info.installedCode > 0
-                        ? ' (${faNum(info.installedCode)})'
-                        : ''),
-              ]),
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: smallF, color: Color(0x66FFFFFF)),
-            ),
+            Text(_installedLine(info),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: smallF, color: Color(0x66FFFFFF))),
           ],
           ..._autoUpdateRows(info, bodyF, smallF),
         ],

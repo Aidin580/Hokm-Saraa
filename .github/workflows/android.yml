@@ -35,6 +35,14 @@ on:
         options:
           - capacitor
           - native
+      store:
+        description: "Marketplace this build is for: myket hides the Cafe Bazaar updater and points store links at Myket"
+        required: true
+        default: "bazaar"
+        type: choice
+        options:
+          - bazaar
+          - myket
 
 permissions:
   contents: write
@@ -283,8 +291,8 @@ jobs:
           # BAZAAR_BILLING_KEY is the panel's RSA public key (in-app billing).
           # Unset -> empty -> BazaarPay.wired stays false and the store keeps the
           # coin-only path, so builds before the panel is configured are unchanged.
-          flutter build apk --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=WS_URL=${{ inputs.ws_url }} --dart-define=BAZAAR_BILLING_KEY=${{ secrets.BAZAAR_BILLING_KEY }} 2>&1 | tee /tmp/apk-build.log
-          flutter build appbundle --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=WS_URL=${{ inputs.ws_url }} --dart-define=BAZAAR_BILLING_KEY=${{ secrets.BAZAAR_BILLING_KEY }} 2>&1 | tee /tmp/aab-build.log
+          flutter build apk --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=WS_URL=${{ inputs.ws_url }} --dart-define=BAZAAR_BILLING_KEY=${{ secrets.BAZAAR_BILLING_KEY }} --dart-define=STORE=${{ inputs.store }} 2>&1 | tee /tmp/apk-build.log
+          flutter build appbundle --release --dart-define=API_URL=${{ inputs.api_url }} --dart-define=WS_URL=${{ inputs.ws_url }} --dart-define=BAZAAR_BILLING_KEY=${{ secrets.BAZAAR_BILLING_KEY }} --dart-define=STORE=${{ inputs.store }} 2>&1 | tee /tmp/aab-build.log
 
       - name: Report build errors
         if: failure()
@@ -424,12 +432,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
-          ASSET="hokm-saraa-${{ inputs.version_name }}-${{ inputs.version_code }}${{ env.SIGNED_RELEASE == 'true' && '-signed' || '-unsigned' }}.apk"
-          AAB="hokm-saraa-${{ inputs.version_name }}-${{ inputs.version_code }}${{ env.SIGNED_RELEASE == 'true' && '-signed' || '-unsigned' }}.aab"
+          SFX="${{ inputs.store == 'myket' && '-myket' || '' }}"
+          ASSET="hokm-saraa-${{ inputs.version_name }}-${{ inputs.version_code }}${SFX}${{ env.SIGNED_RELEASE == 'true' && '-signed' || '-unsigned' }}.apk"
+          AAB="hokm-saraa-${{ inputs.version_name }}-${{ inputs.version_code }}${SFX}${{ env.SIGNED_RELEASE == 'true' && '-signed' || '-unsigned' }}.aab"
           cp native/build/app/outputs/flutter-apk/app-release.apk "$ASSET"
           cp native/build/app/outputs/bundle/release/app-release.aab "$AAB"
-          TAG="vc${{ inputs.version_code }}"
-          gh release create "$TAG" "$ASSET" "$AAB" --target "$GITHUB_SHA" --title "Hokm Saraa vc${{ inputs.version_code }}" --notes "Signed release (version ${{ inputs.version_name }}+${{ inputs.version_code }}): APK installs directly; AAB is for store upload (e.g. Cafe Bazaar)." || gh release upload "$TAG" "$ASSET" "$AAB" --clobber
+          TAG="vc${{ inputs.version_code }}${SFX}"
+          gh release create "$TAG" "$ASSET" "$AAB" --target "$GITHUB_SHA" --title "Hokm Saraa vc${{ inputs.version_code }}${SFX}" --notes "Signed release (version ${{ inputs.version_name }}+${{ inputs.version_code }}), store flavor: ${{ inputs.store }}. APK installs directly; AAB is for store upload." || gh release upload "$TAG" "$ASSET" "$AAB" --clobber
 
       # Diagnostics channel: publish log tails as a release body
       # (readable via the GitHub API even when run logs are not).

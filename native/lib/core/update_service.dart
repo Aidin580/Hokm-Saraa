@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'api_client.dart';
+import 'store_config.dart';
 
 /// Which update situation the device reports, mirroring the four answers of
 /// Bazaar's `getNewVersionState` plus the states this app needs around them.
@@ -87,8 +88,8 @@ class UpdateService {
   static const MethodChannel _updater = MethodChannel('hokm_saraa/updater');
   static const MethodChannel _url = MethodChannel('hokm_saraa/url');
 
-  /// Bazaar's web page — the fallback when the client app is not on the device.
-  static const String bazaarWebUrl = 'https://cafebazaar.ir/app/?id=ir.hokmsara.game';
+  /// The store page of the game — the fallback when the store client app
+  /// cannot be reached. Flavor-aware: a Myket build never links to Bazaar.
 
   static const Duration _timeout = Duration(seconds: 8);
 
@@ -134,6 +135,12 @@ class UpdateService {
   /// Reads the installed version, then asks Bazaar for the update state.
   /// [force] skips the cooldown (the "check again" button).
   Future<void> refresh({bool force = false}) async {
+    // BazaarUpdater is a Café Bazaar product; on a Myket build the panel
+    // shrinks to a plain store-page link instead (see StoreConfig).
+    if (!StoreConfig.isBazaar) {
+      info.value = info.value.copyWith(status: UpdateStatus.unsupported);
+      return;
+    }
     if (!_isAndroid) {
       info.value = info.value.copyWith(status: UpdateStatus.unsupported);
       return;
@@ -208,13 +215,16 @@ class UpdateService {
     return openStorePage();
   }
 
-  /// Opens the game's Bazaar page — the fallback that always works, because
-  /// the native side answers it with a plain ACTION_VIEW (Bazaar app when
-  /// installed, browser when not).
+  /// The game's store page for this build's flavor.
+  static String get storePageUrl => StoreConfig.pageUrl;
+
+  /// Opens the game's store page — the fallback that always works, because the
+  /// native side answers it with a plain ACTION_VIEW (store app when installed,
+  /// browser when not).
   Future<bool> openStorePage() async {
     try {
       final opened =
-          await _url.invokeMethod<bool>('open', bazaarWebUrl).timeout(_timeout);
+          await _url.invokeMethod<bool>('open', storePageUrl).timeout(_timeout);
       return opened == true;
     } catch (_) {
       return false;
