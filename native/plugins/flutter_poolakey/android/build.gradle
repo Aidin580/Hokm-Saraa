@@ -50,7 +50,6 @@ android {
         if (myketStore) {
             main {
                 java.srcDirs = ['src/myket/kotlin']
-                kotlin.srcDirs = ['src/myket/kotlin']
                 manifest.srcFile 'src/myket/AndroidManifest.xml'
             }
         } else {
@@ -71,6 +70,14 @@ android {
         release {
             buildConfigField "String", "POOLAKEY_VERSION", '"2.2.0"'
         }
+    }
+}
+
+// The Kotlin plugin adds src/main/kotlin itself after this script runs, so the
+// Myket override has to be applied after evaluation.
+if (myketStore) {
+    afterEvaluate {
+        kotlin.sourceSets.getByName("main").kotlin.setSrcDirs(["src/myket/kotlin"])
     }
 }
 

@@ -98,6 +98,13 @@ android {
     }
 }
 
+afterEvaluate {
+    // Kotlin sources of the store-specific StoreUpdate (see src/bazaar, src/myket).
+    kotlin.sourceSets.getByName("main").kotlin.srcDir(
+        if (myketStore) "src/myket/kotlin" else "src/bazaar/kotlin"
+    )
+}
+
 dependencies {
     // Cafe Bazaar in-app updater: com.github.cafebazaar:bazaarUpdater. A thin
     // AIDL client for the installed Bazaar app (no network code of its own, no
