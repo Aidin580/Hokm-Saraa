@@ -44,13 +44,15 @@ android {
     }
 
     sourceSets {
+        // Kotlin always compiles src/main/kotlin, so the Bazaar sources live in
+        // src/bazaar/kotlin and are selected per store instead.
         if (myketStore) {
             main {
                 java.srcDirs = ['src/myket/kotlin']
                 manifest.srcFile 'src/myket/AndroidManifest.xml'
             }
         } else {
-            main.java.srcDirs += 'src/main/kotlin'
+            main.java.srcDirs = ['src/bazaar/kotlin']
         }
     }
 
