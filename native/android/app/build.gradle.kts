@@ -72,6 +72,11 @@ android {
 
     buildTypes {
         release {
+            // R8 refuses to merge the two billing SDKs (Bazaar's poolakey and
+            // Myket's both ship com.android.vending.billing.IInAppBillingService).
+            // Shrinking is off for release; the APK is larger but unobfuscated.
+            isMinifyEnabled = false
+            isShrinkResources = false
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
             } else {
