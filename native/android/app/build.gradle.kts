@@ -74,6 +74,10 @@ android {
 
     buildTypes {
         release {
+            // R8 (AGP 8.3) cannot read the Kotlin 2.2 metadata that myket_iap and
+            // the newer kotlin-stdlib carry, so release is not minified. The APK is
+            // larger and unobfuscated; revisit when AGP is upgraded.
+            isMinifyEnabled = false
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
             } else {
