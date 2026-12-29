@@ -14,8 +14,10 @@ import 'package:flutter/foundation.dart';
 class StoreConfig {
   static const String raw = String.fromEnvironment('STORE', defaultValue: 'bazaar');
 
-  static bool get isBazaar => raw != 'myket';
-  static bool get isMyket => !isBazaar;
+  // const, so the Bazaar-only strings in strings.dart are compiled out of a
+  // Myket build entirely (not just hidden).
+  static const bool isBazaar = raw != 'myket';
+  static const bool isMyket = !isBazaar;
 
   /// i18n key of the store's display name.
   static String get nameKey => isBazaar ? 'store_name_bazaar' : 'store_name_myket';

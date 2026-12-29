@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'store_config.dart';
 
 /// App language state (fa/en). Persisted locally under `hs_lang`
 /// and synced from the server profile (`Me.lang`) on login.
@@ -293,7 +294,7 @@ const _fa = <String, String>{
   'deleteAccountWarn':
       'حساب تو و همهٔ سکه‌ها و آیتم‌هایت برای همیشه حذف می‌شود و قابل برگشت نیست.',
   'paymentsOff': 'پرداخت واقعی هنوز فعال نشده است',
-  'paymentsLive': 'خرید با پرداخت درون‌برنامه‌ای کافه بازار — امن و درون بازی',
+  if (StoreConfig.isBazaar) 'paymentsLive': 'خرید با پرداخت درون‌برنامه‌ای کافه بازار — امن و درون بازی',
   'paymentsLiveMyket': 'خرید با پرداخت درون‌برنامه‌ای مایکت — امن و درون بازی',
   'pay_success': '🎉 سکه‌ها اضافه شد',
   'pay_canceled': 'پرداخت لغو شد',
@@ -370,19 +371,19 @@ const _fa = <String, String>{
   'unequip': 'برداشتن',
   'updateBody': 'برای بازی آنلاین باید نسخه جدید حکم سرا را نصب کنید.',
   'updateTitle': 'به‌روزرسانی لازم است',
-  'update_bazaar': 'به‌روزرسانی — کافه بازار',
+  if (StoreConfig.isBazaar) 'update_bazaar': 'به‌روزرسانی — کافه بازار',
   'update_myket': 'به‌روزرسانی — مایکت',
   // In-app updater (Cafe Bazaar BazaarUpdater) — settings section.
   'update_section': 'به‌روزرسانی بازی',
   'update_latest': 'آخرین نسخه را داری ✓',
-  'update_available': 'نسخهٔ جدید در کافه بازار آمادهٔ دانلود است.',
+  if (StoreConfig.isBazaar) 'update_available': 'نسخهٔ جدید در کافه بازار آمادهٔ دانلود است.',
   'update_downloaded': 'نسخهٔ جدید دانلود شده؛ فقط نصبش باقی مانده.',
   'update_downloaded_hint':
       'بعضی گوشی‌ها (شیائومی) نصب خودکار را جلو می‌گیرند. این دکمه همان فایل دانلودشده را نصب می‌کند.',
-  'update_unknown': 'کافه بازار روی این دستگاه پاسخ نمی‌دهد.',
-  'update_unknown_hint':
+  if (StoreConfig.isBazaar) 'update_unknown': 'کافه بازار روی این دستگاه پاسخ نمی‌دهد.',
+  if (StoreConfig.isBazaar) 'update_unknown_hint':
       'اگر بازی را مستقیم از فایل نصب کرده‌ای، این طبیعی است — از لینک بازار به‌روزرسانی کن.',
-  'update_unsupported': 'به‌روزرسانی درون‌برنامه‌ای فقط در نسخهٔ اندرویدی بازار فعال است.',
+  if (StoreConfig.isBazaar) 'update_unsupported': 'به‌روزرسانی درون‌برنامه‌ای فقط در نسخهٔ اندرویدی بازار فعال است.',
   'update_now': 'به‌روزرسانی',
   'update_install': 'نصب نسخهٔ دانلودشده',
   'update_recheck': 'دوباره بررسی کن',
@@ -390,15 +391,15 @@ const _fa = <String, String>{
   'update_store_page': 'صفحهٔ بازی در {0}',
   'update_store_only':
       'به‌روزرسانی از فروشگاه همین نسخه انجام می‌شود؛ بازی لینک دانلود مستقیم فایل ندارد.',
-  'store_name_bazaar': 'کافه بازار',
+  if (StoreConfig.isBazaar) 'store_name_bazaar': 'کافه بازار',
   'store_name_myket': 'مایکت',
   'update_installed_version': 'نسخهٔ نصب‌شده: {0}',
   'update_auto': 'به‌روزرسانی خودکار',
   'update_auto_on': 'روشن ✓',
   'update_auto_off': 'خاموش',
-  'update_auto_na': 'نسخهٔ بازارت قدیمی است',
-  'update_auto_hint': 'بازار هر روز نسخهٔ جدید را خودش دانلود و نصب می‌کند.',
-  'update_auto_enable': 'فعال‌سازی در بازار',
+  if (StoreConfig.isBazaar) 'update_auto_na': 'نسخهٔ بازارت قدیمی است',
+  if (StoreConfig.isBazaar) 'update_auto_hint': 'بازار هر روز نسخهٔ جدید را خودش دانلود و نصب می‌کند.',
+  if (StoreConfig.isBazaar) 'update_auto_enable': 'فعال‌سازی در بازار',
   'us': 'ما',
   'usable_mark': '✓ قابل استفاده',
   'name_min3': 'حداقل ۳ حرف وارد کنید',
@@ -668,7 +669,7 @@ const _en = <String, String>{
   'deleteAccountWarn':
       'Your account and all your coins and items will be permanently deleted. This cannot be undone.',
   'paymentsOff': 'Real-money purchases are not active yet',
-  'paymentsLive': 'Paid through Café Bazaar in-app billing — safe, inside the game',
+  if (StoreConfig.isBazaar) 'paymentsLive': 'Paid through Café Bazaar in-app billing — safe, inside the game',
   'paymentsLiveMyket': 'Paid through Myket in-app billing — safe, inside the game',
   'pay_success': '🎉 Coins added',
   'pay_canceled': 'Payment canceled',
@@ -746,19 +747,19 @@ const _en = <String, String>{
   'unequip': 'Unequip',
   'updateBody': 'A newer version of Hokm Sara is required to play online.',
   'updateTitle': 'Update required',
-  'update_bazaar': 'Update — Café Bazaar',
+  if (StoreConfig.isBazaar) 'update_bazaar': 'Update — Café Bazaar',
   'update_myket': 'Update — Myket',
   // In-app updater (Cafe Bazaar BazaarUpdater) — settings section.
   'update_section': 'Game updates',
   'update_latest': 'You have the latest version ✓',
-  'update_available': 'A new version is ready to download on Café Bazaar.',
+  if (StoreConfig.isBazaar) 'update_available': 'A new version is ready to download on Café Bazaar.',
   'update_downloaded': 'The new version is downloaded — only the install is left.',
-  'update_downloaded_hint':
+  if (StoreConfig.isBazaar) 'update_downloaded_hint':
       'Some phones (Xiaomi) block the silent install. This button installs the file Bazaar already downloaded.',
-  'update_unknown': 'Café Bazaar is not answering on this device.',
-  'update_unknown_hint':
+  if (StoreConfig.isBazaar) 'update_unknown': 'Café Bazaar is not answering on this device.',
+  if (StoreConfig.isBazaar) 'update_unknown_hint':
       'Normal if you installed the game from the file directly — update through the Bazaar page instead.',
-  'update_unsupported':
+  if (StoreConfig.isBazaar) 'update_unsupported':
       'In-app updates are only available in the Android build from Café Bazaar.',
   'update_now': 'Update',
   'update_install': 'Install downloaded update',
@@ -767,15 +768,15 @@ const _en = <String, String>{
   'update_store_page': 'Open the game page on {0}',
   'update_store_only':
       "Updates come from this build's own store; the game never downloads an APK file directly.",
-  'store_name_bazaar': 'Café Bazaar',
+  if (StoreConfig.isBazaar) 'store_name_bazaar': 'Café Bazaar',
   'store_name_myket': 'Myket',
   'update_installed_version': 'Installed version: {0}',
   'update_auto': 'Automatic updates',
   'update_auto_on': 'On ✓',
   'update_auto_off': 'Off',
-  'update_auto_na': 'Your Bazaar app is too old',
-  'update_auto_hint': 'Bazaar then downloads and installs new versions by itself, daily.',
-  'update_auto_enable': 'Turn on in Bazaar',
+  if (StoreConfig.isBazaar) 'update_auto_na': 'Your Bazaar app is too old',
+  if (StoreConfig.isBazaar) 'update_auto_hint': 'Bazaar then downloads and installs new versions by itself, daily.',
+  if (StoreConfig.isBazaar) 'update_auto_enable': 'Turn on in Bazaar',
   'us': 'Us',
   'usable_mark': '✓ Available',
   'name_min3': 'Enter at least 3 characters',
