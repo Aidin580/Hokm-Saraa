@@ -14,6 +14,7 @@ import '../widgets/game_background.dart';
 import '../widgets/game_cards.dart';
 import '../widgets/ui_kit.dart';
 import '../core/strings.dart';
+import '../core/store_config.dart';
 
 /// Store (web Store.tsx): bazaar heading + balance, items/packs/bundles
 /// tabs, type chips, item cards with rarity pills, preview modal.
@@ -415,7 +416,7 @@ class _StoreScreenState extends State<StoreScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('HOKM SARAA · BAZAAR',
+                Text(StoreConfig.isBazaar ? 'HOKM SARAA · BAZAAR' : 'HOKM SARAA',
                     style: TextStyle(
                         fontSize: eyeF,
                         letterSpacing: 1.8,
