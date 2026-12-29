@@ -44,13 +44,19 @@ android {
     }
 
     sourceSets {
-        // Kotlin always compiles src/main/kotlin, so the Bazaar sources live in
-        // src/bazaar/kotlin and are selected per store instead.
+        // flutter pub get requires the plugin's main class under src/main/kotlin,
+        // so the Bazaar sources stay there. The Myket build replaces the Kotlin
+        // source dir with its stub (src/myket) so Bazaar code is never compiled.
         if (myketStore) {
             main {
                 java.srcDirs = ['src/myket/kotlin']
+                kotlin.srcDirs = ['src/myket/kotlin']
                 manifest.srcFile 'src/myket/AndroidManifest.xml'
             }
+        } else {
+            main.java.srcDirs += 'src/main/kotlin'
+        }
+    }
         } else {
             main.java.srcDirs = ['src/bazaar/kotlin']
         }
