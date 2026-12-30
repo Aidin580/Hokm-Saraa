@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/api_client.dart';
 import '../core/game_audio.dart';
 import '../core/models.dart';
+import '../core/myket_billing.dart';
 import '../core/shop_catalog.dart';
 import '../core/theme.dart';
 import '../widgets/avatar_widget.dart';
@@ -158,14 +159,23 @@ class _StoreScreenState extends State<StoreScreen> {
   }
 
   Future<void> _purchase(String productId) async {
-    try {
-      await widget.api
-          .postJson('/api/store', {'action': 'purchase', 'productId': productId});
+    final consumable = productId.startsWith('pack_');
+    final errCode = await MyketBilling.purchaseAndVerify(
+      api: widget.api,
+      sku: productId,
+      consumable: consumable,
+      userId: _me.id,
+    );
+    if (errCode == null) {
+      GameAudio.coin();
       await Future.wait([_refreshMe(), _load()]);
-    } on ApiException catch (e) {
-      if (mounted) toastErr(errorFa(e.code));
-    } catch (_) {
-      if (mounted) toastErr(errorFa('network'));
+      if (mounted) toastOk(s('purchased'));
+      return;
+    }
+    if (errCode == 'purchase_cancelled') return;
+    if (mounted) {
+      GameAudio.error();
+      toastErr(errorFa(errCode));
     }
   }
 

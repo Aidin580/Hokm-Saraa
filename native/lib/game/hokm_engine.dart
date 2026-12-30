@@ -58,7 +58,7 @@ typedef Rng = int Function(int n);
 final _secure = Random.secure();
 int _secureInt(int n) => n <= 1 ? 0 : _secure.nextInt(n);
 
-int targetFor(int len) => (len / 2).ceil();
+int targetFor(int len) => len;
 
 List<Card> newDeck() => [
       for (final s in suits)

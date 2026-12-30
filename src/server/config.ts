@@ -15,7 +15,8 @@ export const DEFAULT_CONFIG = {
   },
   startingCoins: 1000,
   entryFee: { "3": 100, "5": 200, "7": 300 } as Record<string, number>,
-  offlineFee: 75,
+  winReward: { "3": 150, "5": 350, "7": 550 } as Record<string, number>,
+  offlineFee: 0,
   xpWin: { "3": 50, "5": 90, "7": 130 } as Record<string, number>,
   matchmakingWaitSec: 5,
   botLevel: "medium",
@@ -24,7 +25,7 @@ export const DEFAULT_CONFIG = {
   adReward: 150,
   adMode: "sandbox" as "sandbox" | "server_callback", // Tapsell offers no S2S/callback (support confirmed): sandbox is the production mode
   adMinSeconds: 12,
-  paymentsEnabled: false,
+  paymentsEnabled: true,
   daily: [
     { coins: 100 },
     { coins: 150 },

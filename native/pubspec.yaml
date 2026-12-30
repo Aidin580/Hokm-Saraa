@@ -25,6 +25,7 @@ dependencies:
   # product and do not recognise these key/zones (verified on
   # device with vc64: no fill at all).
   tapsell_plus: ^2.3.2
+  myket_iap: ^2.0.1
 
 dev_dependencies:
   flutter_test:

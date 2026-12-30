@@ -338,12 +338,23 @@ export function OnlineSetup() {
   const { t, n, date } = useI18n();
   const { me, cfg, go, err, refresh } = useApp();
   const toast = useToast();
-  const [len, setLen] = useState<3 | 5 | 7>(3);
+  const [idx, setIdx] = useState(0);
   const [busy, setBusy] = useState(false);
 
   if (!me || !cfg) return null;
 
+  const leagues = [
+    { len: 3 as const, nameKey: "league_3", img: "/art/league_ghahvechi.webp", defFee: 100, defReward: 150, defXp: 50 },
+    { len: 5 as const, nameKey: "league_5", img: "/art/league_louti.webp", defFee: 200, defReward: 350, defXp: 90 },
+    { len: 7 as const, nameKey: "league_7", img: "/art/league_pahlevoon.webp", defFee: 300, defReward: 550, defXp: 130 },
+  ];
+
+  const lg = leagues[idx];
+  const fee = cfg.entryFee[String(lg.len)] ?? lg.defFee;
+  const reward = cfg.winReward?.[String(lg.len)] ?? lg.defReward;
+  const xp = cfg.xpWin?.[String(lg.len)] ?? lg.defXp;
   const restricted = me.onlineBanUntil || me.restrictedUntil;
+  const can = me.coins >= fee && !restricted;
 
   async function join(action: "quick" | "create", length: 3 | 5 | 7) {
     setBusy(true);
@@ -360,42 +371,100 @@ export function OnlineSetup() {
     setBusy(false);
   }
 
+  function step(delta: number) {
+    const next = Math.max(0, Math.min(leagues.length - 1, idx + delta));
+    if (next !== idx) {
+      sfx.tap();
+      setIdx(next);
+    }
+  }
+
   return (
     <Screen title={t("onlineTables")} onBack={() => go({ name: "home" })} right={<div className="chip flex items-center gap-1 font-bold text-[var(--gold)]"><Coin />{n(me.coins)}</div>}>
       {restricted && <div className="mb-3 rounded-xl bg-[#5b1d1d] px-3 py-2 text-sm">⛔ {t("restricted", { d: date(restricted) })}</div>}
 
-      <div className="space-y-3">
-        {([3, 5, 7] as const).map((l) => {
-          const fee = cfg.entryFee[String(l)];
-          const can = me.coins >= fee && !restricted;
+      {/* Floating coffeehouse league card carousel */}
+      <div className="relative flex items-center justify-center py-2">
+        {idx > 0 && (
+          <button
+            type="button"
+            aria-label="Previous league"
+            onClick={() => step(-1)}
+            className="absolute start-0 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-[var(--gold)]/60 bg-[#21120a]/80 text-xl font-bold text-[var(--gold)] shadow-lg"
+          >
+            ‹
+          </button>
+        )}
 
-          return (
-            <div key={l} className={`panel anim-up p-4 ${len === l ? "ring-2 ring-[var(--gold)]" : ""}`} onClick={() => setLen(l)}>
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="text-xl font-black">{t("hands", { n: l })}</div>
-                  <div className="text-xs text-white/60">{t("toWin", { n: Math.ceil(l / 2) })}</div>
-                </div>
-                <div className="text-end">
-                  <div className="flex items-center justify-end gap-1 text-sm">{t("entryFee")}: <b className="text-[var(--gold)]">{n(fee)}</b><Coin /></div>
-                  <div className="text-xs text-[#7be0a8]">{t("prize", { n: fee * 2 })}</div>
-                </div>
-              </div>
-
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <button disabled={!can || busy} className="btn btn-gold text-sm" onClick={(e) => { e.stopPropagation(); join("quick", l); }}>
-                  {can ? `⚡ ${t("quickMatch")}` : t("insufficient")}
-                </button>
-                <button disabled={!can || busy} className="btn btn-ghost text-sm" onClick={(e) => { e.stopPropagation(); join("create", l); }}>
-                  👥 {t("createLobby")}
-                </button>
-              </div>
+        <div className="relative w-[248px] max-w-[74vw] aspect-[640/1000] select-none drop-shadow-[0_12px_26px_rgba(212,155,56,0.35)]">
+          <img src={lg.img} alt={t(lg.nameKey)} className="h-full w-full object-contain" />
+          {/* Top wooden plaque: League title */}
+          <div className="absolute inset-x-[14%] top-[4%] flex h-[7.8%] items-center justify-center">
+            <span className="text-lg font-black text-[#fde68a] drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
+              {t(lg.nameKey)}
+            </span>
+          </div>
+          {/* Bottom damask panel: Win target + Rewards */}
+          <div className="absolute inset-x-[9.5%] top-[74.5%] flex h-[20.5%] flex-col items-center justify-center gap-2">
+            <span className="rounded-full border border-[var(--gold)]/50 bg-black/45 px-3 py-0.5 text-xs font-bold text-[#fdf3d0]">
+              {t("winTarget", { n: lg.len })}
+            </span>
+            <div className="flex w-full items-center justify-evenly">
+              <span className="flex items-center gap-1 rounded-lg border border-white/10 bg-black/40 px-2.5 py-1 text-xs font-extrabold text-[#facc15]">
+                <Coin />+{n(reward)}
+              </span>
+              <span className="flex items-center gap-1 rounded-lg border border-white/10 bg-black/40 px-2.5 py-1 text-xs font-extrabold text-[#fde68a]">
+                ★ +{n(xp)} XP
+              </span>
             </div>
-          );
-        })}
+          </div>
+        </div>
+
+        {idx < leagues.length - 1 && (
+          <button
+            type="button"
+            aria-label="Next league"
+            onClick={() => step(1)}
+            className="absolute end-0 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-[var(--gold)]/60 bg-[#21120a]/80 text-xl font-bold text-[var(--gold)] shadow-lg"
+          >
+            ›
+          </button>
+        )}
       </div>
 
-      {me.coins < Math.min(...Object.values(cfg.entryFee)) && (
+      {/* Dot indicators */}
+      <div className="mt-1 flex items-center justify-center gap-2">
+        {leagues.map((item, i) => (
+          <button
+            key={item.len}
+            type="button"
+            onClick={() => { sfx.tap(); setIdx(i); }}
+            className={`h-2 rounded-full transition-all ${i === idx ? "w-6 bg-[var(--gold)]" : "w-2 bg-white/35"}`}
+          />
+        ))}
+      </div>
+
+      {/* Primary & Secondary CTAs */}
+      <div className="mt-4 space-y-2.5 px-3">
+        <button
+          disabled={!can || busy}
+          className="btn btn-gold flex w-full items-center justify-center gap-1.5 py-3.5 text-base font-extrabold"
+          onClick={() => join("quick", lg.len)}
+        >
+          <span>{can ? t("startWithFee", { n: fee }) : t("insufficient")}</span>
+          {can && <Coin />}
+        </button>
+        <button
+          disabled={!can || busy}
+          className="btn btn-ghost flex w-full items-center justify-center gap-2 py-2.5 text-sm"
+          onClick={() => join("create", lg.len)}
+        >
+          <span>👥</span>
+          <span>{t("playWithFriends")}</span>
+        </button>
+      </div>
+
+      {me.coins < fee && (
         <div className="anim-pop mt-4 space-y-2 rounded-2xl border border-[var(--gold)]/40 bg-black/25 p-3 text-center">
           <p className="text-xs text-white/75">{t("lowCoinsHint", { n: cfg.adReward })}</p>
           <RewardedAd placement="lowcoins" className="w-full !text-sm btn-gold" />
@@ -409,51 +478,24 @@ export function OnlineSetup() {
 
 export function OfflineSetup() {
   const { t, n } = useI18n();
-  const { me, cfg, go, err, online, patchCoins } = useApp();
-  const toast = useToast();
+  const { me, go } = useApp();
   const [len, setLen] = useState<3 | 5 | 7>(3);
   const [level, setLevel] = useState<"easy" | "medium" | "hard">("medium");
   const [busy, setBusy] = useState(false);
 
   if (!me) return null;
 
-  const fee = cfg?.offlineFee ?? 75;
-  const pending = readPending().length;
-  const balance = me.coins - (online ? 0 : pending * fee);
-
-  async function start() {
-    if (!me) return;
-
+  function start() {
+    if (busy) return;
     setBusy(true);
-    const id = newId().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40).padEnd(10, "x");
-
-    try {
-      const r = await api<{ balance: number }>("/api/offline", { id });
-      patchCoins(r.balance);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 0) {
-        if (balance < fee) {
-          toast(t("insufficient_coins"), "err");
-          setBusy(false);
-          return;
-        }
-        writePending([...readPending(), id]);
-        patchCoins(Math.max(0, me.coins - fee));
-      } else {
-        toast(err(e), "err");
-        setBusy(false);
-        return;
-      }
-    }
-
-    sfx.coin();
+    sfx.tap();
     go({ name: "offlineMatch", length: len, level });
   }
 
   return (
-    <Screen title={t("offlineMode")} onBack={() => go({ name: "home" })} right={<div className="chip flex items-center gap-1 font-bold text-[var(--gold)]"><Coin />{n(balance)}</div>}>
+    <Screen title={t("offlineMode")} onBack={() => go({ name: "home" })} right={<div className="chip flex items-center gap-1 font-bold text-[var(--gold)]"><Coin />{n(me.coins)}</div>}>
       <div className="panel anim-up space-y-5 p-5">
-        <p className="text-sm text-white/70">{t("offlineSub", { fee })}</p>
+        <p className="text-sm text-white/70">{t("offlineSub", { fee: 0 })}</p>
 
         <div>
           <div className="mb-2 text-sm font-bold">{t("matchLength")}</div>
@@ -465,18 +507,9 @@ export function OfflineSetup() {
           <Segmented value={level} onChange={setLevel} options={[{ v: "easy", label: t("easy") }, { v: "medium", label: t("medium") }, { v: "hard", label: t("hard") }]} />
         </div>
 
-        {pending > 0 && <div className="text-xs text-white/50">{t("pendingSync")} ({n(pending)})</div>}
-
-        <button className="btn btn-green w-full py-4 text-lg" disabled={busy || balance < fee} onClick={start}>
-          {balance < fee ? t("insufficient") : t("startOffline", { fee })}
+        <button className="btn btn-green w-full py-4 text-lg" disabled={busy} onClick={start}>
+          {t("startFree")}
         </button>
-
-        {balance < fee && (
-          <div className="anim-pop space-y-2 rounded-2xl border border-[var(--gold)]/40 bg-black/25 p-3 text-center">
-            <p className="text-xs text-white/75">{t("lowCoinsHint", { n: cfg?.adReward ?? 150 })}</p>
-            <RewardedAd placement="lowcoins" className="w-full !text-sm btn-gold" />
-          </div>
-        )}
       </div>
     </Screen>
   );
