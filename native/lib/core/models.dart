@@ -210,6 +210,8 @@ class AppConfig {
   final bool updateRequired;
   final bool maintenance;
   final Map<String, int> entryFee;
+  final Map<String, int> winReward;
+  final Map<String, int> xpWin;
   final int offlineFee;
   final List<Announcement> announcements;
   final Map<String, String> storeUrls;
@@ -224,6 +226,8 @@ class AppConfig {
     required this.updateRequired,
     required this.maintenance,
     required this.entryFee,
+    this.winReward = const {'3': 150, '5': 350, '7': 550},
+    this.xpWin = const {'3': 50, '5': 90, '7': 130},
     required this.offlineFee,
     required this.announcements,
     required this.storeUrls,
@@ -238,6 +242,16 @@ class AppConfig {
     final rawFees = json['entryFee'];
     if (rawFees is Map) {
       rawFees.forEach((k, v) => fees['$k'] = _asInt(v));
+    }
+    final rewards = <String, int>{'3': 150, '5': 350, '7': 550};
+    final rawRewards = json['winReward'];
+    if (rawRewards is Map) {
+      rawRewards.forEach((k, v) => rewards['$k'] = _asInt(v));
+    }
+    final xps = <String, int>{'3': 50, '5': 90, '7': 130};
+    final rawXps = json['xpWin'];
+    if (rawXps is Map) {
+      rawXps.forEach((k, v) => xps['$k'] = _asInt(v));
     }
     final urls = <String, String>{};
     final rawUrls = json['storeUrls'];
@@ -257,7 +271,9 @@ class AppConfig {
       updateRequired: json['updateRequired'] == true,
       maintenance: json['maintenance'] == true,
       entryFee: fees,
-      offlineFee: _asInt(json['offlineFee'], 75),
+      winReward: rewards,
+      xpWin: xps,
+      offlineFee: _asInt(json['offlineFee'], 0),
       announcements: anns,
       storeUrls: urls,
       adReward: _asInt(json['adReward'], 150),

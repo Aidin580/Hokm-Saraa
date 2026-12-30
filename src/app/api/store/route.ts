@@ -27,10 +27,58 @@ export const POST = handler(async (req) => {
   const b = await readJson(req);
   const action = b.action;
   if (action === "purchase") {
-    // Real-money coin packs / bundles: intentionally disabled until marketplace integration + server-side receipt validation exist.
     const cfg = await getConfig();
     if (!cfg.paymentsEnabled) throw new HttpError(403, "payments_disabled");
-    throw new HttpError(501, "receipt_validation_not_configured");
+    const market = str(b.market || "myket", 20);
+    if (market !== "myket") throw new HttpError(400, "unsupported_market");
+    const sku = str(b.sku, 64);
+    const purchaseToken = str(b.purchaseToken, 256);
+    if (!sku || !purchaseToken) throw new HttpError(400, "bad_purchase_payload");
+
+    const pack = COIN_PACKS.find((p) => p.id === sku);
+    const bundle = ITEM_MAP[sku]?.type === "bundle" ? ITEM_MAP[sku] : null;
+    if (!pack && !bundle) throw new HttpError(404, "unknown_sku");
+
+    const accessToken = process.env.MYKET_ACCESS_TOKEN?.trim();
+    if (!accessToken) throw new HttpError(501, "myket_token_not_configured");
+
+    const pkg = process.env.ANDROID_PACKAGE_NAME?.trim() || "ir.hokmsara.game";
+    const verifyUrl = `https://developer.myket.ir/api/applications/${encodeURIComponent(pkg)}/purchases/products/${encodeURIComponent(sku)}/tokens/${encodeURIComponent(purchaseToken)}`;
+    let verifyRes: Response;
+    try {
+      verifyRes = await fetch(verifyUrl, {
+        method: "GET",
+        headers: { "X-Access-Token": accessToken },
+        cache: "no-store",
+      });
+    } catch {
+      throw new HttpError(502, "myket_verify_unreachable");
+    }
+    if (!verifyRes.ok) {
+      throw new HttpError(402, "invalid_purchase_receipt");
+    }
+    const receipt = (await verifyRes.json()) as { purchaseState?: number };
+    // Myket API: purchaseState === 0 means purchased (1 = canceled/refunded)
+    if (receipt.purchaseState !== 0) {
+      throw new HttpError(402, "purchase_not_completed");
+    }
+
+    const idemKey = `myket:${sku}:${purchaseToken}`;
+    return db.transaction(async (tx) => {
+      const [u] = await tx.select().from(users).where(eq(users.id, user.id)).for("update");
+      if (pack) {
+        const r = await adjustCoins(tx, u.id, pack.coins, "iap_myket", idemKey, sku);
+        const [f] = await tx.select({ coins: users.coins }).from(users).where(eq(users.id, u.id));
+        return { ok: true, duplicate: r.duplicate, coins: f.coins, grantedCoins: r.duplicate ? 0 : pack.coins };
+      }
+      // Bundle purchase
+      const items = (bundle!.data.items as string[] | undefined) ?? [];
+      await grantItem(tx, u.id, bundle!.id, "iap_myket");
+      for (const subId of items) {
+        await grantItem(tx, u.id, subId, "iap_myket");
+      }
+      return { ok: true, coins: u.coins, grantedBundle: bundle!.id };
+    });
   }
   const itemId = str(b.itemId, 40);
   const item = ITEM_MAP[itemId];

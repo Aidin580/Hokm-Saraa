@@ -14,7 +14,7 @@ export type Screen =
   | { name: "result"; result: MatchResult; offline: boolean; you: number }
   | { name: "store" } | { name: "friends" } | { name: "leaderboard" } | { name: "settings" } | { name: "notifications" };
 
-export interface Cfg { entryFee: Record<string, number>; offlineFee: number; adReward: number; adMode: string; daily: { coins: number; item?: string }[]; storeUrls: { bazaar: string; myket: string }; xpWin: Record<string, number>; announcements: { id: number; titleFa: string; titleEn: string; bodyFa: string; bodyEn: string }[] }
+export interface Cfg { entryFee: Record<string, number>; winReward?: Record<string, number>; offlineFee: number; adReward: number; adMode: string; daily: { coins: number; item?: string }[]; storeUrls: { bazaar: string; myket: string }; xpWin: Record<string, number>; announcements: { id: number; titleFa: string; titleEn: string; bodyFa: string; bodyEn: string }[] }
 
 export interface AppCtxT {
   me: Me | null;

@@ -527,7 +527,7 @@ export async function sweepDueMatches() {
 async function settle(tx: Tx, row: Row, m: MatchData, cfg: AppConfig) {
   const g = m.game;
   const win = g.winnerTeam!;
-  const prize = row.entryFee * 2; // pool (4 x fee) split equally between the two winners
+  const prize = cfg.winReward[String(row.length)] ?? (row.entryFee * 2); // fixed league reward per winner
   const xpWin = cfg.xpWin[String(row.length)] ?? 50;
   const players: Record<string, unknown>[] = [];
   for (let seat = 0; seat < 4; seat++) {

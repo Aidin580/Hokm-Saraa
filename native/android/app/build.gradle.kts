@@ -44,6 +44,27 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: flutter.versionCode
         versionName = System.getenv("VERSION_NAME") ?: flutter.versionName
+
+        // Market billing placeholders (defaults to Myket; pass -Pmarket=bazaar for Café Bazaar)
+        val market = (project.findProperty("market") as String?)?.lowercase() ?: "myket"
+        val marketAppId = if (market == "bazaar") "com.farsitel.bazaar" else "ir.mservices.market"
+        val marketBind = if (market == "bazaar") {
+            "ir.cafebazaar.pardakht.InAppBillingService.BIND"
+        } else {
+            "ir.mservices.market.InAppBillingService.BIND"
+        }
+        val marketPerm = if (market == "bazaar") {
+            "com.farsitel.bazaar.permission.PAY_THROUGH_BAZAAR"
+        } else {
+            "ir.mservices.market.BILLING"
+        }
+        manifestPlaceholders.putAll(
+            mapOf(
+                "marketApplicationId" to marketAppId,
+                "marketBindAddress" to marketBind,
+                "marketPermission" to marketPerm,
+            )
+        )
     }
 
     signingConfigs {

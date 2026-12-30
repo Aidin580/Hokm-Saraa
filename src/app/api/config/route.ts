@@ -21,6 +21,7 @@ export const GET = handler(async (req) => {
     maintenance: cfg.maintenance,
     storeUrls: cfg.storeUrls,
     entryFee: cfg.entryFee,
+    winReward: cfg.winReward,
     offlineFee: cfg.offlineFee,
     adReward: cfg.adReward,
     adMode: cfg.adMode,

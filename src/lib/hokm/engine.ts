@@ -109,7 +109,7 @@ export const partnerOf = (seat: number) => (seat + 2) % 4;
 
 export class GameError extends Error {}
 
-export const targetFor = (len: 3 | 5 | 7) => Math.ceil(len / 2);
+export const targetFor = (len: 3 | 5 | 7) => len;
 
 const sortHand = (h: Card[]) =>
   h.sort((a, b) => SUITS.indexOf(a.s) - SUITS.indexOf(b.s) || b.r - a.r);
