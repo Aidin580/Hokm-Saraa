@@ -199,7 +199,7 @@ class _TableViewState extends State<TableView> {
       // exchangeAt after every card), so the key carries the pending
       // card and not just the stage name.
       final key =
-          '${g.handNo}|$stage|${g.pendingExchange?.from ?? -1}|${g.pendingExchange?.card.id ?? ''}';
+          '${g.handNo}|$stage|${g.pendingExchange?.from ?? -1}|${g.pendingExchange?.card?.id ?? ''}';
       if (key != _tekKey) {
         _tekKey = key;
         _tekStart = DateTime.now().millisecondsSinceEpoch;
@@ -1502,8 +1502,11 @@ class _TableViewState extends State<TableView> {
               top: fh * 0.36,
               child: Center(
                   child: _tekBanner(g, reduceFx,
-                      clockDeadline: tekDeadline,
-                      clockWindowStart: tekWindowStart)),
+                      clockDeadline: g.tekStage == 'announce'
+                          ? null
+                          : widget.tekDeadlineMs,
+                      clockWindowStart:
+                          widget.tekDeadlineMs != null ? null : _tekStart)),
             ),
 
         ],

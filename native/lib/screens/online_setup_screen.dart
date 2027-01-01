@@ -135,7 +135,7 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen>
   void _step(int delta) {
     final next = (_index + delta).clamp(0, _leagues.length - 1);
     if (next == _index) return;
-    GameAudio.tap();
+    GameAudio.click();
     _pageCtrl.animateToPage(
       next,
       duration: Duration(milliseconds: 280),
@@ -251,7 +251,7 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen>
                         physics: BouncingScrollPhysics(),
                         itemCount: _leagues.length,
                         onPageChanged: (i) {
-                          GameAudio.tap();
+                          GameAudio.click();
                           setState(() => _index = i);
                         },
                         itemBuilder: (context, i) {
@@ -321,7 +321,7 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen>
                   for (int i = 0; i < _leagues.length; i++)
                     GestureDetector(
                       onTap: () {
-                        GameAudio.tap();
+                        GameAudio.click();
                         _pageCtrl.animateToPage(
                           i,
                           duration: Duration(milliseconds: 280),

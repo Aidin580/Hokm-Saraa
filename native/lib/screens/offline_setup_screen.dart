@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/api_client.dart';
 import '../core/game_audio.dart';
 import '../core/models.dart';
+import '../core/theme.dart';
 import '../game/hokm_ai.dart';
 import '../widgets/game_background.dart';
 import '../widgets/ui_kit.dart';
@@ -40,7 +41,7 @@ class _OfflineSetupScreenState extends State<OfflineSetupScreen> {
   void _start() {
     if (_busy) return;
     setState(() => _busy = true);
-    GameAudio.tap();
+    GameAudio.click();
     widget.onStartMatch(widget.me, _len, _level);
     if (mounted) setState(() => _busy = false);
   }
