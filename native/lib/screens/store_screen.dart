@@ -164,7 +164,7 @@ class _StoreScreenState extends State<StoreScreen> {
       api: widget.api,
       sku: productId,
       consumable: consumable,
-      userId: _me.id,
+      userId: _me.publicId,
     );
     if (errCode == null) {
       GameAudio.coin();

@@ -390,7 +390,7 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen>
                             children: [
                               Text(sf('start_with_fee', [faNum(fee)])),
                               SizedBox(width: 6),
-                              CoinIcon(size: 18),
+                              Coin(size: 18),
                             ],
                           ),
                         ),
@@ -400,7 +400,7 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen>
                     // Secondary: Play with friends / Create lobby
                     Padding(
                       padding: EdgeInsets.symmetric(horizontal: 18),
-                      child: GameButton.dark(
+                      child: GameButton.ghost(
                         expand: true,
                         minHeight: (sheetW * 0.112).clamp(40.0, 46.0),
                         fontSize: subBtnF,
@@ -607,7 +607,7 @@ class _OnlineSetupScreenState extends State<OnlineSetupScreen>
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
                           _rewardChip(
-                            icon: CoinIcon(size: (w * 0.07).clamp(15.0, 20.0)),
+                            icon: Coin(size: (w * 0.07).clamp(15.0, 20.0)),
                             label: '+${faNum(reward)}',
                             fontSize: rewardF,
                             color: Color(0xFFFACC15),
