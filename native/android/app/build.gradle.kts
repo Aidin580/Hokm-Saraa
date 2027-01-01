@@ -21,7 +21,7 @@ plugins {
 
 android {
     namespace = "ir.hokmsara.game"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
